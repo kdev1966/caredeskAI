@@ -6,6 +6,7 @@ import type { PaginatedResponse } from "@/types/patient";
 interface AuditLog {
   id: number;
   user_id: number | null;
+  user_name: string | null;
   action: string;
   table_name: string;
   record_id: number | null;
@@ -202,8 +203,8 @@ export default function AuditPage() {
                     <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
                       {formatDateTime(log.created_at)}
                     </td>
-                    <td className="px-4 py-2 text-muted-foreground">
-                      {log.user_id ? `#${log.user_id}` : "—"}
+                    <td className="px-4 py-2">
+                      {log.user_name ?? "—"}
                     </td>
                     <td className="px-4 py-2">
                       <span

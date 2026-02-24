@@ -36,14 +36,15 @@ pub fn get_audit_logs(
 
     let mut stmt = db
         .prepare(
-            "SELECT id, user_id, action, table_name, record_id, details, created_at
-             FROM audit_log
-             WHERE (?1 IS NULL OR user_id = ?1)
-               AND (?2 IS NULL OR action = ?2)
-               AND (?3 IS NULL OR table_name = ?3)
-               AND (?4 IS NULL OR date(created_at) >= ?4)
-               AND (?5 IS NULL OR date(created_at) <= ?5)
-             ORDER BY created_at DESC
+            "SELECT a.id, a.user_id, u.full_name, a.action, a.table_name, a.record_id, a.details, a.created_at
+             FROM audit_log a
+             LEFT JOIN user u ON u.id = a.user_id
+             WHERE (?1 IS NULL OR a.user_id = ?1)
+               AND (?2 IS NULL OR a.action = ?2)
+               AND (?3 IS NULL OR a.table_name = ?3)
+               AND (?4 IS NULL OR date(a.created_at) >= ?4)
+               AND (?5 IS NULL OR date(a.created_at) <= ?5)
+             ORDER BY a.created_at DESC
              LIMIT ?6 OFFSET ?7",
         )
         .map_err(|e| e.to_string())?;
@@ -63,11 +64,12 @@ pub fn get_audit_logs(
                 Ok(AuditLog {
                     id: row.get(0)?,
                     user_id: row.get(1)?,
-                    action: row.get(2)?,
-                    table_name: row.get(3)?,
-                    record_id: row.get(4)?,
-                    details: row.get(5)?,
-                    created_at: row.get(6)?,
+                    user_name: row.get(2)?,
+                    action: row.get(3)?,
+                    table_name: row.get(4)?,
+                    record_id: row.get(5)?,
+                    details: row.get(6)?,
+                    created_at: row.get(7)?,
                 })
             },
         )

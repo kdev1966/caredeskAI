@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 pub struct AuditLog {
     pub id: i64,
     pub user_id: Option<i64>,
+    pub user_name: Option<String>,
     pub action: String,
     pub table_name: String,
     pub record_id: Option<i64>,
