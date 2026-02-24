@@ -14,7 +14,8 @@ const statusStyles: Record<string, string> = {
   // Insurance
   private: "bg-gray-100 text-gray-700",
   cnam_public: "bg-blue-100 text-blue-700",
-  cnam_private: "bg-purple-100 text-purple-700",
+  cnam_famille: "bg-yellow-100 text-yellow-800",
+  cnam_remboursement: "bg-purple-100 text-purple-700",
 };
 
 const statusLabels: Record<string, string> = {
@@ -25,8 +26,9 @@ const statusLabels: Record<string, string> = {
   no_show: "Absent",
   paid: "Payé",
   private: "Privé",
-  cnam_public: "CNAM Public",
-  cnam_private: "CNAM Privé",
+  cnam_public: "Filière Publique",
+  cnam_famille: "Médecin de Famille",
+  cnam_remboursement: "Remboursement",
 };
 
 interface StatusBadgeProps {

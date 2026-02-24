@@ -202,11 +202,11 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
     }
   }, [patientSearch]);
 
-  // Auto-set is_cnam based on patient insurance
+  // Auto-set is_cnam (tiers-payant uniquement : cnam_public et cnam_famille)
   useEffect(() => {
     if (selectedPatient) {
-      const isCnam = selectedPatient.insurance_type !== "private";
-      setForm((f) => ({ ...f, is_cnam: isCnam, patient_id: selectedPatient.id.toString() }));
+      const isTiersPayant = selectedPatient.insurance_type === "cnam_public" || selectedPatient.insurance_type === "cnam_famille";
+      setForm((f) => ({ ...f, is_cnam: isTiersPayant, patient_id: selectedPatient.id.toString() }));
     }
   }, [selectedPatient]);
 

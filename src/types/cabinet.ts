@@ -8,7 +8,10 @@ export interface CabinetSettings {
   doctor_order_number: string | null;
   logo_path: string | null;
   consultation_fee: number;
-  cnam_consultation_fee: number;
+  cnam_generaliste_fee: number;
+  cnam_specialiste_fee: number;
+  cnam_ticket_generaliste: number;
+  cnam_ticket_specialiste: number;
   created_at: string;
   updated_at: string;
 }
@@ -22,5 +25,8 @@ export interface UpdateCabinetSettings {
   doctor_order_number?: string;
   logo_path?: string;
   consultation_fee?: number;
-  cnam_consultation_fee?: number;
+  cnam_generaliste_fee?: number;
+  cnam_specialiste_fee?: number;
+  cnam_ticket_generaliste?: number;
+  cnam_ticket_specialiste?: number;
 }

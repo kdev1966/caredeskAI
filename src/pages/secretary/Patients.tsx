@@ -309,7 +309,7 @@ function PatientFormDialog({ patient, userId, onClose, onSaved }: PatientFormDia
         email: form.email || undefined,
         address: form.address || undefined,
         blood_type: form.blood_type || undefined,
-        insurance_type: form.insurance_type as "private" | "cnam_public" | "cnam_private",
+        insurance_type: form.insurance_type as "private" | "cnam_public" | "cnam_famille" | "cnam_remboursement",
         cnam_number: form.cnam_number || undefined,
       };
 
@@ -393,9 +393,10 @@ function PatientFormDialog({ patient, userId, onClose, onSaved }: PatientFormDia
             </FormField>
             <FormField label="Assurance">
               <select className={inputClass} value={form.insurance_type} onChange={set("insurance_type")}>
-                <option value="private">Privé</option>
-                <option value="cnam_public">CNAM Public</option>
-                <option value="cnam_private">CNAM Privé</option>
+                <option value="private">Privé (sans CNAM)</option>
+                <option value="cnam_public">Filière Publique (Carnet Bleu)</option>
+                <option value="cnam_famille">Médecin de Famille (Carnet Jaune)</option>
+                <option value="cnam_remboursement">Remboursement (Carnet Vert)</option>
               </select>
             </FormField>
             {form.insurance_type !== "private" && (

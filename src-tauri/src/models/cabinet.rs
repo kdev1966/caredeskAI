@@ -11,7 +11,11 @@ pub struct CabinetSettings {
     pub doctor_order_number: Option<String>,
     pub logo_path: Option<String>,
     pub consultation_fee: f64,
-    pub cnam_consultation_fee: f64,
+    /// Tarifs CNAM officiels (source : CNAM Tunisie, tarifs conventionnels 2025)
+    pub cnam_generaliste_fee: f64,
+    pub cnam_specialiste_fee: f64,
+    pub cnam_ticket_generaliste: f64,
+    pub cnam_ticket_specialiste: f64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -26,5 +30,8 @@ pub struct UpdateCabinetSettings {
     pub doctor_order_number: Option<String>,
     pub logo_path: Option<String>,
     pub consultation_fee: Option<f64>,
-    pub cnam_consultation_fee: Option<f64>,
+    pub cnam_generaliste_fee: Option<f64>,
+    pub cnam_specialiste_fee: Option<f64>,
+    pub cnam_ticket_generaliste: Option<f64>,
+    pub cnam_ticket_specialiste: Option<f64>,
 }

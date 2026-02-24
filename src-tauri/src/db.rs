@@ -30,9 +30,97 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
     conn.execute_batch(&filtered)
         .expect("Failed to run migrations");
 
-    // Schema migrations for existing databases
+    // ── Schema migrations for existing databases ──────────────────────────────
+
+    // v0.1 → v0.2
     let _ = conn.execute("ALTER TABLE appointment ADD COLUMN fee REAL DEFAULT 0.0", []);
     let _ = conn.execute("ALTER TABLE payment ADD COLUMN appointment_id INTEGER", []);
+
+    // v0.2 → v0.3 : refonte CNAM (régimes officiels Tunisie)
+    let needs_cnam_migration: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('cabinet_settings') WHERE name = 'cnam_generaliste_fee'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0) == 0;
+
+    if needs_cnam_migration {
+        // 1. Nouveaux champs tarifaires dans cabinet_settings
+        let _ = conn.execute("ALTER TABLE cabinet_settings ADD COLUMN cnam_generaliste_fee REAL DEFAULT 30.0", []);
+        let _ = conn.execute("ALTER TABLE cabinet_settings ADD COLUMN cnam_specialiste_fee REAL DEFAULT 45.0", []);
+        let _ = conn.execute("ALTER TABLE cabinet_settings ADD COLUMN cnam_ticket_generaliste REAL DEFAULT 9.0", []);
+        let _ = conn.execute("ALTER TABLE cabinet_settings ADD COLUMN cnam_ticket_specialiste REAL DEFAULT 13.5", []);
+
+        // 2. Reconstruire la table patient avec le nouveau CHECK constraint
+        //    + migrer cnam_private → cnam_famille
+        conn.execute_batch("
+            PRAGMA foreign_keys = OFF;
+
+            DROP TRIGGER IF EXISTS patient_fts_insert;
+            DROP TRIGGER IF EXISTS patient_fts_update;
+            DROP TRIGGER IF EXISTS patient_fts_delete;
+            DROP TABLE IF EXISTS patient_fts;
+
+            CREATE TABLE patient_v2 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ref_number TEXT NOT NULL UNIQUE,
+                cin TEXT UNIQUE,
+                first_name TEXT NOT NULL,
+                last_name TEXT NOT NULL,
+                first_name_ar TEXT,
+                last_name_ar TEXT,
+                birth_date TEXT,
+                gender TEXT CHECK(gender IN ('M', 'F')),
+                phone TEXT,
+                email TEXT,
+                address TEXT,
+                blood_type TEXT,
+                insurance_type TEXT DEFAULT 'private' CHECK(insurance_type IN ('private', 'cnam_public', 'cnam_famille', 'cnam_remboursement')),
+                cnam_number TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                deleted_at TEXT
+            );
+
+            INSERT INTO patient_v2
+                SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar,
+                       birth_date, gender, phone, email, address, blood_type,
+                       CASE WHEN insurance_type = 'cnam_private' THEN 'cnam_famille' ELSE insurance_type END AS insurance_type,
+                       cnam_number, created_at, updated_at, deleted_at
+                FROM patient;
+
+            DROP TABLE patient;
+            ALTER TABLE patient_v2 RENAME TO patient;
+
+            CREATE VIRTUAL TABLE patient_fts USING fts5(
+                first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin,
+                content='patient', content_rowid='id', tokenize='unicode61'
+            );
+
+            INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+            SELECT id, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin FROM patient;
+
+            CREATE TRIGGER patient_fts_insert AFTER INSERT ON patient BEGIN
+                INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES (NEW.id, NEW.first_name, NEW.last_name, NEW.first_name_ar, NEW.last_name_ar, NEW.phone, NEW.ref_number, NEW.cin);
+            END;
+
+            CREATE TRIGGER patient_fts_update AFTER UPDATE ON patient BEGIN
+                INSERT INTO patient_fts(patient_fts, rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES ('delete', OLD.id, OLD.first_name, OLD.last_name, OLD.first_name_ar, OLD.last_name_ar, OLD.phone, OLD.ref_number, OLD.cin);
+                INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES (NEW.id, NEW.first_name, NEW.last_name, NEW.first_name_ar, NEW.last_name_ar, NEW.phone, NEW.ref_number, NEW.cin);
+            END;
+
+            CREATE TRIGGER patient_fts_delete AFTER DELETE ON patient BEGIN
+                INSERT INTO patient_fts(patient_fts, rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES ('delete', OLD.id, OLD.first_name, OLD.last_name, OLD.first_name_ar, OLD.last_name_ar, OLD.phone, OLD.ref_number, OLD.cin);
+            END;
+
+            PRAGMA foreign_keys = ON;
+        ").expect("CNAM migration v0.3 failed");
+    }
 
     seed_admin(&conn);
 

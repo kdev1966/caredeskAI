@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS patient (
     email TEXT,
     address TEXT,
     blood_type TEXT,
-    insurance_type TEXT DEFAULT 'private' CHECK(insurance_type IN ('private', 'cnam_public', 'cnam_private')),
+    insurance_type TEXT DEFAULT 'private' CHECK(insurance_type IN ('private', 'cnam_public', 'cnam_famille', 'cnam_remboursement')),
     cnam_number TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS payment (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     patient_id INTEGER NOT NULL REFERENCES patient(id),
     consultation_id INTEGER REFERENCES consultation(id),
+    appointment_id INTEGER REFERENCES appointment(id),
     amount REAL NOT NULL,
     method TEXT NOT NULL DEFAULT 'cash' CHECK(method IN ('cash', 'card', 'check', 'transfer')),
     is_cnam INTEGER NOT NULL DEFAULT 0,
@@ -141,7 +142,11 @@ CREATE TABLE IF NOT EXISTS cabinet_settings (
     doctor_order_number TEXT,
     logo_path TEXT,
     consultation_fee REAL DEFAULT 25.000,
-    cnam_consultation_fee REAL DEFAULT 18.500,
+    -- Tarifs CNAM officiels (source : CNAM Tunisie, tarifs conventionnels 2025)
+    cnam_generaliste_fee REAL DEFAULT 30.000,
+    cnam_specialiste_fee REAL DEFAULT 45.000,
+    cnam_ticket_generaliste REAL DEFAULT 9.000,
+    cnam_ticket_specialiste REAL DEFAULT 13.500,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

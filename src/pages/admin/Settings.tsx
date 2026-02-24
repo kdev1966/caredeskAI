@@ -31,7 +31,10 @@ function CabinetTab() {
           doctor_specialty: s.doctor_specialty ?? "",
           doctor_order_number: s.doctor_order_number ?? "",
           consultation_fee: s.consultation_fee,
-          cnam_consultation_fee: s.cnam_consultation_fee,
+          cnam_generaliste_fee: s.cnam_generaliste_fee,
+          cnam_specialiste_fee: s.cnam_specialiste_fee,
+          cnam_ticket_generaliste: s.cnam_ticket_generaliste,
+          cnam_ticket_specialiste: s.cnam_ticket_specialiste,
         });
       })
       .catch(() => {});
@@ -84,8 +87,19 @@ function CabinetTab() {
       {field("Spécialité", "doctor_specialty")}
       {field("N° d'ordre", "doctor_order_number")}
       <div className="grid grid-cols-2 gap-3">
-        {field("Tarif consultation (TND)", "consultation_fee", "number")}
-        {field("Tarif CNAM (TND)", "cnam_consultation_fee", "number")}
+        {field("Tarif consultation privé (TND)", "consultation_fee", "number")}
+      </div>
+      <div className="border-t border-border pt-4">
+        <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Tarifs CNAM officiels (tiers-payant)</p>
+        <div className="grid grid-cols-2 gap-3">
+          {field("Tarif conventionnel généraliste (TND)", "cnam_generaliste_fee", "number")}
+          {field("Ticket modérateur généraliste (TND)", "cnam_ticket_generaliste", "number")}
+          {field("Tarif conventionnel spécialiste (TND)", "cnam_specialiste_fee", "number")}
+          {field("Ticket modérateur spécialiste (TND)", "cnam_ticket_specialiste", "number")}
+        </div>
+        <p className="text-xs text-muted-foreground mt-2">
+          Part CNAM = Tarif conventionnel − Ticket modérateur (patient paie le ticket modérateur au cabinet)
+        </p>
       </div>
       <button
         onClick={save}

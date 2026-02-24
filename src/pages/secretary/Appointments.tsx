@@ -825,11 +825,12 @@ function PaymentCollectionModal({
     notes: "",
   });
 
-  // Fetch patient insurance to auto-set CNAM
+  // Fetch patient insurance to auto-set CNAM (tiers-payant uniquement)
   useEffect(() => {
     invoke<Patient>("get_patient", { id: appointment.patient_id })
       .then((p) => {
-        if (p.insurance_type !== "private") {
+        const isTiersPayant = p.insurance_type === "cnam_public" || p.insurance_type === "cnam_famille";
+        if (isTiersPayant) {
           setForm((f) => ({ ...f, is_cnam: true }));
         }
       })

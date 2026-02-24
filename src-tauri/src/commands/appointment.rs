@@ -24,20 +24,33 @@ fn auto_create_payment(db: &rusqlite::Connection, appointment_id: i64, patient_i
         )
         .unwrap_or_else(|_| "private".to_string());
 
-    let is_cnam = insurance.starts_with("cnam");
-    let (_, cnam_fee): (f64, f64) = db
+    let (cnam_gen_fee, cnam_ticket_gen): (f64, f64) = db
         .query_row(
-            "SELECT consultation_fee, cnam_consultation_fee FROM cabinet_settings WHERE id = 1",
+            "SELECT cnam_generaliste_fee, cnam_ticket_generaliste FROM cabinet_settings WHERE id = 1",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
-        .unwrap_or((25.0, 18.5));
+        .unwrap_or((30.0, 9.0));
 
-    let cnam_amount = if is_cnam { cnam_fee } else { 0.0 };
+    // Tiers-payant (cnam_public / cnam_famille) :
+    //   amount      = tarif conventionnel (30 TND)
+    //   cnam_amount = part CNAM (tarif - ticket modérateur = 21 TND)
+    //   patient paie = ticket modérateur (9 TND) — déjà dans appointment.fee
+    // Remboursement (cnam_remboursement) / Privé :
+    //   amount = fee (honoraires complets)
+    //   pas de split CNAM
+    let (amount, is_cnam, cnam_amount) = match insurance.as_str() {
+        "cnam_public" | "cnam_famille" => (
+            cnam_gen_fee,
+            true,
+            cnam_gen_fee - cnam_ticket_gen,
+        ),
+        _ => (fee, false, 0.0),
+    };
 
     let _ = db.execute(
         "INSERT INTO payment (patient_id, amount, method, is_cnam, cnam_amount, appointment_id) VALUES (?1, ?2, 'cash', ?3, ?4, ?5)",
-        rusqlite::params![patient_id, fee, is_cnam, cnam_amount, appointment_id],
+        rusqlite::params![patient_id, amount, is_cnam, cnam_amount, appointment_id],
     );
 }
 
@@ -105,15 +118,20 @@ fn get_suggested_fee(db: &rusqlite::Connection, patient_id: i64) -> f64 {
         )
         .unwrap_or_else(|_| "private".to_string());
 
-    let (consultation_fee, cnam_fee): (f64, f64) = db
+    let (consultation_fee, cnam_ticket_gen): (f64, f64) = db
         .query_row(
-            "SELECT consultation_fee, cnam_consultation_fee FROM cabinet_settings WHERE id = 1",
+            "SELECT consultation_fee, cnam_ticket_generaliste FROM cabinet_settings WHERE id = 1",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
-        .unwrap_or((25.0, 18.5));
+        .unwrap_or((25.0, 9.0));
 
-    if insurance.starts_with("cnam") { cnam_fee } else { consultation_fee }
+    // Tiers-payant : patient paie uniquement le ticket modérateur
+    // Remboursement / privé : patient paie les honoraires complets
+    match insurance.as_str() {
+        "cnam_public" | "cnam_famille" => cnam_ticket_gen,
+        _ => consultation_fee,
+    }
 }
 
 #[tauri::command]

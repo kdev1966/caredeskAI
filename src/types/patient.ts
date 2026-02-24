@@ -1,4 +1,4 @@
-export type InsuranceType = "private" | "cnam_public" | "cnam_private";
+export type InsuranceType = "private" | "cnam_public" | "cnam_famille" | "cnam_remboursement";
 export type AllergySeverity = "low" | "medium" | "high";
 
 export interface Patient {
