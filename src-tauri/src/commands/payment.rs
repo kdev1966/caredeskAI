@@ -175,6 +175,48 @@ pub fn list_doctor_payments(
     Ok(PaginatedResponse { data: payments, total, page, per_page })
 }
 
+#[derive(serde::Serialize)]
+pub struct SecretaryStats {
+    pub collected_today: f64,
+    pub collected_month: f64,
+    pub consultations_month: i64,
+}
+
+#[tauri::command]
+pub fn get_secretary_stats(
+    state: State<DbState>,
+    date: String,
+    month: String,
+) -> Result<SecretaryStats, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+
+    let collected_today: f64 = db
+        .query_row(
+            "SELECT COALESCE(SUM(amount), 0.0) FROM payment WHERE status = 'paid' AND DATE(paid_at) = ?1",
+            rusqlite::params![date],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let collected_month: f64 = db
+        .query_row(
+            "SELECT COALESCE(SUM(amount), 0.0) FROM payment WHERE status = 'paid' AND strftime('%Y-%m', paid_at) = ?1",
+            rusqlite::params![month],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let consultations_month: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM consultation WHERE strftime('%Y-%m', created_at) = ?1",
+            rusqlite::params![month],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    Ok(SecretaryStats { collected_today, collected_month, consultations_month })
+}
+
 #[tauri::command]
 pub fn update_payment(state: State<DbState>, id: i64, data: UpdatePayment) -> Result<Payment, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;

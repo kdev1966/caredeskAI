@@ -61,26 +61,42 @@ export default function TodayPatients() {
               </tr>
             </thead>
             <tbody>
-              {appointments.map((apt) => (
-                <tr key={apt.id} className="border-b border-border last:border-0 hover:bg-muted/30">
-                  <td className="px-4 py-2.5 font-mono text-xs">
-                    {formatTime(apt.start_time)} – {formatTime(apt.end_time)}
-                  </td>
-                  <td className="px-4 py-2.5">{apt.patient_name ?? <span className="text-muted-foreground">#{apt.patient_id}</span>}</td>
-                  <td className="px-4 py-2.5">{TYPE_LABELS[apt.type] ?? apt.type}</td>
-                  <td className="px-4 py-2.5">
-                    <StatusBadge status={apt.status} />
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <button
-                      onClick={() => navigate(`/patients/${apt.patient_id}`)}
-                      className="text-xs text-primary hover:underline"
-                    >
-                      Ouvrir fiche
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {appointments.map((apt) => {
+                const isAbsent = apt.status === "no_show";
+                return (
+                  <tr
+                    key={apt.id}
+                    className={`border-b border-border last:border-0 ${
+                      isAbsent ? "bg-red-50/50 opacity-70" : "hover:bg-muted/30"
+                    }`}
+                  >
+                    <td className="px-4 py-2.5 font-mono text-xs">
+                      {formatTime(apt.start_time)} – {formatTime(apt.end_time)}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {apt.patient_name ?? <span className="text-muted-foreground">#{apt.patient_id}</span>}
+                    </td>
+                    <td className="px-4 py-2.5">{TYPE_LABELS[apt.type] ?? apt.type}</td>
+                    <td className="px-4 py-2.5">
+                      <StatusBadge status={apt.status} />
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {isAbsent ? (
+                        <span className="text-xs text-muted-foreground italic">
+                          Consultation bloquée
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => navigate(`/patients/${apt.patient_id}`)}
+                          className="text-xs text-primary hover:underline"
+                        >
+                          Ouvrir fiche
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

@@ -75,7 +75,6 @@ export default function PatientView() {
         invoke<PaginatedResponse<Appointment>>("list_appointments", {
           filters: {
             patient_id: id,
-            doctor_id: user.id,
             date_from: toISODate(new Date()),
             date_to: toISODate(new Date()),
             page: 1,
@@ -86,6 +85,7 @@ export default function PatientView() {
       setDetails(det);
       setConsultations(cons.data);
       setDocuments(docs);
+      // Find any non-cancelled appointment today (any doctor) to detect absent status
       setTodayApt(apts.data.find((a) => a.status !== "cancelled") ?? null);
     } catch (err) {
       toast.error(String(err));
@@ -110,6 +110,7 @@ export default function PatientView() {
   const handleSubmitConsultation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (todayApt?.status === "no_show") return;
     setFormLoading(true);
     try {
       const data: CreateConsultation = {
@@ -142,8 +143,8 @@ export default function PatientView() {
         consultationId: savedConsultation.id,
         userId: user.id,
       });
-      toast.success(`Ordonnance générée : ${path}`);
-      // Reload documents tab
+      toast.success("Ordonnance générée.");
+      invoke("open_file", { path }).catch(() => {});
       invoke<Document[]>("list_patient_documents", { patientId: id })
         .then(setDocuments)
         .catch(() => {});
@@ -228,27 +229,43 @@ export default function PatientView() {
 
       {/* Today's appointment banner */}
       {todayApt && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-blue-800">
+        <div
+          className={`rounded-lg px-4 py-2.5 mb-4 flex items-center justify-between border ${
+            todayApt.status === "no_show"
+              ? "bg-red-50 border-red-200"
+              : "bg-blue-50 border-blue-200"
+          }`}
+        >
+          <div
+            className={`flex items-center gap-2 text-sm ${
+              todayApt.status === "no_show" ? "text-red-800" : "text-blue-800"
+            }`}
+          >
             <Clock className="w-4 h-4" />
             <span>
               RDV aujourd'hui : {formatTime(todayApt.start_time)} – {formatTime(todayApt.end_time)}
             </span>
             <StatusBadge status={todayApt.status} />
           </div>
-          {!showForm && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Nouvelle Consultation
-            </button>
+          {todayApt.status === "no_show" ? (
+            <span className="text-xs text-red-700 italic">
+              Patient absent — la secrétaire doit confirmer la présence pour autoriser la consultation.
+            </span>
+          ) : (
+            !showForm && (
+              <button
+                onClick={() => setShowForm(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Nouvelle Consultation
+              </button>
+            )
           )}
         </div>
       )}
 
-      {/* No appointment button */}
+      {/* No appointment: allow walk-in consultation */}
       {!todayApt && !showForm && (
         <div className="flex justify-end mb-4">
           <button
@@ -533,6 +550,12 @@ function DocumentsTab({ documents }: { documents: Document[] }) {
     other: "Autre",
   };
 
+  const openFile = (path: string) => {
+    invoke("open_file", { path }).catch(() => {
+      toast.error("Impossible d'ouvrir le fichier.");
+    });
+  };
+
   return (
     <div className="p-4">
       {documents.length === 0 ? (
@@ -553,9 +576,12 @@ function DocumentsTab({ documents }: { documents: Document[] }) {
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-muted-foreground truncate max-w-[200px]" title={d.file_path}>
-                {d.file_path.split(/[\\/]/).pop()}
-              </span>
+              <button
+                onClick={() => openFile(d.file_path)}
+                className="text-xs text-primary hover:underline shrink-0 ml-2"
+              >
+                Ouvrir
+              </button>
             </div>
           ))}
         </div>

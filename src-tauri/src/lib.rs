@@ -1,9 +1,11 @@
 mod commands;
 mod db;
 mod models;
+mod server;
 
 use db::{DbState, init_db};
 use models::auth::SessionStore;
+use server::LanServerState;
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -22,6 +24,7 @@ pub fn run() {
                 db: Mutex::new(conn),
             });
             app.manage(SessionStore::new());
+            app.manage(LanServerState::new());
 
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -84,11 +87,13 @@ pub fn run() {
             commands::document::create_document,
             commands::document::list_patient_documents,
             commands::document::list_doctor_documents,
+            commands::document::open_file,
             // Payment
             commands::payment::create_payment,
             commands::payment::update_payment,
             commands::payment::list_payments,
             commands::payment::list_doctor_payments,
+            commands::payment::get_secretary_stats,
             // Cabinet
             commands::cabinet::get_cabinet_settings,
             commands::cabinet::update_cabinet_settings,
@@ -105,6 +110,14 @@ pub fn run() {
             commands::backup::import_database,
             // Audit
             commands::audit::get_audit_logs,
+            // Network (MultiPoste LAN)
+            commands::network::get_local_ip,
+            commands::network::get_network_config,
+            commands::network::save_network_config,
+            commands::network::get_lan_server_status,
+            commands::network::start_lan_server,
+            commands::network::stop_lan_server,
+            commands::network::test_server_connection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

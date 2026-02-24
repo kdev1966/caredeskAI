@@ -16,6 +16,7 @@ import ConsultationsPage from "@/pages/doctor/Consultations";
 import DocumentsPage from "@/pages/doctor/Documents";
 import DoctorPaymentsPage from "@/pages/doctor/Payments";
 // Admin pages
+import AdminDashboard from "@/pages/admin/AdminDashboard";
 import SettingsPage from "@/pages/admin/Settings";
 import AuditPage from "@/pages/admin/Audit";
 
@@ -46,27 +47,30 @@ function AppRoutes() {
     );
   }
 
-  const isDoctor = user?.role === "doctor";
+  const role = user?.role;
+  const isDoctor = role === "doctor";
+  const isAdmin = role === "admin";
+  const isSecretary = role === "secretary";
 
   return (
     <Routes>
       <Route path="/" element={<MainLayout />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         {/* Role-based dashboard */}
-        <Route path="dashboard" element={isDoctor ? <DoctorDashboard /> : <SecretaryDashboard />} />
-        {/* Secretary routes */}
-        <Route path="patients" element={<PatientsPage />} />
-        <Route path="appointments" element={<AppointmentsPage />} />
-        <Route path="payments" element={<PaymentsPage />} />
-        {/* Doctor routes */}
-        <Route path="today" element={<TodayPatients />} />
+        <Route path="dashboard" element={isAdmin ? <AdminDashboard /> : isDoctor ? <DoctorDashboard /> : <SecretaryDashboard />} />
+        {/* Secretary-only routes */}
+        <Route path="patients" element={isSecretary ? <PatientsPage /> : <Navigate to="/dashboard" replace />} />
+        <Route path="appointments" element={isSecretary ? <AppointmentsPage /> : <Navigate to="/dashboard" replace />} />
+        <Route path="payments" element={isSecretary ? <PaymentsPage /> : <Navigate to="/dashboard" replace />} />
+        {/* Doctor routes — patient view accessible to all roles */}
+        <Route path="today" element={isDoctor ? <TodayPatients /> : <Navigate to="/dashboard" replace />} />
         <Route path="patients/:patientId" element={<PatientView />} />
-        <Route path="consultations" element={<ConsultationsPage />} />
-        <Route path="documents" element={<DocumentsPage />} />
-        <Route path="billing" element={<DoctorPaymentsPage />} />
-        {/* Admin routes */}
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="audit" element={<AuditPage />} />
+        <Route path="consultations" element={isDoctor ? <ConsultationsPage /> : <Navigate to="/dashboard" replace />} />
+        <Route path="documents" element={isDoctor ? <DocumentsPage /> : <Navigate to="/dashboard" replace />} />
+        <Route path="billing" element={isDoctor ? <DoctorPaymentsPage /> : <Navigate to="/dashboard" replace />} />
+        {/* Admin-only routes */}
+        <Route path="settings" element={isAdmin ? <SettingsPage /> : <Navigate to="/dashboard" replace />} />
+        <Route path="audit" element={isAdmin ? <AuditPage /> : <Navigate to="/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>

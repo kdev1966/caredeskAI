@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { formatTime, toISODate } from "@/lib/format";
+import { formatTime, formatTND, toISODate } from "@/lib/format";
 import type { Appointment, AppointmentFilters } from "@/types/appointment";
 import type { PaginatedResponse } from "@/types/patient";
-import { Calendar, Users, Clock, Plus } from "lucide-react";
+import { Calendar, Users, Clock, Plus, Banknote, Stethoscope } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface DayStats {
@@ -13,18 +13,29 @@ interface DayStats {
   totalPatients: number;
 }
 
+interface FinancialStats {
+  collected_today: number;
+  collected_month: number;
+  consultations_month: number;
+}
+
 export default function SecretaryDashboard() {
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [stats, setStats] = useState<DayStats>({ totalToday: 0, pending: 0, totalPatients: 0 });
+  const [financial, setFinancial] = useState<FinancialStats>({
+    collected_today: 0,
+    collected_month: 0,
+    consultations_month: 0,
+  });
   const [loading, setLoading] = useState(true);
   const today = toISODate(new Date());
+  const month = today.slice(0, 7);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      // Fetch today's appointments (for the first doctor found, or all)
-      const [aptsResponse, patientsResponse] = await Promise.all([
+      const [aptsResponse, patientsResponse, finStats] = await Promise.all([
         invoke<PaginatedResponse<Appointment>>("list_appointments", {
           filters: { date: today, per_page: 200 } as AppointmentFilters,
         }),
@@ -33,6 +44,7 @@ export default function SecretaryDashboard() {
           perPage: 1,
           includeDeleted: false,
         }),
+        invoke<FinancialStats>("get_secretary_stats", { date: today, month }),
       ]);
 
       const apts = aptsResponse.data;
@@ -42,12 +54,13 @@ export default function SecretaryDashboard() {
         pending: apts.filter((a) => a.status === "pending").length,
         totalPatients: (patientsResponse as { total: number }).total,
       });
+      setFinancial(finStats);
     } catch {
       // ignore errors silently on dashboard
     } finally {
       setLoading(false);
     }
-  }, [today]);
+  }, [today, month]);
 
   useEffect(() => {
     loadData();
@@ -86,8 +99,8 @@ export default function SecretaryDashboard() {
         </div>
       </div>
 
-      {/* Stats cards */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      {/* Row 1 — Activité du jour */}
+      <div className="grid grid-cols-3 gap-4 mb-3">
         <StatCard
           icon={<Calendar className="w-5 h-5 text-primary" />}
           label="RDV aujourd'hui"
@@ -104,6 +117,30 @@ export default function SecretaryDashboard() {
           icon={<Users className="w-5 h-5 text-green-600" />}
           label="Patients enregistrés"
           value={stats.totalPatients}
+          loading={loading}
+        />
+      </div>
+
+      {/* Row 2 — Finances du mois */}
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <StatCardMoney
+          icon={<Banknote className="w-5 h-5 text-green-600" />}
+          label="Encaissé aujourd'hui"
+          value={financial.collected_today}
+          loading={loading}
+          color="text-green-600"
+        />
+        <StatCardMoney
+          icon={<Banknote className="w-5 h-5 text-blue-600" />}
+          label="Encaissé ce mois"
+          value={financial.collected_month}
+          loading={loading}
+          color="text-blue-600"
+        />
+        <StatCard
+          icon={<Stethoscope className="w-5 h-5 text-violet-600" />}
+          label="Consultations ce mois"
+          value={financial.consultations_month}
           loading={loading}
         />
       </div>
@@ -131,21 +168,29 @@ export default function SecretaryDashboard() {
               </tr>
             </thead>
             <tbody>
-              {appointments.map((apt) => (
-                <tr key={apt.id} className="border-b border-border last:border-0 hover:bg-muted/50">
-                  <td className="px-4 py-2.5 font-medium">
-                    {formatTime(apt.start_time)} – {formatTime(apt.end_time)}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {apt.patient_name ?? <span className="text-muted-foreground">#{apt.patient_id}</span>}
-                  </td>
-                  <td className="px-4 py-2.5 capitalize">{apt.type.replace("_", " ")}</td>
-                  <td className="px-4 py-2.5">
-                    <StatusBadge status={apt.status} />
-                  </td>
-                  <td className="px-4 py-2.5">{apt.fee.toFixed(3)} TND</td>
-                </tr>
-              ))}
+              {appointments.map((apt) => {
+                const noShow = apt.status === "no_show" || apt.status === "cancelled";
+                return (
+                  <tr
+                    key={apt.id}
+                    className={`border-b border-border last:border-0 ${noShow ? "opacity-60" : "hover:bg-muted/50"}`}
+                  >
+                    <td className="px-4 py-2.5 font-medium">
+                      {formatTime(apt.start_time)} – {formatTime(apt.end_time)}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {apt.patient_name ?? <span className="text-muted-foreground">#{apt.patient_id}</span>}
+                    </td>
+                    <td className="px-4 py-2.5 capitalize">{apt.type.replace("_", " ")}</td>
+                    <td className="px-4 py-2.5">
+                      <StatusBadge status={apt.status} />
+                    </td>
+                    <td className="px-4 py-2.5 text-muted-foreground">
+                      {noShow ? "—" : `${apt.fee.toFixed(3)} TND`}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -167,11 +212,33 @@ function StatCard({
 }) {
   return (
     <div className="bg-background border border-border rounded-lg p-4">
-      <div className="flex items-center justify-between mb-2">
-        {icon}
-      </div>
+      <div className="flex items-center justify-between mb-2">{icon}</div>
       <div className={`text-2xl font-bold ${loading ? "text-muted-foreground" : ""}`}>
         {loading ? "..." : value}
+      </div>
+      <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+    </div>
+  );
+}
+
+function StatCardMoney({
+  icon,
+  label,
+  value,
+  loading,
+  color,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  loading: boolean;
+  color: string;
+}) {
+  return (
+    <div className="bg-background border border-border rounded-lg p-4">
+      <div className="flex items-center justify-between mb-2">{icon}</div>
+      <div className={`text-xl font-bold ${loading ? "text-muted-foreground" : color}`}>
+        {loading ? "..." : formatTND(value)}
       </div>
       <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
     </div>

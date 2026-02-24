@@ -14,11 +14,11 @@ pub fn create_consultation(state: State<DbState>, data: CreateConsultation) -> R
     )
     .map_err(|e| e.to_string())?;
 
-    // Mark appointment as completed if linked
+    // Mark appointment as completed if linked — only if it belongs to this doctor+patient
     if let Some(apt_id) = data.appointment_id {
         db.execute(
-            "UPDATE appointment SET status = 'completed', updated_at = datetime('now') WHERE id = ?1",
-            rusqlite::params![apt_id],
+            "UPDATE appointment SET status = 'completed', updated_at = datetime('now') WHERE id = ?1 AND patient_id = ?2 AND doctor_id = ?3 AND status NOT IN ('cancelled', 'no_show')",
+            rusqlite::params![apt_id, data.patient_id, data.doctor_id],
         )
         .map_err(|e| e.to_string())?;
     }

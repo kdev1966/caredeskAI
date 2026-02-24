@@ -20,8 +20,10 @@ export interface Payment {
 export interface CreatePayment {
   patient_id: number;
   consultation_id?: number;
+  appointment_id?: number;
   amount: number;
   method?: PaymentMethod;
+  status?: PaymentStatus;
   is_cnam?: boolean;
   cnam_amount?: number;
   notes?: string;

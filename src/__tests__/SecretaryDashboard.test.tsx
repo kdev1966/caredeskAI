@@ -19,10 +19,19 @@ vi.mock('@/contexts/AuthContext', () => ({
 
 import SecretaryDashboard from '@/pages/secretary/Dashboard';
 
-// get_daily_appointments → Appointment[]
+// list_appointments → PaginatedResponse<Appointment>
 // list_patients → PaginatedResponse
-const mockDailyApts: never[] = [];
+// get_secretary_stats → FinancialStats
+const mockApts = { data: [], total: 0, page: 1, per_page: 200 };
 const mockPatients = { data: [], total: 0, page: 1, per_page: 1 };
+const mockFinancial = { collected_today: 0, collected_month: 0, consultations_month: 0 };
+
+function setupMocks() {
+  vi.mocked(invoke)
+    .mockResolvedValueOnce(mockApts)
+    .mockResolvedValueOnce(mockPatients)
+    .mockResolvedValueOnce(mockFinancial);
+}
 
 describe('SecretaryDashboard', () => {
   beforeEach(() => {
@@ -30,10 +39,7 @@ describe('SecretaryDashboard', () => {
   });
 
   it('renders dashboard heading', async () => {
-    vi.mocked(invoke)
-      .mockResolvedValueOnce(mockDailyApts)
-      .mockResolvedValueOnce(mockPatients);
-
+    setupMocks();
     render(
       <MemoryRouter>
         <SecretaryDashboard />
@@ -46,10 +52,7 @@ describe('SecretaryDashboard', () => {
   });
 
   it('shows "Aucun rendez-vous" when no appointments today', async () => {
-    vi.mocked(invoke)
-      .mockResolvedValueOnce(mockDailyApts)
-      .mockResolvedValueOnce(mockPatients);
-
+    setupMocks();
     render(
       <MemoryRouter>
         <SecretaryDashboard />
@@ -62,10 +65,7 @@ describe('SecretaryDashboard', () => {
   });
 
   it('shows stats cards', async () => {
-    vi.mocked(invoke)
-      .mockResolvedValueOnce(mockDailyApts)
-      .mockResolvedValueOnce(mockPatients);
-
+    setupMocks();
     render(
       <MemoryRouter>
         <SecretaryDashboard />

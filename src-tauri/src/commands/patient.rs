@@ -23,7 +23,7 @@ fn generate_ref_number(db: &rusqlite::Connection) -> Result<String, String> {
 
 fn get_patient_by_id(db: &rusqlite::Connection, id: i64) -> Result<Patient, String> {
     db.query_row(
-        "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at FROM patient WHERE id = ?1",
+        "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at FROM patient WHERE id = ?1 AND deleted_at IS NULL",
         rusqlite::params![id],
         |row| {
             Ok(Patient {

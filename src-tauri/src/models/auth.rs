@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Session {
@@ -41,14 +41,15 @@ pub struct ChangePasswordRequest {
     pub new_password: String,
 }
 
+#[derive(Clone)]
 pub struct SessionStore {
-    pub sessions: Mutex<HashMap<String, Session>>,
+    pub sessions: Arc<Mutex<HashMap<String, Session>>>,
 }
 
 impl SessionStore {
     pub fn new() -> Self {
         SessionStore {
-            sessions: Mutex::new(HashMap::new()),
+            sessions: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }

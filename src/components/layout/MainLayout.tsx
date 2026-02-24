@@ -31,9 +31,6 @@ const navItems = {
   ],
   admin: [
     { to: "/dashboard", icon: Home, label: "Tableau de bord" },
-    { to: "/patients", icon: Users, label: "Patients" },
-    { to: "/appointments", icon: Calendar, label: "Rendez-vous" },
-    { to: "/payments", icon: CreditCard, label: "Paiements" },
     { to: "/audit", icon: ClipboardList, label: "Audit" },
     { to: "/settings", icon: Settings, label: "Paramètres" },
   ],

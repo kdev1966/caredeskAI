@@ -5,10 +5,11 @@ import { formatDate } from "@/lib/format";
 import type { CabinetSettings, UpdateCabinetSettings } from "@/types/cabinet";
 import type { User, CreateUser, UpdateUser } from "@/types/user";
 import type { BackupInfo } from "@/types/backup";
+import type { NetworkConfig, ServerStatus } from "@/types/network";
 
 // ─── Tab type ────────────────────────────────────────────────────────────────
 
-type Tab = "cabinet" | "backups" | "users";
+type Tab = "cabinet" | "backups" | "users" | "network";
 
 // ─── Cabinet tab ─────────────────────────────────────────────────────────────
 
@@ -574,6 +575,261 @@ function EditUserModal({ user, onClose, onSaved, onError }: EditUserModalProps) 
   );
 }
 
+// ─── Network tab ─────────────────────────────────────────────────────────────
+
+function NetworkTab() {
+  const [config, setConfig] = useState<NetworkConfig>({
+    mode: "standalone",
+    server_ip: "",
+    server_port: 9876,
+  });
+  const [status, setStatus] = useState<ServerStatus>({ running: false, address: null });
+  const [localIp, setLocalIp] = useState("...");
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<boolean | null>(null);
+  const [serverLoading, setServerLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [cfg, stat, ip] = await Promise.all([
+        invoke<NetworkConfig>("get_network_config"),
+        invoke<ServerStatus>("get_lan_server_status"),
+        invoke<string>("get_local_ip"),
+      ]);
+      setConfig(cfg);
+      setStatus(stat);
+      setLocalIp(ip);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await invoke("save_network_config", { config });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startServer = async () => {
+    setServerLoading(true);
+    setError(null);
+    try {
+      const addr = await invoke<string>("start_lan_server", { port: config.server_port });
+      setStatus({ running: true, address: addr });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setServerLoading(false);
+    }
+  };
+
+  const stopServer = async () => {
+    setServerLoading(true);
+    setError(null);
+    try {
+      await invoke("stop_lan_server");
+      setStatus({ running: false, address: null });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setServerLoading(false);
+    }
+  };
+
+  const testConnection = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const url = `http://${config.server_ip}:${config.server_port}`;
+      const ok = await invoke<boolean>("test_server_connection", { baseUrl: url });
+      setTestResult(ok);
+    } catch {
+      setTestResult(false);
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-md px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Mode selector */}
+      <div className="bg-background border border-border rounded-lg p-5">
+        <h3 className="font-semibold text-sm mb-4">Mode de fonctionnement</h3>
+        <div className="space-y-2">
+          {(["standalone", "server", "client"] as const).map((mode) => (
+            <label key={mode} className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="radio"
+                name="mode"
+                value={mode}
+                checked={config.mode === mode}
+                onChange={() => setConfig((c) => ({ ...c, mode }))}
+                className="mt-0.5"
+              />
+              <div>
+                <p className="text-sm font-medium">
+                  {mode === "standalone" && "Autonome (un seul poste)"}
+                  {mode === "server" && "Serveur (PC Secrétaire)"}
+                  {mode === "client" && "Client (PC Médecin)"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {mode === "standalone" && "Mode par défaut — base de données locale, pas de réseau."}
+                  {mode === "server" && "Ce PC héberge la base de données et expose l'API pour le PC médecin."}
+                  {mode === "client" && "Ce PC se connecte au PC secrétaire via le réseau local."}
+                </p>
+              </div>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Server config (mode = server) */}
+      {config.mode === "server" && (
+        <div className="bg-background border border-border rounded-lg p-5 space-y-4">
+          <h3 className="font-semibold text-sm">Configuration serveur</h3>
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">IP locale détectée</p>
+              <p className="font-mono font-medium">{localIp}</p>
+            </div>
+            <div>
+              <label className="block text-xs text-muted-foreground mb-1">Port</label>
+              <input
+                type="number"
+                value={config.server_port}
+                onChange={(e) =>
+                  setConfig((c) => ({ ...c, server_port: Number(e.target.value) }))
+                }
+                min={1024}
+                max={65535}
+                className="w-full border border-border rounded-md px-3 py-1.5 text-sm bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+
+          {/* Server status + controls */}
+          <div className="flex items-center gap-3 pt-2 border-t border-border">
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                status.running ? "text-green-600" : "text-muted-foreground"
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  status.running ? "bg-green-500" : "bg-gray-400"
+                }`}
+              />
+              {status.running ? `Actif — ${status.address}` : "Arrêté"}
+            </span>
+            <div className="ml-auto flex gap-2">
+              {!status.running ? (
+                <button
+                  onClick={startServer}
+                  disabled={serverLoading}
+                  className="px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded-md hover:opacity-90 disabled:opacity-50"
+                >
+                  {serverLoading ? "Démarrage..." : "Démarrer le serveur"}
+                </button>
+              ) : (
+                <button
+                  onClick={stopServer}
+                  disabled={serverLoading}
+                  className="px-3 py-1.5 text-sm border border-red-300 text-red-600 rounded-md hover:bg-red-50 disabled:opacity-50"
+                >
+                  {serverLoading ? "Arrêt..." : "Arrêter le serveur"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Communiquer cette adresse au PC médecin :{" "}
+            <strong>
+              {localIp}:{config.server_port}
+            </strong>
+          </p>
+        </div>
+      )}
+
+      {/* Client config (mode = client) */}
+      {config.mode === "client" && (
+        <div className="bg-background border border-border rounded-lg p-5 space-y-4">
+          <h3 className="font-semibold text-sm">Configuration client</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-muted-foreground mb-1">IP du serveur</label>
+              <input
+                value={config.server_ip}
+                onChange={(e) => setConfig((c) => ({ ...c, server_ip: e.target.value }))}
+                placeholder="192.168.1.x"
+                className="w-full border border-border rounded-md px-3 py-1.5 text-sm bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-muted-foreground mb-1">Port</label>
+              <input
+                type="number"
+                value={config.server_port}
+                onChange={(e) =>
+                  setConfig((c) => ({ ...c, server_port: Number(e.target.value) }))
+                }
+                min={1024}
+                max={65535}
+                className="w-full border border-border rounded-md px-3 py-1.5 text-sm bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={testConnection}
+              disabled={testing || !config.server_ip}
+              className="px-3 py-1.5 text-sm border border-border rounded-md hover:bg-muted disabled:opacity-50"
+            >
+              {testing ? "Test en cours..." : "Tester la connexion"}
+            </button>
+            {testResult !== null && (
+              <span
+                className={`text-xs font-medium ${
+                  testResult ? "text-green-600" : "text-red-600"
+                }`}
+              >
+                {testResult ? "✓ Connexion réussie" : "✗ Impossible de joindre le serveur"}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Save button */}
+      <div className="flex justify-end">
+        <button
+          onClick={save}
+          disabled={saving}
+          className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:opacity-90 disabled:opacity-50"
+        >
+          {saving ? "Enregistrement..." : "Enregistrer la configuration"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Settings page ───────────────────────────────────────────────────────
 
 export default function SettingsPage() {
@@ -583,6 +839,7 @@ export default function SettingsPage() {
     { key: "cabinet", label: "Paramètres cabinet" },
     { key: "backups", label: "Sauvegardes" },
     { key: "users", label: "Utilisateurs" },
+    { key: "network", label: "Réseau" },
   ];
 
   return (
@@ -609,6 +866,7 @@ export default function SettingsPage() {
       {tab === "cabinet" && <CabinetTab />}
       {tab === "backups" && <BackupsTab />}
       {tab === "users" && <UsersTab />}
+      {tab === "network" && <NetworkTab />}
     </div>
   );
 }

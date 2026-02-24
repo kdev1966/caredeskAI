@@ -9,3 +9,4 @@ pub mod cabinet;
 pub mod prescription;
 pub mod backup;
 pub mod audit;
+pub mod network;

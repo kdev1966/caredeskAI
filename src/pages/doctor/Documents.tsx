@@ -78,10 +78,16 @@ export default function DocumentsPage() {
                   <td className="px-4 py-2.5 text-muted-foreground">
                     {formatDate(d.created_at.split("T")[0])}
                   </td>
-                  <td className="px-4 py-2.5 text-right">
+                  <td className="px-4 py-2.5 text-right space-x-3">
+                    <button
+                      onClick={() => invoke("open_file", { path: d.file_path }).catch(() => {})}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Ouvrir
+                    </button>
                     <button
                       onClick={() => navigate(`/patients/${d.patient_id}`)}
-                      className="text-xs text-primary hover:underline"
+                      className="text-xs text-muted-foreground hover:underline"
                     >
                       Voir patient
                     </button>
