@@ -1,0 +1,191 @@
+-- CareDesk - Migration initiale
+-- Gestion de cabinet médical (Tunisie)
+
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+-- Utilisateurs (admin, secrétaire, médecin)
+CREATE TABLE IF NOT EXISTS user (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('admin', 'secretary', 'doctor')),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Patients
+CREATE TABLE IF NOT EXISTS patient (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ref_number TEXT NOT NULL UNIQUE,
+    cin TEXT UNIQUE,
+    first_name TEXT NOT NULL,
+    last_name TEXT NOT NULL,
+    first_name_ar TEXT,
+    last_name_ar TEXT,
+    birth_date TEXT,
+    gender TEXT CHECK(gender IN ('M', 'F')),
+    phone TEXT,
+    email TEXT,
+    address TEXT,
+    blood_type TEXT,
+    insurance_type TEXT DEFAULT 'private' CHECK(insurance_type IN ('private', 'cnam_public', 'cnam_private')),
+    cnam_number TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_at TEXT
+);
+
+-- Allergies patients
+CREATE TABLE IF NOT EXISTS patient_allergy (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patient(id),
+    allergy TEXT NOT NULL,
+    severity TEXT CHECK(severity IN ('low', 'medium', 'high')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Antécédents médicaux
+CREATE TABLE IF NOT EXISTS patient_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patient(id),
+    condition TEXT NOT NULL,
+    diagnosed_date TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Rendez-vous
+CREATE TABLE IF NOT EXISTS appointment (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patient(id),
+    doctor_id INTEGER NOT NULL REFERENCES user(id),
+    date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'consultation' CHECK(type IN ('consultation', 'control', 'follow_up', 'emergency')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'cancelled', 'completed', 'no_show')),
+    fee REAL DEFAULT 0.0,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_at TEXT
+);
+
+-- Index unique pour empêcher les conflits horaires
+CREATE UNIQUE INDEX IF NOT EXISTS idx_appointment_conflict
+    ON appointment(doctor_id, date, start_time)
+    WHERE deleted_at IS NULL AND status != 'cancelled';
+
+-- Consultations
+CREATE TABLE IF NOT EXISTS consultation (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patient(id),
+    doctor_id INTEGER NOT NULL REFERENCES user(id),
+    appointment_id INTEGER REFERENCES appointment(id),
+    diagnosis TEXT,
+    prescription TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Documents (ordonnances, certificats, etc.)
+CREATE TABLE IF NOT EXISTS document (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patient(id),
+    consultation_id INTEGER REFERENCES consultation(id),
+    type TEXT NOT NULL CHECK(type IN ('prescription', 'certificate', 'lab_result', 'report', 'other')),
+    file_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES user(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Paiements (montants en TND - 3 décimales)
+CREATE TABLE IF NOT EXISTS payment (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patient(id),
+    consultation_id INTEGER REFERENCES consultation(id),
+    amount REAL NOT NULL,
+    method TEXT NOT NULL DEFAULT 'cash' CHECK(method IN ('cash', 'card', 'check', 'transfer')),
+    is_cnam INTEGER NOT NULL DEFAULT 0,
+    cnam_amount REAL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'paid' CHECK(status IN ('paid', 'pending', 'cancelled')),
+    notes TEXT,
+    paid_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Journal d'audit
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES user(id),
+    action TEXT NOT NULL,
+    table_name TEXT NOT NULL,
+    record_id INTEGER,
+    details TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Paramètres du cabinet (singleton)
+CREATE TABLE IF NOT EXISTS cabinet_settings (
+    id INTEGER PRIMARY KEY DEFAULT 1 CHECK(id = 1),
+    cabinet_name TEXT NOT NULL DEFAULT 'Cabinet Médical',
+    address TEXT,
+    phone TEXT,
+    doctor_name TEXT,
+    doctor_specialty TEXT,
+    doctor_order_number TEXT,
+    logo_path TEXT,
+    consultation_fee REAL DEFAULT 25.000,
+    cnam_consultation_fee REAL DEFAULT 18.500,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Insérer les paramètres par défaut
+INSERT OR IGNORE INTO cabinet_settings (id) VALUES (1);
+
+-- FTS5 pour recherche full-text patients (arabe + français)
+CREATE VIRTUAL TABLE IF NOT EXISTS patient_fts USING fts5(
+    first_name,
+    last_name,
+    first_name_ar,
+    last_name_ar,
+    phone,
+    ref_number,
+    cin,
+    content='patient',
+    content_rowid='id',
+    tokenize='unicode61'
+);
+
+-- Triggers pour maintenir l'index FTS5 synchronisé
+CREATE TRIGGER IF NOT EXISTS patient_fts_insert AFTER INSERT ON patient BEGIN
+    INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+    VALUES (NEW.id, NEW.first_name, NEW.last_name, NEW.first_name_ar, NEW.last_name_ar, NEW.phone, NEW.ref_number, NEW.cin);
+END;
+
+CREATE TRIGGER IF NOT EXISTS patient_fts_update AFTER UPDATE ON patient BEGIN
+    INSERT INTO patient_fts(patient_fts, rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+    VALUES ('delete', OLD.id, OLD.first_name, OLD.last_name, OLD.first_name_ar, OLD.last_name_ar, OLD.phone, OLD.ref_number, OLD.cin);
+    INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+    VALUES (NEW.id, NEW.first_name, NEW.last_name, NEW.first_name_ar, NEW.last_name_ar, NEW.phone, NEW.ref_number, NEW.cin);
+END;
+
+CREATE TRIGGER IF NOT EXISTS patient_fts_delete AFTER DELETE ON patient BEGIN
+    INSERT INTO patient_fts(patient_fts, rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+    VALUES ('delete', OLD.id, OLD.first_name, OLD.last_name, OLD.first_name_ar, OLD.last_name_ar, OLD.phone, OLD.ref_number, OLD.cin);
+END;
+
+-- Modèles de prescription
+CREATE TABLE IF NOT EXISTS prescription_template (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    content TEXT NOT NULL,
+    doctor_id INTEGER NOT NULL REFERENCES user(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -1,0 +1,198 @@
+use crate::db::DbState;
+use crate::models::payment::*;
+use crate::models::patient::PaginatedResponse;
+use tauri::State;
+
+const SELECT_PAYMENT: &str =
+    "SELECT py.id, py.patient_id, py.consultation_id, py.amount, py.method, py.is_cnam, py.cnam_amount, py.status, py.notes, py.paid_at, py.created_at, py.appointment_id, p.last_name || ' ' || p.first_name AS patient_name FROM payment py LEFT JOIN patient p ON p.id = py.patient_id";
+
+fn row_to_payment(row: &rusqlite::Row) -> rusqlite::Result<Payment> {
+    Ok(Payment {
+        id: row.get(0)?,
+        patient_id: row.get(1)?,
+        consultation_id: row.get(2)?,
+        amount: row.get(3)?,
+        method: row.get(4)?,
+        is_cnam: row.get(5)?,
+        cnam_amount: row.get(6)?,
+        status: row.get(7)?,
+        notes: row.get(8)?,
+        paid_at: row.get(9)?,
+        created_at: row.get(10)?,
+        appointment_id: row.get(11)?,
+        patient_name: row.get(12)?,
+    })
+}
+
+#[tauri::command]
+pub fn create_payment(state: State<DbState>, data: CreatePayment) -> Result<Payment, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let method = data.method.as_deref().unwrap_or("cash");
+    let status = data.status.as_deref().unwrap_or("paid");
+    let is_cnam = data.is_cnam.unwrap_or(false);
+    let cnam_amount = data.cnam_amount.unwrap_or(0.0);
+
+    db.execute(
+        "INSERT INTO payment (patient_id, consultation_id, amount, method, status, is_cnam, cnam_amount, notes, appointment_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        rusqlite::params![data.patient_id, data.consultation_id, data.amount, method, status, is_cnam, cnam_amount, data.notes, data.appointment_id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let id = db.last_insert_rowid();
+    db.query_row(
+        &format!("{} WHERE py.id = ?1", SELECT_PAYMENT),
+        rusqlite::params![id],
+        row_to_payment,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_payments(
+    state: State<DbState>,
+    page: i64,
+    per_page: i64,
+    filter_date: Option<String>,
+    filter_status: Option<String>,
+) -> Result<PaginatedResponse<Payment>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let offset = (page - 1) * per_page;
+
+    let mut conditions: Vec<String> = vec![];
+    let mut where_vals: Vec<rusqlite::types::Value> = vec![];
+
+    if let Some(ref date) = filter_date {
+        conditions.push("DATE(py.paid_at) = ?".to_string());
+        where_vals.push(rusqlite::types::Value::Text(date.clone()));
+    }
+    if let Some(ref status) = filter_status {
+        conditions.push("py.status = ?".to_string());
+        where_vals.push(rusqlite::types::Value::Text(status.clone()));
+    }
+
+    let where_sql = if conditions.is_empty() {
+        String::new()
+    } else {
+        format!(" WHERE {}", conditions.join(" AND "))
+    };
+
+    let total: i64 = db
+        .query_row(
+            &format!("SELECT COUNT(*) FROM payment py{}", where_sql),
+            rusqlite::params_from_iter(where_vals.iter()),
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let mut list_vals = where_vals.clone();
+    list_vals.push(rusqlite::types::Value::Integer(per_page));
+    list_vals.push(rusqlite::types::Value::Integer(offset));
+
+    let mut stmt = db
+        .prepare(&format!(
+            "{}{} ORDER BY py.created_at DESC LIMIT ? OFFSET ?",
+            SELECT_PAYMENT, where_sql
+        ))
+        .map_err(|e| e.to_string())?;
+
+    let payments = stmt
+        .query_map(rusqlite::params_from_iter(list_vals.iter()), row_to_payment)
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(PaginatedResponse { data: payments, total, page, per_page })
+}
+
+#[tauri::command]
+pub fn list_doctor_payments(
+    state: State<DbState>,
+    doctor_id: i64,
+    page: i64,
+    per_page: i64,
+    filter_date: Option<String>,
+    filter_month: Option<String>,
+    filter_status: Option<String>,
+) -> Result<PaginatedResponse<Payment>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let offset = (page - 1) * per_page;
+
+    // Base doctor filter: patients of this doctor
+    let mut conditions: Vec<String> = vec![
+        "py.patient_id IN (
+            SELECT DISTINCT patient_id FROM appointment WHERE doctor_id = ?1 AND deleted_at IS NULL
+            UNION
+            SELECT DISTINCT patient_id FROM consultation WHERE doctor_id = ?1
+        )".to_string(),
+    ];
+    // ?1 is doctor_id (used in subquery above)
+    // additional params start at ?2
+    let mut extra_vals: Vec<rusqlite::types::Value> = vec![];
+
+    if let Some(ref date) = filter_date {
+        extra_vals.push(rusqlite::types::Value::Text(date.clone()));
+        conditions.push(format!("DATE(py.paid_at) = ?{}", 1 + extra_vals.len()));
+    }
+    if let Some(ref month) = filter_month {
+        extra_vals.push(rusqlite::types::Value::Text(month.clone()));
+        conditions.push(format!("strftime('%Y-%m', py.paid_at) = ?{}", 1 + extra_vals.len()));
+    }
+    if let Some(ref status) = filter_status {
+        extra_vals.push(rusqlite::types::Value::Text(status.clone()));
+        conditions.push(format!("py.status = ?{}", 1 + extra_vals.len()));
+    }
+
+    let where_sql = format!("WHERE {}", conditions.join(" AND "));
+
+    // Build count query: bind doctor_id then extra_vals
+    let count_sql = format!("SELECT COUNT(*) FROM payment py {}", where_sql);
+    let mut count_vals: Vec<rusqlite::types::Value> = vec![rusqlite::types::Value::Integer(doctor_id)];
+    count_vals.extend(extra_vals.iter().cloned());
+
+    let total: i64 = db
+        .query_row(&count_sql, rusqlite::params_from_iter(count_vals.iter()), |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+
+    // Build list query: bind doctor_id, extra_vals, per_page, offset
+    let next_idx = 1 + extra_vals.len() + 1; // after doctor_id + extra
+    let list_sql = format!(
+        "{} {} ORDER BY py.created_at DESC LIMIT ?{} OFFSET ?{}",
+        SELECT_PAYMENT, where_sql, next_idx, next_idx + 1
+    );
+    let mut list_vals: Vec<rusqlite::types::Value> = vec![rusqlite::types::Value::Integer(doctor_id)];
+    list_vals.extend(extra_vals);
+    list_vals.push(rusqlite::types::Value::Integer(per_page));
+    list_vals.push(rusqlite::types::Value::Integer(offset));
+
+    let mut stmt = db.prepare(&list_sql).map_err(|e| e.to_string())?;
+    let payments = stmt
+        .query_map(rusqlite::params_from_iter(list_vals.iter()), row_to_payment)
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(PaginatedResponse { data: payments, total, page, per_page })
+}
+
+#[tauri::command]
+pub fn update_payment(state: State<DbState>, id: i64, data: UpdatePayment) -> Result<Payment, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let rows = db
+        .execute(
+            "UPDATE payment SET amount = ?1, method = ?2, status = ?3, is_cnam = ?4, cnam_amount = ?5, notes = ?6 WHERE id = ?7",
+            rusqlite::params![data.amount, data.method, data.status, data.is_cnam, data.cnam_amount, data.notes, id],
+        )
+        .map_err(|e| e.to_string())?;
+
+    if rows == 0 {
+        return Err("Paiement introuvable".to_string());
+    }
+
+    db.query_row(
+        &format!("{} WHERE py.id = ?1", SELECT_PAYMENT),
+        rusqlite::params![id],
+        row_to_payment,
+    )
+    .map_err(|e| e.to_string())
+}

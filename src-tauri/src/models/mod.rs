@@ -1,0 +1,10 @@
+pub mod user;
+pub mod auth;
+pub mod patient;
+pub mod appointment;
+pub mod consultation;
+pub mod document;
+pub mod payment;
+pub mod audit;
+pub mod cabinet;
+pub mod prescription_template;

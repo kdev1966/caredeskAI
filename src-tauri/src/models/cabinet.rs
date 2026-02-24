@@ -1,0 +1,30 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct CabinetSettings {
+    pub id: i64,
+    pub cabinet_name: String,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+    pub doctor_name: Option<String>,
+    pub doctor_specialty: Option<String>,
+    pub doctor_order_number: Option<String>,
+    pub logo_path: Option<String>,
+    pub consultation_fee: f64,
+    pub cnam_consultation_fee: f64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateCabinetSettings {
+    pub cabinet_name: Option<String>,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+    pub doctor_name: Option<String>,
+    pub doctor_specialty: Option<String>,
+    pub doctor_order_number: Option<String>,
+    pub logo_path: Option<String>,
+    pub consultation_fee: Option<f64>,
+    pub cnam_consultation_fee: Option<f64>,
+}

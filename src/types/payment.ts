@@ -1,0 +1,37 @@
+export type PaymentMethod = "cash" | "card" | "check" | "transfer";
+export type PaymentStatus = "paid" | "pending" | "cancelled";
+
+export interface Payment {
+  id: number;
+  patient_id: number;
+  consultation_id: number | null;
+  amount: number;
+  method: PaymentMethod;
+  is_cnam: boolean;
+  cnam_amount: number;
+  status: PaymentStatus;
+  notes: string | null;
+  paid_at: string;
+  created_at: string;
+  appointment_id: number | null;
+  patient_name: string | null;
+}
+
+export interface CreatePayment {
+  patient_id: number;
+  consultation_id?: number;
+  amount: number;
+  method?: PaymentMethod;
+  is_cnam?: boolean;
+  cnam_amount?: number;
+  notes?: string;
+}
+
+export interface UpdatePayment {
+  amount: number;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  is_cnam: boolean;
+  cnam_amount: number;
+  notes?: string | null;
+}

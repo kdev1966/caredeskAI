@@ -1,0 +1,458 @@
+import { useState, useEffect, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { toast } from "sonner";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Pagination } from "@/components/ui/Pagination";
+import { formatDate, formatTND } from "@/lib/format";
+import type { Payment, PaymentMethod, PaymentStatus } from "@/types/payment";
+import type { Patient, PaginatedResponse } from "@/types/patient";
+import { Plus, X } from "lucide-react";
+
+const PER_PAGE = 20;
+
+const METHOD_LABELS: Record<string, string> = {
+  cash: "Espèces",
+  card: "Carte",
+  check: "Chèque",
+  transfer: "Virement",
+};
+
+export default function PaymentsPage() {
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editPayment, setEditPayment] = useState<Payment | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [todayTotal, setTodayTotal] = useState(0);
+  const [todayCnam, setTodayCnam] = useState(0);
+
+  const [filterDate, setFilterDate] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+
+  const loadPayments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await invoke<PaginatedResponse<Payment>>("list_payments", {
+        page,
+        perPage: PER_PAGE,
+        filterDate: filterDate || null,
+        filterStatus: filterStatus || null,
+      });
+      setPayments(result.data);
+      setTotal(result.total);
+    } catch (err) {
+      toast.error(String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [page, filterDate, filterStatus]);
+
+  const loadTodayStats = useCallback(async () => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const result = await invoke<PaginatedResponse<Payment>>("list_payments", {
+        page: 1,
+        perPage: 9999,
+        filterDate: today,
+        filterStatus: null,
+      });
+      const paid = result.data.filter((p) => p.status === "paid");
+      const total = paid.reduce((s, p) => s + p.amount, 0);
+      const cnam = paid.filter((p) => p.is_cnam).reduce((s, p) => s + p.cnam_amount, 0);
+      setTodayTotal(total);
+      setTodayCnam(cnam);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    loadPayments();
+    loadTodayStats();
+  }, [loadPayments, loadTodayStats]);
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-4">
+        <h1 className="text-xl font-bold">Paiements</h1>
+        <button
+          onClick={() => setFormOpen(true)}
+          className="flex items-center gap-1.5 px-3 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+        >
+          <Plus className="w-4 h-4" />
+          Nouveau Paiement
+        </button>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        <div className="bg-background border border-border rounded-lg p-3">
+          <p className="text-xs text-muted-foreground">Encaissé aujourd'hui</p>
+          <p className="text-lg font-bold text-green-600">{formatTND(todayTotal)}</p>
+        </div>
+        <div className="bg-background border border-border rounded-lg p-3">
+          <p className="text-xs text-muted-foreground">Part CNAM aujourd'hui</p>
+          <p className="text-lg font-bold text-blue-600">{formatTND(todayCnam)}</p>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-3 mb-4">
+        <input
+          type="date"
+          value={filterDate}
+          onChange={(e) => { setFilterDate(e.target.value); setPage(1); }}
+          className="px-3 py-1.5 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
+        />
+        <select
+          value={filterStatus}
+          onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
+          className="px-3 py-1.5 text-sm border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
+        >
+          <option value="">Tous les statuts</option>
+          <option value="paid">Payé</option>
+          <option value="pending">En attente</option>
+          <option value="cancelled">Annulé</option>
+        </select>
+        {(filterDate || filterStatus) && (
+          <button
+            onClick={() => { setFilterDate(""); setFilterStatus(""); setPage(1); }}
+            className="px-3 py-1.5 text-sm border border-border rounded-md hover:bg-muted"
+          >
+            Effacer
+          </button>
+        )}
+      </div>
+
+      <div className="bg-background border border-border rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-muted-foreground text-xs border-b border-border bg-muted/50">
+                <th className="text-left px-4 py-2.5">Date</th>
+                <th className="text-left px-4 py-2.5">Patient</th>
+                <th className="text-right px-4 py-2.5">Montant</th>
+                <th className="text-right px-4 py-2.5">Part CNAM</th>
+                <th className="text-left px-4 py-2.5">Méthode</th>
+                <th className="text-left px-4 py-2.5">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">Chargement...</td></tr>
+              ) : payments.length === 0 ? (
+                <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">Aucun paiement.</td></tr>
+              ) : (
+                payments.map((p) => (
+                  <tr key={p.id} className="border-b border-border last:border-0 hover:bg-muted/30 cursor-pointer" onClick={() => setEditPayment(p)}>
+                    <td className="px-4 py-2.5">{formatDate(p.paid_at.split("T")[0] || p.paid_at.slice(0, 10))}</td>
+                    <td className="px-4 py-2.5">{p.patient_name ?? <span className="text-muted-foreground">#{p.patient_id}</span>}</td>
+                    <td className="px-4 py-2.5 text-right font-medium">{formatTND(p.amount)}</td>
+                    <td className="px-4 py-2.5 text-right text-muted-foreground">
+                      {p.is_cnam ? formatTND(p.cnam_amount) : "—"}
+                    </td>
+                    <td className="px-4 py-2.5">{METHOD_LABELS[p.method] ?? p.method}</td>
+                    <td className="px-4 py-2.5"><StatusBadge status={p.status} /></td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <Pagination page={page} perPage={PER_PAGE} total={total} onPageChange={setPage} />
+      </div>
+
+      {formOpen && (
+        <PaymentFormDialog
+          onClose={() => setFormOpen(false)}
+          onSaved={() => { setFormOpen(false); loadPayments(); loadTodayStats(); }}
+        />
+      )}
+
+      {editPayment && (
+        <PaymentEditDialog
+          payment={editPayment}
+          onClose={() => setEditPayment(null)}
+          onSaved={() => { setEditPayment(null); loadPayments(); loadTodayStats(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [loading, setLoading] = useState(false);
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [patientSearch, setPatientSearch] = useState("");
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [form, setForm] = useState({
+    patient_id: "",
+    amount: "",
+    method: "cash" as PaymentMethod,
+    is_cnam: false,
+    cnam_amount: "",
+    notes: "",
+  });
+
+  useEffect(() => {
+    if (patientSearch.length >= 2) {
+      invoke<{ data: Patient[] }>("search_patients", { query: patientSearch, page: 1, perPage: 10 })
+        .then((r) => setPatients(r.data))
+        .catch(() => {});
+    }
+  }, [patientSearch]);
+
+  // Auto-set is_cnam based on patient insurance
+  useEffect(() => {
+    if (selectedPatient) {
+      const isCnam = selectedPatient.insurance_type !== "private";
+      setForm((f) => ({ ...f, is_cnam: isCnam, patient_id: selectedPatient.id.toString() }));
+    }
+  }, [selectedPatient]);
+
+  const set = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const value = e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value;
+    setForm((f) => ({ ...f, [field]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await invoke("create_payment", {
+        data: {
+          patient_id: Number(form.patient_id),
+          amount: parseFloat(form.amount),
+          method: form.method,
+          is_cnam: form.is_cnam,
+          cnam_amount: form.cnam_amount ? parseFloat(form.cnam_amount) : 0,
+          notes: form.notes || null,
+        },
+      });
+      toast.success("Paiement enregistré.");
+      onSaved();
+    } catch (err) {
+      toast.error(String(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative bg-background rounded-lg border border-border shadow-lg w-full max-w-md mx-4">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold">Nouveau paiement</h2>
+          <button onClick={onClose}><X className="w-4 h-4 text-muted-foreground" /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-4 space-y-3">
+          {/* Patient */}
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Patient *</label>
+            <input
+              className={inputClass}
+              placeholder="Rechercher patient..."
+              value={patientSearch || (selectedPatient ? `${selectedPatient.last_name} ${selectedPatient.first_name}` : "")}
+              onChange={(e) => { setPatientSearch(e.target.value); setSelectedPatient(null); }}
+              required={!form.patient_id}
+            />
+            {patients.length > 0 && patientSearch && !selectedPatient && (
+              <div className="border border-border rounded-md mt-1 bg-background shadow-sm max-h-40 overflow-auto">
+                {patients.map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => { setSelectedPatient(p); setPatientSearch(""); setPatients([]); }}
+                    className="px-3 py-2 text-sm hover:bg-muted cursor-pointer flex items-center justify-between"
+                  >
+                    <span>{p.last_name} {p.first_name} — {p.ref_number}</span>
+                    <StatusBadge status={p.insurance_type} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Montant (TND) *</label>
+              <input type="number" step="0.001" className={inputClass} value={form.amount} onChange={set("amount")} required placeholder="0.000" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Méthode</label>
+              <select className={inputClass} value={form.method} onChange={set("method")}>
+                <option value="cash">Espèces</option>
+                <option value="card">Carte</option>
+                <option value="check">Chèque</option>
+                <option value="transfer">Virement</option>
+              </select>
+            </div>
+          </div>
+
+          {/* CNAM fields */}
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="is_cnam"
+              checked={form.is_cnam}
+              onChange={set("is_cnam")}
+              className="rounded"
+            />
+            <label htmlFor="is_cnam" className="text-sm">Prise en charge CNAM</label>
+          </div>
+
+          {form.is_cnam && (
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
+              <input type="number" step="0.001" className={inputClass} value={form.cnam_amount} onChange={set("cnam_amount")} placeholder="0.000" />
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
+            <input className={inputClass} value={form.notes} onChange={set("notes")} />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm border border-border rounded-md hover:bg-muted">
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={loading || !form.patient_id || !form.amount}
+              className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
+            >
+              {loading ? "..." : "Enregistrer"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+function PaymentEditDialog({
+  payment,
+  onClose,
+  onSaved,
+}: {
+  payment: Payment;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({
+    amount: payment.amount.toString(),
+    method: payment.method as PaymentMethod,
+    status: payment.status as PaymentStatus,
+    is_cnam: payment.is_cnam,
+    cnam_amount: payment.cnam_amount.toString(),
+    notes: payment.notes ?? "",
+  });
+
+  const set = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const value = e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value;
+    setForm((f) => ({ ...f, [field]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await invoke("update_payment", {
+        id: payment.id,
+        data: {
+          amount: parseFloat(form.amount),
+          method: form.method,
+          status: form.status,
+          is_cnam: form.is_cnam,
+          cnam_amount: form.cnam_amount ? parseFloat(form.cnam_amount) : 0,
+          notes: form.notes || null,
+        },
+      });
+      toast.success("Paiement modifié.");
+      onSaved();
+    } catch (err) {
+      toast.error(String(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative bg-background rounded-lg border border-border shadow-lg w-full max-w-md mx-4">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <div>
+            <h2 className="font-semibold">Modifier le paiement</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {payment.patient_name ?? `Patient #${payment.patient_id}`} — {formatDate(payment.paid_at.slice(0, 10))}
+            </p>
+          </div>
+          <button onClick={onClose}><X className="w-4 h-4 text-muted-foreground" /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-4 space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Montant (TND) *</label>
+              <input type="number" step="0.001" className={inputClass} value={form.amount} onChange={set("amount")} required />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Méthode</label>
+              <select className={inputClass} value={form.method} onChange={set("method")}>
+                <option value="cash">Espèces</option>
+                <option value="card">Carte</option>
+                <option value="check">Chèque</option>
+                <option value="transfer">Virement</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Statut</label>
+            <select className={inputClass} value={form.status} onChange={set("status")}>
+              <option value="paid">Payé</option>
+              <option value="pending">En attente</option>
+              <option value="cancelled">Annulé</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input type="checkbox" id="edit_is_cnam" checked={form.is_cnam} onChange={set("is_cnam")} className="rounded" />
+            <label htmlFor="edit_is_cnam" className="text-sm">Prise en charge CNAM</label>
+          </div>
+
+          {form.is_cnam && (
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
+              <input type="number" step="0.001" className={inputClass} value={form.cnam_amount} onChange={set("cnam_amount")} placeholder="0.000" />
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
+            <input className={inputClass} value={form.notes} onChange={set("notes")} />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm border border-border rounded-md hover:bg-muted">
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={loading || !form.amount}
+              className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
+            >
+              {loading ? "..." : "Enregistrer"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+const inputClass =
+  "w-full px-3 py-1.5 border border-border rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary";

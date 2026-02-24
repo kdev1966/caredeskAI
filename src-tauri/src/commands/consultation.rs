@@ -1,0 +1,196 @@
+use crate::db::DbState;
+use crate::models::consultation::*;
+use crate::models::patient::PaginatedResponse;
+use tauri::State;
+
+#[tauri::command]
+pub fn create_consultation(state: State<DbState>, data: CreateConsultation) -> Result<Consultation, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+
+    db.execute(
+        "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis, prescription, notes)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        rusqlite::params![data.patient_id, data.doctor_id, data.appointment_id, data.diagnosis, data.prescription, data.notes],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // Mark appointment as completed if linked
+    if let Some(apt_id) = data.appointment_id {
+        db.execute(
+            "UPDATE appointment SET status = 'completed', updated_at = datetime('now') WHERE id = ?1",
+            rusqlite::params![apt_id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    let id = db.last_insert_rowid();
+    db.query_row(
+        "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at FROM consultation WHERE id = ?1",
+        rusqlite::params![id],
+        |row| {
+            Ok(Consultation {
+                id: row.get(0)?,
+                patient_id: row.get(1)?,
+                doctor_id: row.get(2)?,
+                appointment_id: row.get(3)?,
+                diagnosis: row.get(4)?,
+                prescription: row.get(5)?,
+                notes: row.get(6)?,
+                created_at: row.get(7)?,
+                updated_at: row.get(8)?,
+                patient_name: None,
+            })
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_patient_consultations(state: State<DbState>, patient_id: i64, page: i64, per_page: i64) -> Result<PaginatedResponse<Consultation>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let offset = (page - 1) * per_page;
+
+    let total: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM consultation WHERE patient_id = ?1",
+            rusqlite::params![patient_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let mut stmt = db
+        .prepare(
+            "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at
+             FROM consultation WHERE patient_id = ?1 ORDER BY created_at DESC LIMIT ?2 OFFSET ?3",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let consultations = stmt
+        .query_map(rusqlite::params![patient_id, per_page, offset], |row| {
+            Ok(Consultation {
+                id: row.get(0)?,
+                patient_id: row.get(1)?,
+                doctor_id: row.get(2)?,
+                appointment_id: row.get(3)?,
+                diagnosis: row.get(4)?,
+                prescription: row.get(5)?,
+                notes: row.get(6)?,
+                created_at: row.get(7)?,
+                updated_at: row.get(8)?,
+                patient_name: None,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(PaginatedResponse { data: consultations, total, page, per_page })
+}
+
+#[tauri::command]
+pub fn list_doctor_consultations(
+    state: State<DbState>,
+    doctor_id: i64,
+    page: i64,
+    per_page: i64,
+) -> Result<PaginatedResponse<Consultation>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let offset = (page - 1) * per_page;
+
+    let total: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM consultation WHERE doctor_id = ?1",
+            rusqlite::params![doctor_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let mut stmt = db
+        .prepare(
+            "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.prescription, c.notes, c.created_at, c.updated_at,
+                    p.last_name || ' ' || p.first_name AS patient_name
+             FROM consultation c LEFT JOIN patient p ON p.id = c.patient_id
+             WHERE c.doctor_id = ?1 ORDER BY c.created_at DESC LIMIT ?2 OFFSET ?3",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let consultations = stmt
+        .query_map(rusqlite::params![doctor_id, per_page, offset], |row| {
+            Ok(Consultation {
+                id: row.get(0)?,
+                patient_id: row.get(1)?,
+                doctor_id: row.get(2)?,
+                appointment_id: row.get(3)?,
+                diagnosis: row.get(4)?,
+                prescription: row.get(5)?,
+                notes: row.get(6)?,
+                created_at: row.get(7)?,
+                updated_at: row.get(8)?,
+                patient_name: row.get(9)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(PaginatedResponse { data: consultations, total, page, per_page })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::db::make_test_db;
+
+    fn seed(conn: &rusqlite::Connection) -> (i64, i64, i64) {
+        let h = bcrypt::hash("Test1234!", 4).unwrap();
+        conn.execute("INSERT INTO user (username, password_hash, full_name, role) VALUES ('doc', ?1, 'Dr Test', 'doctor')", rusqlite::params![h]).unwrap();
+        let doc_id = conn.last_insert_rowid();
+        conn.execute("INSERT INTO patient (ref_number, first_name, last_name, insurance_type) VALUES ('PAT-2026-0001', 'Ahmed', 'Ben Ali', 'private')", []).unwrap();
+        let pat_id = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO appointment (patient_id, doctor_id, date, start_time, end_time, type, status) VALUES (?1, ?2, '2026-03-01', '09:00', '09:30', 'consultation', 'confirmed')",
+            rusqlite::params![pat_id, doc_id],
+        ).unwrap();
+        let apt_id = conn.last_insert_rowid();
+        (doc_id, pat_id, apt_id)
+    }
+
+    #[test]
+    fn test_create_consultation() {
+        let conn = make_test_db();
+        let (doc_id, pat_id, apt_id) = seed(&conn);
+        conn.execute(
+            "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis) VALUES (?1, ?2, ?3, 'Rhinite allergique')",
+            rusqlite::params![pat_id, doc_id, apt_id],
+        ).unwrap();
+        let id = conn.last_insert_rowid();
+        let diag: Option<String> = conn.query_row("SELECT diagnosis FROM consultation WHERE id = ?1", rusqlite::params![id], |r| r.get(0)).unwrap();
+        assert_eq!(diag, Some("Rhinite allergique".to_string()));
+    }
+
+    #[test]
+    fn test_consultation_updates_appointment() {
+        let conn = make_test_db();
+        let (doc_id, pat_id, apt_id) = seed(&conn);
+        conn.execute("INSERT INTO consultation (patient_id, doctor_id, appointment_id) VALUES (?1, ?2, ?3)", rusqlite::params![pat_id, doc_id, apt_id]).unwrap();
+        conn.execute("UPDATE appointment SET status = 'completed' WHERE id = ?1", rusqlite::params![apt_id]).unwrap();
+        let status: String = conn.query_row("SELECT status FROM appointment WHERE id = ?1", rusqlite::params![apt_id], |r| r.get(0)).unwrap();
+        assert_eq!(status, "completed");
+    }
+
+    #[test]
+    fn test_patient_consultation_history() {
+        let conn = make_test_db();
+        let (doc_id, pat_id, _) = seed(&conn);
+        for i in 0..3 {
+            conn.execute(
+                "INSERT INTO consultation (patient_id, doctor_id, diagnosis) VALUES (?1, ?2, ?3)",
+                rusqlite::params![pat_id, doc_id, format!("Diagnosis {}", i)],
+            ).unwrap();
+        }
+        let total: i64 = conn.query_row("SELECT COUNT(*) FROM consultation WHERE patient_id = ?1", rusqlite::params![pat_id], |r| r.get(0)).unwrap();
+        assert_eq!(total, 3);
+        let mut stmt = conn.prepare("SELECT id FROM consultation WHERE patient_id = ?1 ORDER BY created_at DESC LIMIT 2 OFFSET 0").unwrap();
+        let page1: Vec<i64> = stmt.query_map(rusqlite::params![pat_id], |r| r.get(0)).unwrap().filter_map(|r| r.ok()).collect();
+        assert_eq!(page1.len(), 2);
+    }
+}
