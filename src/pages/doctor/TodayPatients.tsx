@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
 import { formatTime, toISODate } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -8,7 +9,8 @@ import type { Appointment } from "@/types/appointment";
 import type { PaginatedResponse } from "@/types/patient";
 
 export default function TodayPatients() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const { isClientMode, apiFetch } = useNetwork();
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,20 +20,32 @@ export default function TodayPatients() {
     setLoading(true);
     try {
       const today = toISODate(new Date());
-      const result = await invoke<PaginatedResponse<Appointment>>("list_appointments", {
-        filters: { doctor_id: user.id, date_from: today, date_to: today, page: 1, per_page: 100 },
-      });
-      setAppointments(result.data.filter((a) => a.status !== "cancelled"));
+      const result: PaginatedResponse<Appointment> = isClientMode
+        ? await apiFetch(
+            `/api/appointments?doctor_id=${user.id}&date_from=${today}&date_to=${today}&page=1&per_page=100`,
+            token
+          )
+        : await invoke("list_appointments", {
+            filters: { doctor_id: user.id, date_from: today, date_to: today, page: 1, per_page: 100 },
+          });
+      setAppointments(result.data.filter((a: Appointment) => a.status !== "cancelled"));
     } catch {
       // silent
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, token, isClientMode, apiFetch]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Auto-refresh every 30s in client mode to see new appointments from secretary
+  useEffect(() => {
+    if (!isClientMode) return;
+    const id = setInterval(load, 30_000);
+    return () => clearInterval(id);
+  }, [isClientMode, load]);
 
   const TYPE_LABELS: Record<string, string> = {
     consultation: "Consultation",

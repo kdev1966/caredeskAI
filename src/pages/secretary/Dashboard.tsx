@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatTime, formatTND, toISODate } from "@/lib/format";
 import type { Appointment, AppointmentFilters } from "@/types/appointment";
 import type { PaginatedResponse } from "@/types/patient";
-import { Calendar, Users, Clock, Plus, Banknote, Stethoscope } from "lucide-react";
+import { Calendar, Users, Clock, Plus, Banknote, Stethoscope, Monitor } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface DayStats {
@@ -21,6 +22,7 @@ interface FinancialStats {
 
 export default function SecretaryDashboard() {
   const navigate = useNavigate();
+  const { isServerMode } = useNetwork();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [stats, setStats] = useState<DayStats>({ totalToday: 0, pending: 0, totalPatients: 0 });
   const [financial, setFinancial] = useState<FinancialStats>({
@@ -29,6 +31,7 @@ export default function SecretaryDashboard() {
     consultations_month: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [sessionCount, setSessionCount] = useState(0);
   const today = toISODate(new Date());
   const month = today.slice(0, 7);
 
@@ -62,9 +65,24 @@ export default function SecretaryDashboard() {
     }
   }, [today, month]);
 
+  const loadSessionCount = useCallback(async () => {
+    if (!isServerMode) return;
+    try {
+      const count = await invoke<number>("get_active_sessions_count");
+      setSessionCount(count);
+    } catch {}
+  }, [isServerMode]);
+
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    loadSessionCount();
+    if (!isServerMode) return;
+    const id = setInterval(loadSessionCount, 30_000);
+    return () => clearInterval(id);
+  }, [isServerMode, loadSessionCount]);
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
@@ -98,6 +116,21 @@ export default function SecretaryDashboard() {
           </button>
         </div>
       </div>
+
+      {/* Server mode: connected workstations banner */}
+      {isServerMode && (
+        <div className="flex items-center gap-2 px-4 py-2.5 mb-4 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
+          <Monitor className="w-4 h-4 shrink-0" />
+          <span>
+            Serveur LAN actif —{" "}
+            <strong>{sessionCount}</strong>{" "}
+            {sessionCount <= 1 ? "poste connecté" : "postes connectés"}
+            {sessionCount > 1 && (
+              <span className="text-blue-500 ml-1">(dont le médecin)</span>
+            )}
+          </span>
+        </div>
+      )}
 
       {/* Row 1 — Activité du jour */}
       <div className="grid grid-cols-3 gap-4 mb-3">

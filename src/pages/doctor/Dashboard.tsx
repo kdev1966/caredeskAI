@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
 import { formatTime, toISODate } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -15,7 +16,8 @@ interface Stats {
 }
 
 export default function DoctorDashboard() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const { isClientMode, apiFetch } = useNetwork();
   const navigate = useNavigate();
   const [todayAppointments, setTodayAppointments] = useState<Appointment[]>([]);
   const [stats, setStats] = useState<Stats>({ today: 0, week: 0, month: 0 });
@@ -27,30 +29,50 @@ export default function DoctorDashboard() {
     try {
       const today = toISODate(new Date());
 
-      // Today's appointments
-      const apts = await invoke<PaginatedResponse<Appointment>>("list_appointments", {
-        filters: { doctor_id: user.id, date_from: today, date_to: today, page: 1, per_page: 50 },
-      });
-      setTodayAppointments(apts.data.filter((a) => a.status !== "cancelled"));
+      const apts: PaginatedResponse<Appointment> = isClientMode
+        ? await apiFetch(
+            `/api/appointments?doctor_id=${user.id}&date_from=${today}&date_to=${today}&page=1&per_page=50`,
+            token
+          )
+        : await invoke("list_appointments", {
+            filters: { doctor_id: user.id, date_from: today, date_to: today, page: 1, per_page: 50 },
+          });
+      setTodayAppointments(apts.data.filter((a: Appointment) => a.status !== "cancelled"));
 
-      // Stats: consultations this month
       const now = new Date();
       const monthStart = toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
-      // getDay() returns 0 for Sunday → treat as 7 so weekStart is always Monday
       const dayOfWeek = now.getDay() || 7;
-      const weekStart = toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek + 1));
+      const weekStart = toISODate(
+        new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek + 1)
+      );
 
-      const [todayStats, weekStats, monthStats] = await Promise.all([
-        invoke<PaginatedResponse<{ id: number }>>("list_appointments", {
-          filters: { doctor_id: user.id, date_from: today, date_to: today, status: "completed", page: 1, per_page: 1 },
-        }),
-        invoke<PaginatedResponse<{ id: number }>>("list_appointments", {
-          filters: { doctor_id: user.id, date_from: weekStart, date_to: today, status: "completed", page: 1, per_page: 1 },
-        }),
-        invoke<PaginatedResponse<{ id: number }>>("list_appointments", {
-          filters: { doctor_id: user.id, date_from: monthStart, date_to: today, status: "completed", page: 1, per_page: 1 },
-        }),
-      ]);
+      type CountRes = PaginatedResponse<{ id: number }>;
+      const [todayStats, weekStats, monthStats]: CountRes[] = isClientMode
+        ? await Promise.all([
+            apiFetch(
+              `/api/appointments?doctor_id=${user.id}&date_from=${today}&date_to=${today}&status=completed&page=1&per_page=1`,
+              token
+            ),
+            apiFetch(
+              `/api/appointments?doctor_id=${user.id}&date_from=${weekStart}&date_to=${today}&status=completed&page=1&per_page=1`,
+              token
+            ),
+            apiFetch(
+              `/api/appointments?doctor_id=${user.id}&date_from=${monthStart}&date_to=${today}&status=completed&page=1&per_page=1`,
+              token
+            ),
+          ])
+        : await Promise.all([
+            invoke("list_appointments", {
+              filters: { doctor_id: user.id, date_from: today, date_to: today, status: "completed", page: 1, per_page: 1 },
+            }),
+            invoke("list_appointments", {
+              filters: { doctor_id: user.id, date_from: weekStart, date_to: today, status: "completed", page: 1, per_page: 1 },
+            }),
+            invoke("list_appointments", {
+              filters: { doctor_id: user.id, date_from: monthStart, date_to: today, status: "completed", page: 1, per_page: 1 },
+            }),
+          ]);
 
       setStats({
         today: todayStats.total,
@@ -62,11 +84,18 @@ export default function DoctorDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, token, isClientMode, apiFetch]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Auto-refresh every 30s in client mode to see new appointments from secretary
+  useEffect(() => {
+    if (!isClientMode) return;
+    const id = setInterval(load, 30_000);
+    return () => clearInterval(id);
+  }, [isClientMode, load]);
 
   const TYPE_LABELS: Record<string, string> = {
     consultation: "Consultation",

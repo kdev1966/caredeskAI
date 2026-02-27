@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
 import { formatDate } from "@/lib/format";
 import { FileText } from "lucide-react";
@@ -15,26 +16,32 @@ const DOC_LABELS: Record<string, string> = {
 };
 
 export default function DocumentsPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const { isClientMode, apiFetch } = useNetwork();
   const navigate = useNavigate();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // We load documents for all patients of this doctor
-  // Since list_patient_documents requires patient_id, we load via a recent
-  // consultations approach. For now, show a placeholder that navigates to patient.
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     try {
-      const docs = await invoke<Document[]>("list_doctor_documents", { createdBy: user.id });
-      setDocuments(docs);
+      if (isClientMode) {
+        const result: { data: Document[] } = await apiFetch(
+          `/api/documents/doctor?created_by=${user.id}`,
+          token
+        );
+        setDocuments(result.data);
+      } else {
+        const docs = await invoke<Document[]>("list_doctor_documents", { createdBy: user.id });
+        setDocuments(docs);
+      }
     } catch {
       setDocuments([]);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, token, isClientMode, apiFetch]);
 
   useEffect(() => {
     load();
@@ -79,12 +86,14 @@ export default function DocumentsPage() {
                     {formatDate(d.created_at.split("T")[0])}
                   </td>
                   <td className="px-4 py-2.5 text-right space-x-3">
-                    <button
-                      onClick={() => invoke("open_file", { path: d.file_path }).catch(() => {})}
-                      className="text-xs text-primary hover:underline"
-                    >
-                      Ouvrir
-                    </button>
+                    {!isClientMode && (
+                      <button
+                        onClick={() => invoke("open_file", { path: d.file_path }).catch(() => {})}
+                        className="text-xs text-primary hover:underline"
+                      >
+                        Ouvrir
+                      </button>
+                    )}
                     <button
                       onClick={() => navigate(`/patients/${d.patient_id}`)}
                       className="text-xs text-muted-foreground hover:underline"

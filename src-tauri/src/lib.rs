@@ -115,6 +115,7 @@ pub fn run() {
             commands::network::get_network_config,
             commands::network::save_network_config,
             commands::network::get_lan_server_status,
+            commands::network::get_active_sessions_count,
             commands::network::start_lan_server,
             commands::network::stop_lan_server,
             commands::network::test_server_connection,

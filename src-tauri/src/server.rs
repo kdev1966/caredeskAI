@@ -2,6 +2,7 @@
 ///
 /// Allows a client PC (doctor) to connect over LAN to the secretary PC's
 /// database via a REST API protected by Bearer token (same session system).
+use actix_cors::Cors;
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use chrono::Utc;
 use rusqlite::Connection;
@@ -198,7 +199,9 @@ async fn get_cabinet_settings(req: HttpRequest, data: web::Data<LanAppData>) -> 
 
     match conn.query_row(
         "SELECT id, cabinet_name, address, phone, doctor_name, doctor_specialty, \
-         doctor_order_number, consultation_fee, cnam_consultation_fee, updated_at \
+         doctor_order_number, consultation_fee, \
+         cnam_generaliste_fee, cnam_specialiste_fee, cnam_ticket_generaliste, cnam_ticket_specialiste, \
+         created_at, updated_at \
          FROM cabinet_settings LIMIT 1",
         [],
         |row| {
@@ -211,8 +214,12 @@ async fn get_cabinet_settings(req: HttpRequest, data: web::Data<LanAppData>) -> 
                 "doctor_specialty": row.get::<_, Option<String>>(5)?,
                 "doctor_order_number": row.get::<_, Option<String>>(6)?,
                 "consultation_fee": row.get::<_, f64>(7)?,
-                "cnam_consultation_fee": row.get::<_, f64>(8)?,
-                "updated_at": row.get::<_, String>(9)?,
+                "cnam_generaliste_fee": row.get::<_, f64>(8)?,
+                "cnam_specialiste_fee": row.get::<_, f64>(9)?,
+                "cnam_ticket_generaliste": row.get::<_, f64>(10)?,
+                "cnam_ticket_specialiste": row.get::<_, f64>(11)?,
+                "created_at": row.get::<_, String>(12)?,
+                "updated_at": row.get::<_, String>(13)?,
             }))
         },
     ) {
@@ -259,8 +266,8 @@ async fn get_patients(
             .unwrap_or(0);
 
         let mut stmt = match conn.prepare(
-            "SELECT p.id, p.ref_number, p.first_name, p.last_name, p.date_of_birth, \
-             p.gender, p.phone, p.insurance_type, p.cin_number, p.created_at \
+            "SELECT p.id, p.ref_number, p.first_name, p.last_name, p.birth_date, \
+             p.gender, p.phone, p.insurance_type, p.cin, p.created_at \
              FROM patient p JOIN patient_fts fts ON p.id = fts.rowid \
              WHERE fts.patient_fts MATCH ?1 AND p.deleted_at IS NULL \
              ORDER BY rank LIMIT ?2 OFFSET ?3",
@@ -276,11 +283,11 @@ async fn get_patients(
                     "ref_number": row.get::<_, String>(1)?,
                     "first_name": row.get::<_, String>(2)?,
                     "last_name": row.get::<_, String>(3)?,
-                    "date_of_birth": row.get::<_, Option<String>>(4)?,
+                    "birth_date": row.get::<_, Option<String>>(4)?,
                     "gender": row.get::<_, Option<String>>(5)?,
                     "phone": row.get::<_, Option<String>>(6)?,
                     "insurance_type": row.get::<_, String>(7)?,
-                    "cin_number": row.get::<_, Option<String>>(8)?,
+                    "cin": row.get::<_, Option<String>>(8)?,
                     "created_at": row.get::<_, String>(9)?,
                 }))
             })
@@ -303,9 +310,9 @@ async fn get_patients(
         .unwrap_or(0);
 
     let mut stmt = match conn.prepare(
-        "SELECT id, ref_number, first_name, last_name, date_of_birth, gender, phone, \
-         phone2, email, address, insurance_type, cin_number, cnam_number, notes, \
-         created_at, updated_at \
+        "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, \
+         birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, \
+         created_at, updated_at, deleted_at \
          FROM patient WHERE deleted_at IS NULL \
          ORDER BY last_name, first_name LIMIT ?1 OFFSET ?2",
     ) {
@@ -318,20 +325,22 @@ async fn get_patients(
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
                 "ref_number": row.get::<_, String>(1)?,
-                "first_name": row.get::<_, String>(2)?,
-                "last_name": row.get::<_, String>(3)?,
-                "date_of_birth": row.get::<_, Option<String>>(4)?,
-                "gender": row.get::<_, Option<String>>(5)?,
-                "phone": row.get::<_, Option<String>>(6)?,
-                "phone2": row.get::<_, Option<String>>(7)?,
-                "email": row.get::<_, Option<String>>(8)?,
-                "address": row.get::<_, Option<String>>(9)?,
-                "insurance_type": row.get::<_, String>(10)?,
-                "cin_number": row.get::<_, Option<String>>(11)?,
-                "cnam_number": row.get::<_, Option<String>>(12)?,
-                "notes": row.get::<_, Option<String>>(13)?,
-                "created_at": row.get::<_, String>(14)?,
-                "updated_at": row.get::<_, String>(15)?,
+                "cin": row.get::<_, Option<String>>(2)?,
+                "first_name": row.get::<_, String>(3)?,
+                "last_name": row.get::<_, String>(4)?,
+                "first_name_ar": row.get::<_, Option<String>>(5)?,
+                "last_name_ar": row.get::<_, Option<String>>(6)?,
+                "birth_date": row.get::<_, Option<String>>(7)?,
+                "gender": row.get::<_, Option<String>>(8)?,
+                "phone": row.get::<_, Option<String>>(9)?,
+                "email": row.get::<_, Option<String>>(10)?,
+                "address": row.get::<_, Option<String>>(11)?,
+                "blood_type": row.get::<_, Option<String>>(12)?,
+                "insurance_type": row.get::<_, String>(13)?,
+                "cnam_number": row.get::<_, Option<String>>(14)?,
+                "created_at": row.get::<_, String>(15)?,
+                "updated_at": row.get::<_, String>(16)?,
+                "deleted_at": row.get::<_, Option<String>>(17)?,
             }))
         })
         .unwrap()
@@ -361,38 +370,40 @@ async fn get_patient_by_id(
     };
 
     let patient = conn.query_row(
-        "SELECT id, ref_number, first_name, last_name, date_of_birth, gender, phone, \
-         phone2, email, address, insurance_type, cin_number, cnam_number, notes, \
-         created_at, updated_at \
+        "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, \
+         birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, \
+         created_at, updated_at, deleted_at \
          FROM patient WHERE id = ?1 AND deleted_at IS NULL",
         rusqlite::params![patient_id],
         |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
                 "ref_number": row.get::<_, String>(1)?,
-                "first_name": row.get::<_, String>(2)?,
-                "last_name": row.get::<_, String>(3)?,
-                "date_of_birth": row.get::<_, Option<String>>(4)?,
-                "gender": row.get::<_, Option<String>>(5)?,
-                "phone": row.get::<_, Option<String>>(6)?,
-                "phone2": row.get::<_, Option<String>>(7)?,
-                "email": row.get::<_, Option<String>>(8)?,
-                "address": row.get::<_, Option<String>>(9)?,
-                "insurance_type": row.get::<_, String>(10)?,
-                "cin_number": row.get::<_, Option<String>>(11)?,
-                "cnam_number": row.get::<_, Option<String>>(12)?,
-                "notes": row.get::<_, Option<String>>(13)?,
-                "created_at": row.get::<_, String>(14)?,
-                "updated_at": row.get::<_, String>(15)?,
+                "cin": row.get::<_, Option<String>>(2)?,
+                "first_name": row.get::<_, String>(3)?,
+                "last_name": row.get::<_, String>(4)?,
+                "first_name_ar": row.get::<_, Option<String>>(5)?,
+                "last_name_ar": row.get::<_, Option<String>>(6)?,
+                "birth_date": row.get::<_, Option<String>>(7)?,
+                "gender": row.get::<_, Option<String>>(8)?,
+                "phone": row.get::<_, Option<String>>(9)?,
+                "email": row.get::<_, Option<String>>(10)?,
+                "address": row.get::<_, Option<String>>(11)?,
+                "blood_type": row.get::<_, Option<String>>(12)?,
+                "insurance_type": row.get::<_, String>(13)?,
+                "cnam_number": row.get::<_, Option<String>>(14)?,
+                "created_at": row.get::<_, String>(15)?,
+                "updated_at": row.get::<_, String>(16)?,
+                "deleted_at": row.get::<_, Option<String>>(17)?,
             }))
         },
     );
 
     match patient {
-        Ok(mut p) => {
+        Ok(p) => {
             let mut allergy_stmt = conn
                 .prepare(
-                    "SELECT id, allergy_type, description, severity, created_at \
+                    "SELECT id, allergy, severity, created_at \
                      FROM patient_allergy WHERE patient_id = ?1",
                 )
                 .unwrap();
@@ -400,10 +411,10 @@ async fn get_patient_by_id(
                 .query_map(rusqlite::params![patient_id], |row| {
                     Ok(serde_json::json!({
                         "id": row.get::<_, i64>(0)?,
-                        "allergy_type": row.get::<_, String>(1)?,
-                        "description": row.get::<_, Option<String>>(2)?,
-                        "severity": row.get::<_, Option<String>>(3)?,
-                        "created_at": row.get::<_, String>(4)?,
+                        "patient_id": patient_id,
+                        "allergy": row.get::<_, String>(1)?,
+                        "severity": row.get::<_, Option<String>>(2)?,
+                        "created_at": row.get::<_, String>(3)?,
                     }))
                 })
                 .unwrap()
@@ -412,7 +423,7 @@ async fn get_patient_by_id(
 
             let mut hist_stmt = conn
                 .prepare(
-                    "SELECT id, condition_type, description, date_diagnosed, is_active, created_at \
+                    "SELECT id, condition, diagnosed_date, notes, created_at \
                      FROM patient_history WHERE patient_id = ?1",
                 )
                 .unwrap();
@@ -420,20 +431,22 @@ async fn get_patient_by_id(
                 .query_map(rusqlite::params![patient_id], |row| {
                     Ok(serde_json::json!({
                         "id": row.get::<_, i64>(0)?,
-                        "condition_type": row.get::<_, String>(1)?,
-                        "description": row.get::<_, Option<String>>(2)?,
-                        "date_diagnosed": row.get::<_, Option<String>>(3)?,
-                        "is_active": row.get::<_, bool>(4)?,
-                        "created_at": row.get::<_, String>(5)?,
+                        "patient_id": patient_id,
+                        "condition": row.get::<_, String>(1)?,
+                        "diagnosed_date": row.get::<_, Option<String>>(2)?,
+                        "notes": row.get::<_, Option<String>>(3)?,
+                        "created_at": row.get::<_, String>(4)?,
                     }))
                 })
                 .unwrap()
                 .filter_map(|r| r.ok())
                 .collect();
 
-            p["allergies"] = serde_json::json!(allergies);
-            p["history"] = serde_json::json!(history);
-            HttpResponse::Ok().json(p)
+            HttpResponse::Ok().json(serde_json::json!({
+                "patient": p,
+                "allergies": allergies,
+                "history": history,
+            }))
         }
         Err(_) => HttpResponse::NotFound().body("Patient introuvable"),
     }
@@ -778,8 +791,8 @@ async fn get_documents_doctor(
     };
 
     let mut stmt = conn.prepare(
-        "SELECT d.id, d.patient_id, d.created_by, d.document_type, d.title, d.file_path, \
-         d.notes, d.created_at, p.last_name || ' ' || p.first_name AS patient_name \
+        "SELECT d.id, d.patient_id, d.consultation_id, d.created_by, d.type, d.file_name, d.file_path, \
+         d.created_at, p.last_name || ' ' || p.first_name AS patient_name \
          FROM document d LEFT JOIN patient p ON p.id = d.patient_id \
          WHERE d.created_by = ?1 ORDER BY d.created_at DESC",
     )
@@ -790,11 +803,11 @@ async fn get_documents_doctor(
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
                 "patient_id": row.get::<_, i64>(1)?,
-                "created_by": row.get::<_, i64>(2)?,
-                "document_type": row.get::<_, String>(3)?,
-                "title": row.get::<_, String>(4)?,
-                "file_path": row.get::<_, Option<String>>(5)?,
-                "notes": row.get::<_, Option<String>>(6)?,
+                "consultation_id": row.get::<_, Option<i64>>(2)?,
+                "created_by": row.get::<_, i64>(3)?,
+                "type": row.get::<_, String>(4)?,
+                "file_name": row.get::<_, String>(5)?,
+                "file_path": row.get::<_, String>(6)?,
                 "created_at": row.get::<_, String>(7)?,
                 "patient_name": row.get::<_, Option<String>>(8)?,
             }))
@@ -827,7 +840,7 @@ async fn get_documents_patient(
 
     let mut stmt = conn
         .prepare(
-            "SELECT id, patient_id, created_by, document_type, title, file_path, notes, created_at \
+            "SELECT id, patient_id, consultation_id, created_by, type, file_name, file_path, created_at \
              FROM document WHERE patient_id = ?1 ORDER BY created_at DESC",
         )
         .unwrap();
@@ -837,11 +850,11 @@ async fn get_documents_patient(
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
                 "patient_id": row.get::<_, i64>(1)?,
-                "created_by": row.get::<_, i64>(2)?,
-                "document_type": row.get::<_, String>(3)?,
-                "title": row.get::<_, String>(4)?,
-                "file_path": row.get::<_, Option<String>>(5)?,
-                "notes": row.get::<_, Option<String>>(6)?,
+                "consultation_id": row.get::<_, Option<i64>>(2)?,
+                "created_by": row.get::<_, i64>(3)?,
+                "type": row.get::<_, String>(4)?,
+                "file_name": row.get::<_, String>(5)?,
+                "file_path": row.get::<_, String>(6)?,
                 "created_at": row.get::<_, String>(7)?,
                 "patient_name": serde_json::Value::Null,
             }))
@@ -895,6 +908,10 @@ async fn get_payments_doctor(
     if let Some(date) = query.get("filter_date") {
         extra.push(date.clone().into());
         conditions.push(format!("DATE(py.paid_at) = ?{}", 1 + extra.len()));
+    }
+    if let Some(month) = query.get("filter_month") {
+        extra.push(month.clone().into());
+        conditions.push(format!("strftime('%Y-%m', py.paid_at) = ?{}", 1 + extra.len()));
     }
     if let Some(status) = query.get("filter_status") {
         extra.push(status.clone().into());
@@ -965,6 +982,139 @@ async fn get_payments_doctor(
     }))
 }
 
+// ─── Appointment status update ────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+struct UpdateStatusBody {
+    status: String,
+}
+
+async fn patch_appointment_status(
+    req: HttpRequest,
+    data: web::Data<LanAppData>,
+    path: web::Path<i64>,
+    body: web::Json<UpdateStatusBody>,
+) -> HttpResponse {
+    let (token, _) = match require_auth(&req, &data) {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
+    touch(&token, &data);
+
+    let apt_id = path.into_inner();
+    let conn = match open_db(&data.db_path) {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+
+    match conn.execute(
+        "UPDATE appointment SET status = ?1, updated_at = datetime('now') \
+         WHERE id = ?2 AND deleted_at IS NULL",
+        rusqlite::params![body.status, apt_id],
+    ) {
+        Ok(rows) if rows > 0 => HttpResponse::Ok().json(serde_json::json!({"ok": true})),
+        Ok(_) => HttpResponse::NotFound().body("Rendez-vous introuvable"),
+        Err(e) => HttpResponse::InternalServerError().body(e.to_string()),
+    }
+}
+
+// ─── Prescription templates ───────────────────────────────────────────────────
+
+async fn get_prescription_templates(
+    req: HttpRequest,
+    data: web::Data<LanAppData>,
+    query: web::Query<HashMap<String, String>>,
+) -> HttpResponse {
+    let (token, _) = match require_auth(&req, &data) {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
+    touch(&token, &data);
+
+    let doctor_id: i64 = match query.get("doctor_id").and_then(|v| v.parse().ok()) {
+        Some(id) => id,
+        None => return HttpResponse::BadRequest().body("doctor_id requis"),
+    };
+
+    let conn = match open_db(&data.db_path) {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, name, content, doctor_id, created_at \
+             FROM prescription_template WHERE doctor_id = ?1 ORDER BY name",
+        )
+        .unwrap();
+
+    let items: Vec<serde_json::Value> = stmt
+        .query_map(rusqlite::params![doctor_id], |row| {
+            Ok(serde_json::json!({
+                "id": row.get::<_, i64>(0)?,
+                "name": row.get::<_, String>(1)?,
+                "content": row.get::<_, String>(2)?,
+                "doctor_id": row.get::<_, i64>(3)?,
+                "created_at": row.get::<_, String>(4)?,
+            }))
+        })
+        .unwrap()
+        .filter_map(|r| r.ok())
+        .collect();
+
+    HttpResponse::Ok().json(items)
+}
+
+#[derive(Deserialize)]
+struct CreateTemplateBody {
+    name: String,
+    content: String,
+    doctor_id: i64,
+}
+
+async fn post_prescription_template(
+    req: HttpRequest,
+    data: web::Data<LanAppData>,
+    body: web::Json<CreateTemplateBody>,
+) -> HttpResponse {
+    let (token, _) = match require_auth(&req, &data) {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
+    touch(&token, &data);
+
+    let conn = match open_db(&data.db_path) {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+
+    if let Err(e) = conn.execute(
+        "INSERT INTO prescription_template (name, content, doctor_id) VALUES (?1, ?2, ?3)",
+        rusqlite::params![body.name, body.content, body.doctor_id],
+    ) {
+        return HttpResponse::InternalServerError().body(e.to_string());
+    }
+
+    let id = conn.last_insert_rowid();
+    match conn.query_row(
+        "SELECT id, name, content, doctor_id, created_at \
+         FROM prescription_template WHERE id = ?1",
+        rusqlite::params![id],
+        |row| {
+            Ok(serde_json::json!({
+                "id": row.get::<_, i64>(0)?,
+                "name": row.get::<_, String>(1)?,
+                "content": row.get::<_, String>(2)?,
+                "doctor_id": row.get::<_, i64>(3)?,
+                "created_at": row.get::<_, String>(4)?,
+            }))
+        },
+    ) {
+        Ok(t) => HttpResponse::Ok().json(t),
+        Err(e) => HttpResponse::InternalServerError().body(e.to_string()),
+    }
+}
+
 // ─── Server builder ───────────────────────────────────────────────────────────
 
 pub async fn start_server(
@@ -974,7 +1124,15 @@ pub async fn start_server(
     let data = web::Data::new(app_data);
 
     let server = HttpServer::new(move || {
+        // Allow requests from Tauri WebView (tauri://localhost) and any LAN origin
+        let cors = Cors::default()
+            .allow_any_origin()
+            .allow_any_method()
+            .allow_any_header()
+            .max_age(3600);
+
         App::new()
+            .wrap(cors)
             .app_data(data.clone())
             .app_data(
                 web::JsonConfig::default()
@@ -999,6 +1157,7 @@ pub async fn start_server(
             .route("/api/patients/{id}", web::get().to(get_patient_by_id))
             // Appointments
             .route("/api/appointments", web::get().to(get_appointments))
+            .route("/api/appointments/{id}/status", web::patch().to(patch_appointment_status))
             // Consultations
             .route("/api/consultations", web::post().to(post_consultation))
             .route(
@@ -1017,6 +1176,9 @@ pub async fn start_server(
             )
             // Payments
             .route("/api/payments/doctor", web::get().to(get_payments_doctor))
+            // Prescription templates
+            .route("/api/prescription_templates", web::get().to(get_prescription_templates))
+            .route("/api/prescription_templates", web::post().to(post_prescription_template))
     })
     .bind(addr)?
     .run();

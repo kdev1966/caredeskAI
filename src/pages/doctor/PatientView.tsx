@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDate, formatTime, toISODate } from "@/lib/format";
 import type { PatientWithDetails } from "@/types/patient";
@@ -41,7 +42,8 @@ const inputClass =
 // ────────────────────────────────────────────────────────────────────────────
 export default function PatientView() {
   const { patientId } = useParams<{ patientId: string }>();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const { isClientMode, apiFetch } = useNetwork();
   const navigate = useNavigate();
 
   const [details, setDetails] = useState<PatientWithDetails | null>(null);
@@ -64,35 +66,50 @@ export default function PatientView() {
     if (!id || !user) return;
     setLoading(true);
     try {
-      const [det, cons, docs, apts] = await Promise.all([
-        invoke<PatientWithDetails>("get_patient", { id }),
-        invoke<PaginatedResponse<Consultation>>("get_patient_consultations", {
-          patientId: id,
-          page: 1,
-          perPage: 50,
-        }),
-        invoke<Document[]>("list_patient_documents", { patientId: id }),
-        invoke<PaginatedResponse<Appointment>>("list_appointments", {
-          filters: {
-            patient_id: id,
-            date_from: toISODate(new Date()),
-            date_to: toISODate(new Date()),
-            page: 1,
-            per_page: 10,
-          },
-        }),
-      ]);
-      setDetails(det);
-      setConsultations(cons.data);
-      setDocuments(docs);
-      // Find any non-cancelled appointment today (any doctor) to detect absent status
-      setTodayApt(apts.data.find((a) => a.status !== "cancelled") ?? null);
+      if (isClientMode) {
+        const [det, cons, docs, apts] = await Promise.all([
+          apiFetch(`/api/patients/${id}`, token) as Promise<PatientWithDetails>,
+          apiFetch(
+            `/api/consultations/patient/${id}?page=1&per_page=50`,
+            token
+          ) as Promise<PaginatedResponse<Consultation>>,
+          apiFetch(`/api/documents/patient/${id}`, token) as Promise<Document[]>,
+          apiFetch(
+            `/api/appointments?patient_id=${id}&date_from=${toISODate(new Date())}&date_to=${toISODate(new Date())}&page=1&per_page=10`,
+            token
+          ) as Promise<PaginatedResponse<Appointment>>,
+        ]);
+        setDetails(det);
+        setConsultations(cons.data);
+        setDocuments(docs);
+        setTodayApt(apts.data.find((a: Appointment) => a.status !== "cancelled") ?? null);
+      } else {
+        const [det, cons, docs, apts] = await Promise.all([
+          invoke<PatientWithDetails>("get_patient", { id }),
+          invoke<PaginatedResponse<Consultation>>("get_patient_consultations", {
+            patientId: id, page: 1, perPage: 50,
+          }),
+          invoke<Document[]>("list_patient_documents", { patientId: id }),
+          invoke<PaginatedResponse<Appointment>>("list_appointments", {
+            filters: {
+              patient_id: id,
+              date_from: toISODate(new Date()),
+              date_to: toISODate(new Date()),
+              page: 1, per_page: 10,
+            },
+          }),
+        ]);
+        setDetails(det);
+        setConsultations(cons.data);
+        setDocuments(docs);
+        setTodayApt(apts.data.find((a) => a.status !== "cancelled") ?? null);
+      }
     } catch (err) {
       toast.error(String(err));
     } finally {
       setLoading(false);
     }
-  }, [id, user]);
+  }, [id, user, token, isClientMode, apiFetch]);
 
   useEffect(() => {
     load();
@@ -100,12 +117,17 @@ export default function PatientView() {
 
   // Load prescription templates when form opens
   useEffect(() => {
-    if (showForm && user) {
+    if (!showForm || !user) return;
+    if (isClientMode) {
+      (apiFetch(`/api/prescription_templates?doctor_id=${user.id}`, token) as Promise<PrescriptionTemplate[]>)
+        .then(setTemplates)
+        .catch(() => {});
+    } else {
       invoke<PrescriptionTemplate[]>("list_prescription_templates", { doctorId: user.id })
         .then(setTemplates)
         .catch(() => {});
     }
-  }, [showForm, user]);
+  }, [showForm, user, token, isClientMode, apiFetch]);
 
   const handleSubmitConsultation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,13 +143,17 @@ export default function PatientView() {
         prescription: form.prescription || undefined,
         notes: form.notes || undefined,
       };
-      const created = await invoke<Consultation>("create_consultation", { data });
+      const created: Consultation = isClientMode
+        ? await apiFetch("/api/consultations", token, {
+            method: "POST",
+            body: JSON.stringify(data),
+          })
+        : await invoke("create_consultation", { data });
       setSavedConsultation(created);
       setConsultations((prev) => [created, ...prev]);
       setShowForm(false);
       setForm({ diagnosis: "", prescription: "", notes: "" });
       toast.success("Consultation enregistrée.");
-      // Reload to get updated appointment status
       load();
     } catch (err) {
       toast.error(String(err));
@@ -138,6 +164,10 @@ export default function PatientView() {
 
   const handleGeneratePdf = async () => {
     if (!savedConsultation || !user) return;
+    if (isClientMode) {
+      toast.error("Génération PDF disponible uniquement en mode local.");
+      return;
+    }
     try {
       const path = await invoke<string>("generate_prescription_pdf", {
         consultationId: savedConsultation.id,
@@ -156,11 +186,18 @@ export default function PatientView() {
   const handleCompleteApt = async () => {
     if (!todayApt) return;
     try {
-      await invoke("update_appointment_status", {
-        id: todayApt.id,
-        status: "completed",
-        userId: user!.id,
-      });
+      if (isClientMode) {
+        await apiFetch(`/api/appointments/${todayApt.id}/status`, token, {
+          method: "PATCH",
+          body: JSON.stringify({ status: "completed" }),
+        });
+      } else {
+        await invoke("update_appointment_status", {
+          id: todayApt.id,
+          status: "completed",
+          userId: user!.id,
+        });
+      }
       toast.success("RDV marqué comme terminé.");
       setTodayApt((prev) => (prev ? { ...prev, status: "completed" } : null));
     } catch (err) {
@@ -344,6 +381,9 @@ export default function PatientView() {
               <SaveTemplateButton
                 content={form.prescription}
                 doctorId={user!.id}
+                token={token}
+                isClientMode={isClientMode}
+                apiFetch={apiFetch}
                 onSaved={(t) => setTemplates((prev) => [...prev, t])}
               />
               <div className="flex gap-2">
@@ -370,13 +410,15 @@ export default function PatientView() {
       {/* Post-consultation actions */}
       {savedConsultation && (
         <div className="flex gap-2 mb-4">
-          <button
-            onClick={handleGeneratePdf}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
-          >
-            <FileText className="w-4 h-4 text-primary" />
-            Générer Ordonnance PDF
-          </button>
+          {!isClientMode && (
+            <button
+              onClick={handleGeneratePdf}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
+            >
+              <FileText className="w-4 h-4 text-primary" />
+              Générer Ordonnance PDF
+            </button>
+          )}
           {todayApt && todayApt.status !== "completed" && (
             <button
               onClick={handleCompleteApt}
@@ -414,7 +456,7 @@ export default function PatientView() {
           <ConsultationsTab consultations={consultations} />
         )}
         {tab === "documents" && (
-          <DocumentsTab documents={documents} />
+          <DocumentsTab documents={documents} isClientMode={isClientMode} />
         )}
       </div>
     </div>
@@ -541,7 +583,7 @@ function ConsultationsTab({ consultations }: { consultations: Consultation[] }) 
   );
 }
 
-function DocumentsTab({ documents }: { documents: Document[] }) {
+function DocumentsTab({ documents, isClientMode }: { documents: Document[]; isClientMode: boolean }) {
   const DOC_LABELS: Record<string, string> = {
     prescription: "Ordonnance",
     certificate: "Certificat",
@@ -576,12 +618,14 @@ function DocumentsTab({ documents }: { documents: Document[] }) {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => openFile(d.file_path)}
-                className="text-xs text-primary hover:underline shrink-0 ml-2"
-              >
-                Ouvrir
-              </button>
+              {!isClientMode && (
+                <button
+                  onClick={() => openFile(d.file_path)}
+                  className="text-xs text-primary hover:underline shrink-0 ml-2"
+                >
+                  Ouvrir
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -595,10 +639,17 @@ function DocumentsTab({ documents }: { documents: Document[] }) {
 function SaveTemplateButton({
   content,
   doctorId,
+  token,
+  isClientMode,
+  apiFetch,
   onSaved,
 }: {
   content: string;
   doctorId: number;
+  token: string | null;
+  isClientMode: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  apiFetch: (path: string, token?: string | null, options?: RequestInit) => Promise<any>;
   onSaved: (t: PrescriptionTemplate) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -611,9 +662,13 @@ function SaveTemplateButton({
     if (!name.trim()) return;
     setSaving(true);
     try {
-      const t = await invoke<PrescriptionTemplate>("save_prescription_template", {
-        data: { name: name.trim(), content, doctor_id: doctorId },
-      });
+      const data = { name: name.trim(), content, doctor_id: doctorId };
+      const t: PrescriptionTemplate = isClientMode
+        ? await apiFetch("/api/prescription_templates", token, {
+            method: "POST",
+            body: JSON.stringify(data),
+          })
+        : await invoke("save_prescription_template", { data });
       onSaved(t);
       setOpen(false);
       setName("");

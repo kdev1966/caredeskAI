@@ -1,5 +1,6 @@
-use crate::models::auth::SessionStore;
+use crate::models::auth::{SessionStore, SESSION_TIMEOUT_SECS};
 use crate::server::{LanAppData, LanServerState};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
@@ -152,6 +153,22 @@ pub async fn stop_lan_server(lan_state: State<'_, LanServerState>) -> Result<(),
     *guard = None;
 
     Ok(())
+}
+
+/// Returns the count of active (non-expired) sessions on this machine.
+/// Useful for the secretary dashboard to know how many client PCs are connected.
+#[tauri::command]
+pub fn get_active_sessions_count(session_store: State<SessionStore>) -> usize {
+    let now = Utc::now().timestamp();
+    session_store
+        .sessions
+        .lock()
+        .map(|s| {
+            s.values()
+                .filter(|sess| now - sess.last_activity < SESSION_TIMEOUT_SECS)
+                .count()
+        })
+        .unwrap_or(0)
 }
 
 /// Tests connectivity to a CareDesk server at `base_url` (e.g. "http://192.168.1.10:9876").

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useNetwork } from "@/contexts/NetworkContext";
 import type { SessionUser, LoginResponse } from "@/types/auth";
 
 interface AuthState {
@@ -20,6 +21,8 @@ const AuthContext = createContext<AuthContextType | null>(null);
 const INACTIVITY_TIMEOUT = 25 * 60 * 1000; // 25 min (before server's 30 min)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { isClientMode, apiFetch } = useNetwork();
+
   const [state, setState] = useState<AuthState>({
     user: null,
     token: null,
@@ -65,32 +68,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, loading: false }));
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const response = await invoke<LoginResponse>("login", {
-      data: { username, password },
-    });
-    setState({
-      user: response.user,
-      token: response.token,
-      mustChangePassword: response.must_change_password,
-      loading: false,
-    });
-  }, []);
+  const login = useCallback(
+    async (username: string, password: string) => {
+      let response: LoginResponse;
+      if (isClientMode) {
+        response = await apiFetch("/api/auth/login", null, {
+          method: "POST",
+          body: JSON.stringify({ username, password }),
+        });
+      } else {
+        response = await invoke<LoginResponse>("login", {
+          data: { username, password },
+        });
+      }
+      setState({
+        user: response.user,
+        token: response.token,
+        mustChangePassword: response.must_change_password,
+        loading: false,
+      });
+    },
+    [isClientMode, apiFetch]
+  );
 
   const logout = useCallback(async () => {
     if (state.token) {
       try {
-        await invoke("logout", { token: state.token });
+        if (isClientMode) {
+          await apiFetch("/api/auth/logout", state.token, { method: "POST" });
+        } else {
+          await invoke("logout", { token: state.token });
+        }
       } catch {
         // Ignore errors on logout
       }
     }
     clearSession();
-  }, [state.token, clearSession]);
+  }, [state.token, isClientMode, apiFetch, clearSession]);
 
   const changePassword = useCallback(
     async (oldPassword: string, newPassword: string) => {
       if (!state.token) throw new Error("Non authentifié");
+      // Change password always goes through the local Tauri backend
+      // (in client mode, the doctor account exists on the server, so this is a limitation)
       await invoke("change_password", {
         data: {
           token: state.token,

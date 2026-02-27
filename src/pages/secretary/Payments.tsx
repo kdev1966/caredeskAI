@@ -6,6 +6,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { formatDate, formatTND } from "@/lib/format";
 import type { Payment, PaymentMethod, PaymentStatus } from "@/types/payment";
 import type { Patient, PaginatedResponse } from "@/types/patient";
+import type { CabinetSettings } from "@/types/cabinet";
 import { Plus, X } from "lucide-react";
 
 const PER_PAGE = 20;
@@ -144,7 +145,7 @@ export default function PaymentsPage() {
               ) : (
                 payments.map((p) => (
                   <tr key={p.id} className="border-b border-border last:border-0 hover:bg-muted/30 cursor-pointer" onClick={() => setEditPayment(p)}>
-                    <td className="px-4 py-2.5">{formatDate(p.paid_at.split("T")[0] || p.paid_at.slice(0, 10))}</td>
+                    <td className="px-4 py-2.5">{formatDate(p.paid_at.slice(0, 10))}</td>
                     <td className="px-4 py-2.5">{p.patient_name ?? <span className="text-muted-foreground">#{p.patient_id}</span>}</td>
                     <td className="px-4 py-2.5 text-right font-medium">{formatTND(p.amount)}</td>
                     <td className="px-4 py-2.5 text-right text-muted-foreground">
@@ -185,6 +186,7 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   const [patients, setPatients] = useState<Patient[]>([]);
   const [patientSearch, setPatientSearch] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [cabinetSettings, setCabinetSettings] = useState<CabinetSettings | null>(null);
   const [form, setForm] = useState({
     patient_id: "",
     amount: "",
@@ -195,6 +197,10 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   });
 
   useEffect(() => {
+    invoke<CabinetSettings>("get_cabinet_settings").then(setCabinetSettings).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (patientSearch.length >= 2) {
       invoke<{ data: Patient[] }>("search_patients", { query: patientSearch, page: 1, perPage: 10 })
         .then((r) => setPatients(r.data))
@@ -202,13 +208,30 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
     }
   }, [patientSearch]);
 
-  // Auto-set is_cnam (tiers-payant uniquement : cnam_public et cnam_famille)
+  // Auto-set is_cnam + montants CNAM (tiers-payant : cnam_public et cnam_famille)
   useEffect(() => {
-    if (selectedPatient) {
-      const isTiersPayant = selectedPatient.insurance_type === "cnam_public" || selectedPatient.insurance_type === "cnam_famille";
-      setForm((f) => ({ ...f, is_cnam: isTiersPayant, patient_id: selectedPatient.id.toString() }));
+    if (!selectedPatient) return;
+    const isTiersPayant = selectedPatient.insurance_type === "cnam_public" || selectedPatient.insurance_type === "cnam_famille";
+    if (!isTiersPayant) {
+      setForm((f) => ({ ...f, is_cnam: false, patient_id: selectedPatient.id.toString() }));
+      return;
     }
-  }, [selectedPatient]);
+    const isSpecialist = !!cabinetSettings?.doctor_specialty &&
+      !cabinetSettings.doctor_specialty.toLowerCase().includes("général");
+    const cnamFee = isSpecialist
+      ? (cabinetSettings?.cnam_specialiste_fee ?? 45)
+      : (cabinetSettings?.cnam_generaliste_fee ?? 30);
+    const cnamTicket = isSpecialist
+      ? (cabinetSettings?.cnam_ticket_specialiste ?? 13.5)
+      : (cabinetSettings?.cnam_ticket_generaliste ?? 9);
+    setForm((f) => ({
+      ...f,
+      is_cnam: true,
+      patient_id: selectedPatient.id.toString(),
+      amount: cnamFee.toFixed(3),
+      cnam_amount: (cnamFee - cnamTicket).toFixed(3),
+    }));
+  }, [selectedPatient, cabinetSettings]);
 
   const set = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const value = e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value;
@@ -302,9 +325,16 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
           </div>
 
           {form.is_cnam && (
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
-              <input type="number" step="0.001" className={inputClass} value={form.cnam_amount} onChange={set("cnam_amount")} placeholder="0.000" />
+            <div className="space-y-2">
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
+                <input type="number" step="0.001" className={inputClass} value={form.cnam_amount} onChange={set("cnam_amount")} placeholder="0.000" />
+              </div>
+              {form.amount && form.cnam_amount && (
+                <p className="text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded">
+                  Patient paie : <strong>{(parseFloat(form.amount) - parseFloat(form.cnam_amount)).toFixed(3)} TND</strong> (ticket modérateur)
+                </p>
+              )}
             </div>
           )}
 

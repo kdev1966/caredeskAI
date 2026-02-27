@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Pagination } from "@/components/ui/Pagination";
 import { formatDate, formatTND } from "@/lib/format";
@@ -17,7 +18,8 @@ const METHOD_LABELS: Record<string, string> = {
 };
 
 export default function DoctorPaymentsPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const { isClientMode, apiFetch } = useNetwork();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -29,18 +31,37 @@ export default function DoctorPaymentsPage() {
   const [filterDate, setFilterDate] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
 
+  const buildApiUrl = (params: Record<string, string | number | null>) => {
+    const qs = Object.entries(params)
+      .filter(([, v]) => v !== null && v !== "")
+      .map(([k, v]) => `${k}=${v}`)
+      .join("&");
+    return `/api/payments/doctor?${qs}`;
+  };
+
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     try {
-      const result = await invoke<PaginatedResponse<Payment>>("list_doctor_payments", {
-        doctorId: user.id,
-        page,
-        perPage: PER_PAGE,
-        filterDate: filterDate || null,
-        filterMonth: null,
-        filterStatus: filterStatus || null,
-      });
+      const result: PaginatedResponse<Payment> = isClientMode
+        ? await apiFetch(
+            buildApiUrl({
+              doctor_id: user.id,
+              page,
+              per_page: PER_PAGE,
+              filter_date: filterDate || null,
+              filter_status: filterStatus || null,
+            }),
+            token
+          )
+        : await invoke("list_doctor_payments", {
+            doctorId: user.id,
+            page,
+            perPage: PER_PAGE,
+            filterDate: filterDate || null,
+            filterMonth: null,
+            filterStatus: filterStatus || null,
+          });
       setPayments(result.data);
       setTotal(result.total);
     } catch {
@@ -48,7 +69,7 @@ export default function DoctorPaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, page, filterDate, filterStatus]);
+  }, [user, token, page, filterDate, filterStatus, isClientMode, apiFetch]);
 
   const loadStats = useCallback(async () => {
     if (!user) return;
@@ -56,29 +77,32 @@ export default function DoctorPaymentsPage() {
       const today = new Date().toISOString().slice(0, 10);
       const month = today.slice(0, 7); // YYYY-MM
 
-      const [todayRes, monthRes] = await Promise.all([
-        invoke<PaginatedResponse<Payment>>("list_doctor_payments", {
-          doctorId: user.id,
-          page: 1,
-          perPage: 9999,
-          filterDate: today,
-          filterMonth: null,
-          filterStatus: "paid",
-        }),
-        invoke<PaginatedResponse<Payment>>("list_doctor_payments", {
-          doctorId: user.id,
-          page: 1,
-          perPage: 9999,
-          filterDate: null,
-          filterMonth: month,
-          filterStatus: "paid",
-        }),
-      ]);
+      const [todayRes, monthRes]: PaginatedResponse<Payment>[] = isClientMode
+        ? await Promise.all([
+            apiFetch(
+              buildApiUrl({ doctor_id: user.id, page: 1, per_page: 9999, filter_date: today, filter_status: "paid" }),
+              token
+            ),
+            apiFetch(
+              buildApiUrl({ doctor_id: user.id, page: 1, per_page: 9999, filter_month: month, filter_status: "paid" }),
+              token
+            ),
+          ])
+        : await Promise.all([
+            invoke("list_doctor_payments", {
+              doctorId: user.id, page: 1, perPage: 9999,
+              filterDate: today, filterMonth: null, filterStatus: "paid",
+            }),
+            invoke("list_doctor_payments", {
+              doctorId: user.id, page: 1, perPage: 9999,
+              filterDate: null, filterMonth: month, filterStatus: "paid",
+            }),
+          ]);
 
-      setTodayTotal(todayRes.data.reduce((s, p) => s + p.amount, 0));
-      setMonthTotal(monthRes.data.reduce((s, p) => s + p.amount, 0));
+      setTodayTotal(todayRes.data.reduce((s: number, p: Payment) => s + p.amount, 0));
+      setMonthTotal(monthRes.data.reduce((s: number, p: Payment) => s + p.amount, 0));
     } catch {}
-  }, [user]);
+  }, [user, token, isClientMode, apiFetch]);
 
   useEffect(() => {
     load();

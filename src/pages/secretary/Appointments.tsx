@@ -7,6 +7,7 @@ import { formatTime, toISODate, addDays, startOfWeek, formatDateShort } from "@/
 import type { Appointment, AppointmentStatus } from "@/types/appointment";
 import type { Patient } from "@/types/patient";
 import type { User } from "@/types/user";
+import type { CabinetSettings } from "@/types/cabinet";
 import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 
 type ViewMode = "day" | "week" | "month";
@@ -817,6 +818,7 @@ function PaymentCollectionModal({
   onDone: () => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [cabinetSettings, setCabinetSettings] = useState<CabinetSettings | null>(null);
   const [form, setForm] = useState({
     amount: appointment.fee.toFixed(3),
     method: "cash",
@@ -825,17 +827,33 @@ function PaymentCollectionModal({
     notes: "",
   });
 
-  // Fetch patient insurance to auto-set CNAM (tiers-payant uniquement)
+  useEffect(() => {
+    invoke<CabinetSettings>("get_cabinet_settings").then(setCabinetSettings).catch(() => {});
+  }, []);
+
+  // Fetch patient insurance → auto-set CNAM + montants (tiers-payant uniquement)
   useEffect(() => {
     invoke<Patient>("get_patient", { id: appointment.patient_id })
       .then((p) => {
         const isTiersPayant = p.insurance_type === "cnam_public" || p.insurance_type === "cnam_famille";
-        if (isTiersPayant) {
-          setForm((f) => ({ ...f, is_cnam: true }));
-        }
+        if (!isTiersPayant) return;
+        const isSpecialist = !!cabinetSettings?.doctor_specialty &&
+          !cabinetSettings.doctor_specialty.toLowerCase().includes("général");
+        const cnamFee = isSpecialist
+          ? (cabinetSettings?.cnam_specialiste_fee ?? 45)
+          : (cabinetSettings?.cnam_generaliste_fee ?? 30);
+        const cnamTicket = isSpecialist
+          ? (cabinetSettings?.cnam_ticket_specialiste ?? 13.5)
+          : (cabinetSettings?.cnam_ticket_generaliste ?? 9);
+        setForm((f) => ({
+          ...f,
+          is_cnam: true,
+          amount: cnamFee.toFixed(3),
+          cnam_amount: (cnamFee - cnamTicket).toFixed(3),
+        }));
       })
       .catch(() => {});
-  }, [appointment.patient_id]);
+  }, [appointment.patient_id, cabinetSettings]);
 
   const collect = async (status: "paid" | "pending") => {
     setSaving(true);
@@ -913,15 +931,22 @@ function PaymentCollectionModal({
           </div>
 
           {form.is_cnam && (
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
-              <input
-                type="number"
-                step="0.001"
-                className={inputClass}
-                value={form.cnam_amount}
-                onChange={(e) => setForm((f) => ({ ...f, cnam_amount: e.target.value }))}
-              />
+            <div className="space-y-2">
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  className={inputClass}
+                  value={form.cnam_amount}
+                  onChange={(e) => setForm((f) => ({ ...f, cnam_amount: e.target.value }))}
+                />
+              </div>
+              {form.amount && form.cnam_amount && (
+                <p className="text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded">
+                  Patient paie : <strong>{(parseFloat(form.amount) - parseFloat(form.cnam_amount)).toFixed(3)} TND</strong> (ticket modérateur)
+                </p>
+              )}
             </div>
           )}
 

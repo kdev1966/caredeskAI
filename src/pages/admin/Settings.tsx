@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { formatDate } from "@/lib/format";
 import type { CabinetSettings, UpdateCabinetSettings } from "@/types/cabinet";
 import type { User, CreateUser, UpdateUser } from "@/types/user";
@@ -592,6 +593,8 @@ function EditUserModal({ user, onClose, onSaved, onError }: EditUserModalProps) 
 // ─── Network tab ─────────────────────────────────────────────────────────────
 
 function NetworkTab() {
+  const { logout } = useAuth();
+  const { reloadConfig } = useNetwork();
   const [config, setConfig] = useState<NetworkConfig>({
     mode: "standalone",
     server_ip: "",
@@ -600,6 +603,7 @@ function NetworkTab() {
   const [status, setStatus] = useState<ServerStatus>({ running: false, address: null });
   const [localIp, setLocalIp] = useState("...");
   const [saving, setSaving] = useState(false);
+  const [savedMode, setSavedMode] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<boolean | null>(null);
   const [serverLoading, setServerLoading] = useState(false);
@@ -627,6 +631,8 @@ function NetworkTab() {
     setError(null);
     try {
       await invoke("save_network_config", { config });
+      await reloadConfig(); // update NetworkContext immediately
+      setSavedMode(config.mode);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -840,6 +846,24 @@ function NetworkTab() {
           {saving ? "Enregistrement..." : "Enregistrer la configuration"}
         </button>
       </div>
+
+      {/* Post-save: prompt logout to apply new mode */}
+      {savedMode !== null && (
+        <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-sm text-amber-800 flex items-center justify-between gap-4">
+          <span>
+            Configuration enregistrée en mode <strong>
+              {savedMode === "client" ? "Client" : savedMode === "server" ? "Serveur" : "Autonome"}
+            </strong>.
+            Déconnectez-vous pour appliquer le nouveau mode réseau.
+          </span>
+          <button
+            onClick={logout}
+            className="shrink-0 px-3 py-1.5 bg-amber-600 text-white rounded-md text-xs hover:bg-amber-700"
+          >
+            Se déconnecter
+          </button>
+        </div>
+      )}
     </div>
   );
 }

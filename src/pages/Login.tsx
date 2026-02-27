@@ -1,13 +1,17 @@
 import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
-import { Lock, User, AlertCircle, Loader2 } from "lucide-react";
+import { useNetwork } from "@/contexts/NetworkContext";
+import { Lock, User, AlertCircle, Loader2, Wifi, WifiOff } from "lucide-react";
 
 export default function Login() {
   const { login } = useAuth();
+  const { isClientMode, serverBaseUrl, reloadConfig } = useNetwork();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,13 +26,39 @@ export default function Login() {
     }
   };
 
+  // Emergency reset: switch back to standalone mode
+  const resetToLocal = async () => {
+    setResetting(true);
+    try {
+      await invoke("save_network_config", {
+        config: { mode: "standalone", server_ip: "", server_port: 9876 },
+      });
+      await reloadConfig();
+      setError("");
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-muted">
       <div className="w-full max-w-md p-8 bg-background rounded-lg border border-border shadow-sm">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-primary">CareDesk</h1>
+          <img src="/logo.png" alt="CareDesk" className="h-36 mx-auto mb-3 object-contain" />
           <p className="text-muted-foreground mt-1">Gestion de Cabinet Médical</p>
         </div>
+
+        {/* Client mode indicator */}
+        {isClientMode && (
+          <div className="flex items-center gap-2 px-3 py-2 mb-4 rounded-md bg-green-50 border border-green-200 text-xs text-green-700">
+            <Wifi className="w-3.5 h-3.5 shrink-0" />
+            <span className="flex-1">
+              Mode client — connecté à <strong>{serverBaseUrl.replace("http://", "")}</strong>
+            </span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
@@ -90,6 +120,23 @@ export default function Login() {
             )}
           </button>
         </form>
+
+        {/* Emergency fallback: reset to local mode if client mode blocks login */}
+        {isClientMode && (
+          <div className="mt-5 pt-4 border-t border-border">
+            <p className="text-xs text-muted-foreground text-center mb-2">
+              Impossible de joindre le serveur ?
+            </p>
+            <button
+              onClick={resetToLocal}
+              disabled={resetting}
+              className="w-full flex items-center justify-center gap-2 py-1.5 px-3 text-xs text-muted-foreground border border-border rounded-md hover:bg-muted disabled:opacity-50"
+            >
+              <WifiOff className="w-3.5 h-3.5" />
+              {resetting ? "Basculement..." : "Passer en mode local (autonome)"}
+            </button>
+          </div>
+        )}
 
         <p className="text-center text-xs text-muted-foreground mt-6">
           CareDesk v0.1.0

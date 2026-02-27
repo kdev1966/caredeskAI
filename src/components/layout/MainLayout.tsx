@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import {
   Home,
   Users,
@@ -13,6 +14,8 @@ import {
   Stethoscope,
   ClipboardList,
   FileText,
+  Wifi,
+  Monitor,
 } from "lucide-react";
 
 const navItems = {
@@ -44,6 +47,7 @@ const roleLabels: Record<string, string> = {
 
 export function MainLayout() {
   const { user, logout } = useAuth();
+  const { isClientMode, isServerMode, serverBaseUrl } = useNetwork();
   const [collapsed, setCollapsed] = useState(false);
 
   const items = navItems[user?.role as keyof typeof navItems] ?? navItems.secretary;
@@ -53,21 +57,29 @@ export function MainLayout() {
       {/* Sidebar */}
       <aside
         className={`flex flex-col bg-background border-r border-border transition-all duration-200 ${
-          collapsed ? "w-14" : "w-56"
+          collapsed ? "w-14" : "w-72"
         }`}
       >
         {/* Logo */}
-        <div className="flex items-center gap-2 px-3 py-4 border-b border-border">
-          {!collapsed && (
-            <span className="font-bold text-primary text-lg leading-none">CareDesk</span>
+        <div className="border-b border-border">
+          {collapsed ? (
+            <div className="flex items-center justify-center py-3">
+              <img src="/logo.png" alt="CareDesk" className="w-10 h-10 object-contain" />
+            </div>
+          ) : (
+            <div className="px-2 pt-3 pb-2">
+              <img src="/logo.png" alt="CareDesk" className="w-full h-24 object-contain" />
+            </div>
           )}
-          <button
-            onClick={() => setCollapsed(!collapsed)}
-            className="ml-auto p-1 rounded hover:bg-muted text-muted-foreground"
-            title={collapsed ? "Développer" : "Réduire"}
-          >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
+          <div className="flex justify-end px-2 pb-1">
+            <button
+              onClick={() => setCollapsed(!collapsed)}
+              className="p-1 rounded hover:bg-muted text-muted-foreground"
+              title={collapsed ? "Développer" : "Réduire"}
+            >
+              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
 
         {/* Navigation */}
@@ -93,6 +105,33 @@ export function MainLayout() {
 
         {/* User info */}
         <div className="border-t border-border p-2">
+          {/* Network status indicator */}
+          {(isClientMode || isServerMode) && (
+            <div
+              className={`flex items-center gap-1.5 px-2 py-1.5 mb-1 rounded-md ${
+                isClientMode ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700"
+              }`}
+              title={
+                isClientMode
+                  ? `Connecté au serveur: ${serverBaseUrl}`
+                  : "Ce poste est le serveur LAN"
+              }
+            >
+              {isClientMode ? (
+                <Wifi className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Monitor className="w-3.5 h-3.5 shrink-0" />
+              )}
+              {!collapsed && (
+                <span className="text-xs truncate">
+                  {isClientMode
+                    ? `Serveur: ${serverBaseUrl.replace("http://", "")}`
+                    : "Serveur LAN actif"}
+                </span>
+              )}
+            </div>
+          )}
+
           {!collapsed && (
             <div className="px-2 py-1 mb-1">
               <p className="text-xs font-medium truncate">{user?.full_name}</p>

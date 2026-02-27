@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
 import { Pagination } from "@/components/ui/Pagination";
 import { formatDate } from "@/lib/format";
@@ -10,7 +11,8 @@ import type { PaginatedResponse } from "@/types/patient";
 const PER_PAGE = 20;
 
 export default function ConsultationsPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const { isClientMode, apiFetch } = useNetwork();
   const navigate = useNavigate();
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [total, setTotal] = useState(0);
@@ -21,11 +23,16 @@ export default function ConsultationsPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const result = await invoke<PaginatedResponse<Consultation>>("list_doctor_consultations", {
-        doctorId: user.id,
-        page,
-        perPage: PER_PAGE,
-      });
+      const result: PaginatedResponse<Consultation> = isClientMode
+        ? await apiFetch(
+            `/api/consultations/doctor?doctor_id=${user.id}&page=${page}&per_page=${PER_PAGE}`,
+            token
+          )
+        : await invoke("list_doctor_consultations", {
+            doctorId: user.id,
+            page,
+            perPage: PER_PAGE,
+          });
       setConsultations(result.data);
       setTotal(result.total);
     } catch {
@@ -33,7 +40,7 @@ export default function ConsultationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, page]);
+  }, [user, token, page, isClientMode, apiFetch]);
 
   useEffect(() => {
     load();

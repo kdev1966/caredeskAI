@@ -3,6 +3,20 @@ use crate::models::appointment::*;
 use crate::models::patient::PaginatedResponse;
 use tauri::State;
 
+fn is_specialist_doctor(db: &rusqlite::Connection) -> bool {
+    let specialty: Option<String> = db
+        .query_row(
+            "SELECT doctor_specialty FROM cabinet_settings WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or(None);
+    specialty
+        .as_deref()
+        .map(|s| !s.is_empty() && !s.to_lowercase().contains("général"))
+        .unwrap_or(false)
+}
+
 fn auto_create_payment(db: &rusqlite::Connection, appointment_id: i64, patient_id: i64, fee: f64) {
     // Avoid duplicate payments for the same appointment
     let existing: i64 = db
@@ -24,27 +38,28 @@ fn auto_create_payment(db: &rusqlite::Connection, appointment_id: i64, patient_i
         )
         .unwrap_or_else(|_| "private".to_string());
 
-    let (cnam_gen_fee, cnam_ticket_gen): (f64, f64) = db
+    let (cnam_gen_fee, cnam_ticket_gen, cnam_sp_fee, cnam_ticket_sp): (f64, f64, f64, f64) = db
         .query_row(
-            "SELECT cnam_generaliste_fee, cnam_ticket_generaliste FROM cabinet_settings WHERE id = 1",
+            "SELECT cnam_generaliste_fee, cnam_ticket_generaliste, cnam_specialiste_fee, cnam_ticket_specialiste FROM cabinet_settings WHERE id = 1",
             [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
-        .unwrap_or((30.0, 9.0));
+        .unwrap_or((30.0, 9.0, 45.0, 13.5));
+
+    let (cnam_fee, cnam_ticket) = if is_specialist_doctor(db) {
+        (cnam_sp_fee, cnam_ticket_sp)
+    } else {
+        (cnam_gen_fee, cnam_ticket_gen)
+    };
 
     // Tiers-payant (cnam_public / cnam_famille) :
-    //   amount      = tarif conventionnel (30 TND)
-    //   cnam_amount = part CNAM (tarif - ticket modérateur = 21 TND)
-    //   patient paie = ticket modérateur (9 TND) — déjà dans appointment.fee
+    //   amount      = tarif conventionnel (30 ou 45 TND selon spécialité)
+    //   cnam_amount = part CNAM (tarif - ticket modérateur)
+    //   patient paie = ticket modérateur — déjà dans appointment.fee
     // Remboursement (cnam_remboursement) / Privé :
-    //   amount = fee (honoraires complets)
-    //   pas de split CNAM
+    //   amount = fee (honoraires complets), pas de split CNAM
     let (amount, is_cnam, cnam_amount) = match insurance.as_str() {
-        "cnam_public" | "cnam_famille" => (
-            cnam_gen_fee,
-            true,
-            cnam_gen_fee - cnam_ticket_gen,
-        ),
+        "cnam_public" | "cnam_famille" => (cnam_fee, true, cnam_fee - cnam_ticket),
         _ => (fee, false, 0.0),
     };
 
@@ -118,18 +133,20 @@ fn get_suggested_fee(db: &rusqlite::Connection, patient_id: i64) -> f64 {
         )
         .unwrap_or_else(|_| "private".to_string());
 
-    let (consultation_fee, cnam_ticket_gen): (f64, f64) = db
+    let (consultation_fee, cnam_ticket_gen, cnam_ticket_sp): (f64, f64, f64) = db
         .query_row(
-            "SELECT consultation_fee, cnam_ticket_generaliste FROM cabinet_settings WHERE id = 1",
+            "SELECT consultation_fee, cnam_ticket_generaliste, cnam_ticket_specialiste FROM cabinet_settings WHERE id = 1",
             [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
-        .unwrap_or((25.0, 9.0));
+        .unwrap_or((25.0, 9.0, 13.5));
 
-    // Tiers-payant : patient paie uniquement le ticket modérateur
+    // Tiers-payant : patient paie uniquement le ticket modérateur (selon spécialité)
     // Remboursement / privé : patient paie les honoraires complets
     match insurance.as_str() {
-        "cnam_public" | "cnam_famille" => cnam_ticket_gen,
+        "cnam_public" | "cnam_famille" => {
+            if is_specialist_doctor(db) { cnam_ticket_sp } else { cnam_ticket_gen }
+        }
         _ => consultation_fee,
     }
 }
