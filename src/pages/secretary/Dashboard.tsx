@@ -5,7 +5,8 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatTime, formatTND, toISODate } from "@/lib/format";
 import type { Appointment, AppointmentFilters } from "@/types/appointment";
 import type { PaginatedResponse } from "@/types/patient";
-import { Calendar, Users, Clock, Plus, Banknote, Stethoscope, Monitor } from "lucide-react";
+import type { ServerStatus } from "@/types/network";
+import { Calendar, Users, Clock, Plus, Banknote, Stethoscope, Wifi, WifiOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface DayStats {
@@ -32,6 +33,7 @@ export default function SecretaryDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [sessionCount, setSessionCount] = useState(0);
+  const [serverStatus, setServerStatus] = useState<ServerStatus>({ running: false, address: null });
   const today = toISODate(new Date());
   const month = today.slice(0, 7);
 
@@ -65,11 +67,15 @@ export default function SecretaryDashboard() {
     }
   }, [today, month]);
 
-  const loadSessionCount = useCallback(async () => {
+  const loadServerInfo = useCallback(async () => {
     if (!isServerMode) return;
     try {
-      const count = await invoke<number>("get_active_sessions_count");
+      const [count, status] = await Promise.all([
+        invoke<number>("get_active_sessions_count"),
+        invoke<ServerStatus>("get_lan_server_status"),
+      ]);
       setSessionCount(count);
+      setServerStatus(status);
     } catch {}
   }, [isServerMode]);
 
@@ -78,11 +84,11 @@ export default function SecretaryDashboard() {
   }, [loadData]);
 
   useEffect(() => {
-    loadSessionCount();
+    loadServerInfo();
     if (!isServerMode) return;
-    const id = setInterval(loadSessionCount, 30_000);
+    const id = setInterval(loadServerInfo, 30_000);
     return () => clearInterval(id);
-  }, [isServerMode, loadSessionCount]);
+  }, [isServerMode, loadServerInfo]);
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
@@ -117,16 +123,29 @@ export default function SecretaryDashboard() {
         </div>
       </div>
 
-      {/* Server mode: connected workstations banner */}
+      {/* Server mode: LAN status banner */}
       {isServerMode && (
-        <div className="flex items-center gap-2 px-4 py-2.5 mb-4 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
-          <Monitor className="w-4 h-4 shrink-0" />
-          <span>
-            Serveur LAN actif —{" "}
-            <strong>{sessionCount}</strong>{" "}
-            {sessionCount <= 1 ? "poste connecté" : "postes connectés"}
-            {sessionCount > 1 && (
-              <span className="text-blue-500 ml-1">(dont le médecin)</span>
+        <div className={`flex items-center gap-3 px-4 py-2.5 mb-4 rounded-lg border text-sm ${
+          serverStatus.running
+            ? "bg-green-50 border-green-200 text-green-800"
+            : "bg-amber-50 border-amber-200 text-amber-800"
+        }`}>
+          {serverStatus.running
+            ? <Wifi className="w-4 h-4 shrink-0 text-green-600" />
+            : <WifiOff className="w-4 h-4 shrink-0 text-amber-600" />
+          }
+          <span className="flex-1">
+            {serverStatus.running ? (
+              <>
+                Serveur LAN actif —{" "}
+                <strong className="font-mono">{serverStatus.address}</strong>
+                {" · "}
+                <strong>{sessionCount}</strong>{" "}
+                {sessionCount <= 1 ? "poste connecté" : "postes connectés"}
+                {sessionCount > 1 && <span className="opacity-70 ml-1">(dont le médecin)</span>}
+              </>
+            ) : (
+              "Serveur LAN en cours de démarrage…"
             )}
           </span>
         </div>

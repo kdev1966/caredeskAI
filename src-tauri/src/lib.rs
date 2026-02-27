@@ -41,6 +41,47 @@ pub fn run() {
                 commands::backup::run_auto_backup(bg_handle);
             });
 
+            // Auto-start LAN server if mode = "server"
+            let net_config_path = app_dir.join("network_config.json");
+            let db_for_server = app_dir.join("caredesk.db");
+            let auto_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let content = match std::fs::read_to_string(&net_config_path) {
+                    Ok(c) => c,
+                    Err(_) => return, // No config file → standalone mode, skip
+                };
+                let config: commands::network::NetworkConfig =
+                    match serde_json::from_str(&content) {
+                        Ok(c) => c,
+                        Err(_) => return,
+                    };
+                if config.mode != "server" {
+                    return;
+                }
+                let sessions = auto_handle.state::<SessionStore>().sessions.clone();
+                let app_data = server::LanAppData {
+                    db_path: db_for_server,
+                    sessions,
+                };
+                let addr = format!("0.0.0.0:{}", config.server_port);
+                match server::start_server(&addr, app_data).await {
+                    Ok(srv_handle) => {
+                        let lan_state = auto_handle.state::<LanServerState>();
+                        { lan_state.handle.lock().unwrap().replace(srv_handle); }
+                        {
+                            let ip = local_ip_address::local_ip()
+                                .map(|ip| ip.to_string())
+                                .unwrap_or_else(|_| "127.0.0.1".to_string());
+                            lan_state.address.lock().unwrap()
+                                .replace(format!("{}:{}", ip, config.server_port));
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("Auto-start LAN server failed: {}", e);
+                    }
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
