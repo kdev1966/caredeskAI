@@ -107,7 +107,7 @@ async fn post_login(data: web::Data<LanAppData>, body: web::Json<LoginBody>) -> 
     };
 
     let result = conn.query_row(
-        "SELECT id, username, password_hash, full_name, role, is_active, must_change_password \
+        "SELECT id, username, password_hash, full_name, role, is_active \
          FROM user WHERE username = ?1",
         rusqlite::params![body.username],
         |row| {
@@ -118,12 +118,11 @@ async fn post_login(data: web::Data<LanAppData>, body: web::Json<LoginBody>) -> 
                 row.get::<_, String>(3)?,
                 row.get::<_, String>(4)?,
                 row.get::<_, bool>(5)?,
-                row.get::<_, bool>(6)?,
             ))
         },
     );
 
-    let (user_id, username, pwd_hash, full_name, role, is_active, must_change) = match result {
+    let (user_id, username, pwd_hash, full_name, role, is_active) = match result {
         Ok(r) => r,
         Err(_) => return HttpResponse::Unauthorized().body("Identifiants incorrects"),
     };
@@ -136,6 +135,10 @@ async fn post_login(data: web::Data<LanAppData>, body: web::Json<LoginBody>) -> 
         Ok(true) => {}
         _ => return HttpResponse::Unauthorized().body("Identifiants incorrects"),
     }
+
+    // must_change_password is not a DB column — computed dynamically (same logic as auth.rs)
+    let must_change =
+        bcrypt::verify("CareDesk2026!", &pwd_hash).unwrap_or(false) && role == "admin";
 
     let token = Uuid::new_v4().to_string();
     let session = Session {
