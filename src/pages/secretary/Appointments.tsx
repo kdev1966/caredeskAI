@@ -839,24 +839,19 @@ function PaymentCollectionModal({
     notes: "",
   });
 
+  // Fetch patient + settings in parallel → auto-set CNAM if cnam_famille
   useEffect(() => {
-    invoke<CabinetSettings>("get_cabinet_settings").then(setCabinetSettings).catch(() => {});
-  }, []);
-
-  // Fetch patient insurance → auto-set CNAM + montants (tiers-payant uniquement)
-  useEffect(() => {
-    invoke<Patient>("get_patient", { id: appointment.patient_id })
-      .then((p) => {
-        const isTiersPayant = p.insurance_type === "cnam_public" || p.insurance_type === "cnam_famille";
-        if (!isTiersPayant) return;
-        const isSpecialist = !!cabinetSettings?.doctor_specialty &&
-          !cabinetSettings.doctor_specialty.toLowerCase().includes("général");
-        const cnamFee = isSpecialist
-          ? (cabinetSettings?.cnam_specialiste_fee ?? 45)
-          : (cabinetSettings?.cnam_generaliste_fee ?? 30);
-        const cnamTicket = isSpecialist
-          ? (cabinetSettings?.cnam_ticket_specialiste ?? 13.5)
-          : (cabinetSettings?.cnam_ticket_generaliste ?? 9);
+    Promise.all([
+      invoke<Patient>("get_patient", { id: appointment.patient_id }),
+      invoke<CabinetSettings>("get_cabinet_settings"),
+    ])
+      .then(([p, s]) => {
+        setCabinetSettings(s);
+        if (p.insurance_type !== "cnam_famille") return;
+        const isSpecialist = !!s.doctor_specialty &&
+          !s.doctor_specialty.toLowerCase().includes("général");
+        const cnamFee = isSpecialist ? s.cnam_specialiste_fee : s.cnam_generaliste_fee;
+        const cnamTicket = isSpecialist ? s.cnam_ticket_specialiste : s.cnam_ticket_generaliste;
         setForm((f) => ({
           ...f,
           is_cnam: true,
@@ -865,7 +860,7 @@ function PaymentCollectionModal({
         }));
       })
       .catch(() => {});
-  }, [appointment.patient_id, cabinetSettings]);
+  }, [appointment.patient_id]);
 
   const collect = async (status: "paid" | "pending") => {
     setSaving(true);
