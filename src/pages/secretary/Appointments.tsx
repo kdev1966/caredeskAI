@@ -830,7 +830,6 @@ function PaymentCollectionModal({
   onDone: () => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const [cabinetSettings, setCabinetSettings] = useState<CabinetSettings | null>(null);
   const [form, setForm] = useState({
     amount: appointment.fee.toFixed(3),
     method: "cash",
@@ -846,7 +845,6 @@ function PaymentCollectionModal({
       invoke<CabinetSettings>("get_cabinet_settings"),
     ])
       .then(([p, s]) => {
-        setCabinetSettings(s);
         if (p.insurance_type !== "cnam_famille") return;
         const isSpecialist = !!s.doctor_specialty &&
           !s.doctor_specialty.toLowerCase().includes("général");
