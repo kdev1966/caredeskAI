@@ -429,6 +429,18 @@ function AppointmentFormDialog({
     notes: appointment?.notes ?? "",
   });
 
+  // Pre-fill fee from cabinet settings for new appointments
+  useEffect(() => {
+    if (isEdit) return;
+    invoke<CabinetSettings>("get_cabinet_settings")
+      .then((s) => {
+        if (s.consultation_fee > 0) {
+          setForm((f) => ({ ...f, fee: f.fee || s.consultation_fee.toFixed(3) }));
+        }
+      })
+      .catch(() => {});
+  }, [isEdit]);
+
   useEffect(() => {
     if (patientSearch.length >= 2) {
       invoke<{ data: Patient[] }>("search_patients", { query: patientSearch, page: 1, perPage: 10 })
