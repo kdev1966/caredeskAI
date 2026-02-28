@@ -211,7 +211,7 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   // Auto-set is_cnam + montants CNAM (tiers-payant : cnam_public et cnam_famille)
   useEffect(() => {
     if (!selectedPatient) return;
-    const isTiersPayant = selectedPatient.insurance_type === "cnam_public" || selectedPatient.insurance_type === "cnam_famille";
+    const isTiersPayant = selectedPatient.insurance_type === "cnam_famille";
     if (!isTiersPayant) {
       setForm((f) => ({ ...f, is_cnam: false, patient_id: selectedPatient.id.toString() }));
       return;
