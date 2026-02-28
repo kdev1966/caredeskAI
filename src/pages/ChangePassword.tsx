@@ -33,7 +33,7 @@ export default function ChangePassword() {
   useEffect(() => {
     invoke<NetworkConfig>("get_network_config")
       .then(setNetConfig)
-      .catch(() => {});
+      .catch((err) => { console.error(err); });
   }, []);
 
   const saveNetConfig = async () => {

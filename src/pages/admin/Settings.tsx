@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { formatDate } from "@/lib/format";
@@ -19,6 +20,7 @@ function CabinetTab() {
   const [form, setForm] = useState<UpdateCabinetSettings>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     invoke<CabinetSettings>("get_cabinet_settings")
@@ -38,7 +40,8 @@ function CabinetTab() {
           cnam_ticket_specialiste: s.cnam_ticket_specialiste,
         });
       })
-      .catch(() => {});
+      .catch((err) => { console.error(err); });
+    return () => { if (savedTimer.current) clearTimeout(savedTimer.current); };
   }, []);
 
   const save = async () => {
@@ -46,9 +49,11 @@ function CabinetTab() {
     try {
       await invoke("update_cabinet_settings", { data: form });
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } catch {
-      // silent
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      toast.error("Erreur lors de la sauvegarde");
+      console.error(err);
     } finally {
       setSaving(false);
     }
@@ -128,8 +133,8 @@ function BackupsTab() {
     try {
       const list = await invoke<BackupInfo[]>("list_backups");
       setBackups(list);
-    } catch {
-      // silent
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -619,8 +624,8 @@ function NetworkTab() {
       setConfig(cfg);
       setStatus(stat);
       setLocalIp(ip);
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error(err);
     }
   }, []);
 

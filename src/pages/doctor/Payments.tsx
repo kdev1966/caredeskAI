@@ -64,8 +64,8 @@ export default function DoctorPaymentsPage() {
           });
       setPayments(result.data);
       setTotal(result.total);
-    } catch {
-      // silent
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -79,21 +79,21 @@ export default function DoctorPaymentsPage() {
 
       const [todayRes, monthRes]: PaginatedResponse<Payment>[] = isClientMode
         ? await Promise.all([
-            apiFetch(
+            apiFetch<PaginatedResponse<Payment>>(
               buildApiUrl({ doctor_id: user.id, page: 1, per_page: 9999, filter_date: today, filter_status: "paid" }),
               token
             ),
-            apiFetch(
+            apiFetch<PaginatedResponse<Payment>>(
               buildApiUrl({ doctor_id: user.id, page: 1, per_page: 9999, filter_month: month, filter_status: "paid" }),
               token
             ),
           ])
         : await Promise.all([
-            invoke("list_doctor_payments", {
+            invoke<PaginatedResponse<Payment>>("list_doctor_payments", {
               doctorId: user.id, page: 1, perPage: 9999,
               filterDate: today, filterMonth: null, filterStatus: "paid",
             }),
-            invoke("list_doctor_payments", {
+            invoke<PaginatedResponse<Payment>>("list_doctor_payments", {
               doctorId: user.id, page: 1, perPage: 9999,
               filterDate: null, filterMonth: month, filterStatus: "paid",
             }),
@@ -101,7 +101,9 @@ export default function DoctorPaymentsPage() {
 
       setTodayTotal(todayRes.data.reduce((s: number, p: Payment) => s + p.amount, 0));
       setMonthTotal(monthRes.data.reduce((s: number, p: Payment) => s + p.amount, 0));
-    } catch {}
+    } catch (err) {
+      console.error(err);
+    }
   }, [user, token, isClientMode, apiFetch]);
 
   useEffect(() => {

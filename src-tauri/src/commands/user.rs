@@ -1,12 +1,13 @@
 use crate::db::DbState;
 use crate::models::user::{CreateUser, UpdateUser, UserPublic};
-use bcrypt::{hash, DEFAULT_COST};
+use bcrypt::hash;
+use crate::commands::auth::BCRYPT_COST;
 use tauri::State;
 
 #[tauri::command]
 pub fn create_user(state: State<DbState>, data: CreateUser) -> Result<UserPublic, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
-    let password_hash = hash(&data.password, DEFAULT_COST).map_err(|e| e.to_string())?;
+    let password_hash = hash(&data.password, BCRYPT_COST).map_err(|e| e.to_string())?;
 
     db.execute(
         "INSERT INTO user (username, password_hash, full_name, role) VALUES (?1, ?2, ?3, ?4)",

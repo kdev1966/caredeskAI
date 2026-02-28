@@ -121,11 +121,11 @@ export default function PatientView() {
     if (isClientMode) {
       (apiFetch(`/api/prescription_templates?doctor_id=${user.id}`, token) as Promise<PrescriptionTemplate[]>)
         .then(setTemplates)
-        .catch(() => {});
+        .catch((err) => { console.error(err); });
     } else {
       invoke<PrescriptionTemplate[]>("list_prescription_templates", { doctorId: user.id })
         .then(setTemplates)
-        .catch(() => {});
+        .catch((err) => { console.error(err); });
     }
   }, [showForm, user, token, isClientMode, apiFetch]);
 
@@ -177,7 +177,7 @@ export default function PatientView() {
       invoke("open_file", { path }).catch(() => {});
       invoke<Document[]>("list_patient_documents", { patientId: id })
         .then(setDocuments)
-        .catch(() => {});
+        .catch((err) => { console.error(err); });
     } catch (err) {
       toast.error(String(err));
     }

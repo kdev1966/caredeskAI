@@ -72,8 +72,8 @@ export default function AuditPage() {
       });
       setLogs(result.data);
       setTotal(result.total);
-    } catch {
-      // silent
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }

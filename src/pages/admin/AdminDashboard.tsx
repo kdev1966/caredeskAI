@@ -109,8 +109,8 @@ export default function AdminDashboard() {
           lastBackup: sortedBackups[0] ?? null,
         });
         setRecentLogs(auditRes.data);
-      } catch {
-        // ignore
+      } catch (err) {
+        console.error(err);
       } finally {
         if (!cancelled) setLoading(false);
       }

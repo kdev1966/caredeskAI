@@ -14,6 +14,16 @@ use uuid::Uuid;
 
 use crate::models::auth::{Session, SESSION_TIMEOUT_SECS};
 
+/// Convert a rusqlite error (or any Display error) into an HTTP 500 response.
+macro_rules! try_db {
+    ($expr:expr) => {
+        match $expr {
+            Ok(v) => v,
+            Err(e) => return HttpResponse::InternalServerError().body(e.to_string()),
+        }
+    };
+}
+
 // ─── Shared app data ──────────────────────────────────────────────────────────
 
 #[derive(Clone)]
@@ -151,7 +161,10 @@ async fn post_login(data: web::Data<LanAppData>, body: web::Json<LoginBody>) -> 
         last_activity: Utc::now().timestamp(),
     };
 
-    data.sessions.lock().unwrap().insert(token.clone(), session);
+    match data.sessions.lock() {
+        Ok(mut s) => { s.insert(token.clone(), session); }
+        Err(_) => return HttpResponse::InternalServerError().body("Server lock error"),
+    }
 
     HttpResponse::Ok().json(serde_json::json!({
         "token": token,
@@ -279,7 +292,7 @@ async fn get_patients(
             Err(e) => return HttpResponse::InternalServerError().body(e.to_string()),
         };
 
-        let items: Vec<serde_json::Value> = stmt
+        let items: Vec<serde_json::Value> = try_db!(stmt
             .query_map(rusqlite::params![search_term, per_page, offset], |row| {
                 Ok(serde_json::json!({
                     "id": row.get::<_, i64>(0)?,
@@ -293,8 +306,7 @@ async fn get_patients(
                     "cin": row.get::<_, Option<String>>(8)?,
                     "created_at": row.get::<_, String>(9)?,
                 }))
-            })
-            .unwrap()
+            }))
             .filter_map(|r| r.ok())
             .collect();
 
@@ -323,7 +335,7 @@ async fn get_patients(
         Err(e) => return HttpResponse::InternalServerError().body(e.to_string()),
     };
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params![per_page, offset], |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -345,8 +357,7 @@ async fn get_patients(
                 "updated_at": row.get::<_, String>(16)?,
                 "deleted_at": row.get::<_, Option<String>>(17)?,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 
@@ -404,13 +415,12 @@ async fn get_patient_by_id(
 
     match patient {
         Ok(p) => {
-            let mut allergy_stmt = conn
+            let mut allergy_stmt = try_db!(conn
                 .prepare(
                     "SELECT id, allergy, severity, created_at \
                      FROM patient_allergy WHERE patient_id = ?1",
-                )
-                .unwrap();
-            let allergies: Vec<serde_json::Value> = allergy_stmt
+                ));
+            let allergies: Vec<serde_json::Value> = try_db!(allergy_stmt
                 .query_map(rusqlite::params![patient_id], |row| {
                     Ok(serde_json::json!({
                         "id": row.get::<_, i64>(0)?,
@@ -419,18 +429,16 @@ async fn get_patient_by_id(
                         "severity": row.get::<_, Option<String>>(2)?,
                         "created_at": row.get::<_, String>(3)?,
                     }))
-                })
-                .unwrap()
+                }))
                 .filter_map(|r| r.ok())
                 .collect();
 
-            let mut hist_stmt = conn
+            let mut hist_stmt = try_db!(conn
                 .prepare(
                     "SELECT id, condition, diagnosed_date, notes, created_at \
                      FROM patient_history WHERE patient_id = ?1",
-                )
-                .unwrap();
-            let history: Vec<serde_json::Value> = hist_stmt
+                ));
+            let history: Vec<serde_json::Value> = try_db!(hist_stmt
                 .query_map(rusqlite::params![patient_id], |row| {
                     Ok(serde_json::json!({
                         "id": row.get::<_, i64>(0)?,
@@ -440,8 +448,7 @@ async fn get_patient_by_id(
                         "notes": row.get::<_, Option<String>>(3)?,
                         "created_at": row.get::<_, String>(4)?,
                     }))
-                })
-                .unwrap()
+                }))
                 .filter_map(|r| r.ok())
                 .collect();
 
@@ -536,7 +543,7 @@ async fn get_appointments(
         Err(e) => return HttpResponse::InternalServerError().body(e.to_string()),
     };
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params_from_iter(params.iter()), |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -554,8 +561,7 @@ async fn get_appointments(
                 "deleted_at": row.get::<_, Option<String>>(12)?,
                 "patient_name": row.get::<_, Option<String>>(13)?,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 
@@ -672,16 +678,15 @@ async fn get_consultations_doctor(
         )
         .unwrap_or(0);
 
-    let mut stmt = conn.prepare(
+    let mut stmt = try_db!(conn.prepare(
         "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, \
          c.prescription, c.notes, c.created_at, c.updated_at, \
          p.last_name || ' ' || p.first_name AS patient_name \
          FROM consultation c LEFT JOIN patient p ON p.id = c.patient_id \
          WHERE c.doctor_id = ?1 ORDER BY c.created_at DESC LIMIT ?2 OFFSET ?3",
-    )
-    .unwrap();
+    ));
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params![doctor_id, per_page, offset], |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -695,8 +700,7 @@ async fn get_consultations_doctor(
                 "updated_at": row.get::<_, String>(8)?,
                 "patient_name": row.get::<_, Option<String>>(9)?,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 
@@ -738,15 +742,14 @@ async fn get_consultations_patient(
         )
         .unwrap_or(0);
 
-    let mut stmt = conn
+    let mut stmt = try_db!(conn
         .prepare(
             "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, \
              notes, created_at, updated_at \
              FROM consultation WHERE patient_id = ?1 ORDER BY created_at DESC LIMIT ?2 OFFSET ?3",
-        )
-        .unwrap();
+        ));
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params![patient_id, per_page, offset], |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -760,8 +763,7 @@ async fn get_consultations_patient(
                 "updated_at": row.get::<_, String>(8)?,
                 "patient_name": serde_json::Value::Null,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 
@@ -793,15 +795,14 @@ async fn get_documents_doctor(
         Err(r) => return r,
     };
 
-    let mut stmt = conn.prepare(
+    let mut stmt = try_db!(conn.prepare(
         "SELECT d.id, d.patient_id, d.consultation_id, d.created_by, d.type, d.file_name, d.file_path, \
          d.created_at, p.last_name || ' ' || p.first_name AS patient_name \
          FROM document d LEFT JOIN patient p ON p.id = d.patient_id \
          WHERE d.created_by = ?1 ORDER BY d.created_at DESC",
-    )
-    .unwrap();
+    ));
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params![created_by], |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -814,8 +815,7 @@ async fn get_documents_doctor(
                 "created_at": row.get::<_, String>(7)?,
                 "patient_name": row.get::<_, Option<String>>(8)?,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 
@@ -841,14 +841,13 @@ async fn get_documents_patient(
         Err(r) => return r,
     };
 
-    let mut stmt = conn
+    let mut stmt = try_db!(conn
         .prepare(
             "SELECT id, patient_id, consultation_id, created_by, type, file_name, file_path, created_at \
              FROM document WHERE patient_id = ?1 ORDER BY created_at DESC",
-        )
-        .unwrap();
+        ));
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params![patient_id], |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -861,8 +860,7 @@ async fn get_documents_patient(
                 "created_at": row.get::<_, String>(7)?,
                 "patient_name": serde_json::Value::Null,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 
@@ -958,7 +956,7 @@ async fn get_payments_doctor(
         Err(e) => return HttpResponse::InternalServerError().body(e.to_string()),
     };
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params_from_iter(list_vals.iter()), |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -975,8 +973,7 @@ async fn get_payments_doctor(
                 "created_at": row.get::<_, String>(11)?,
                 "patient_name": row.get::<_, Option<String>>(12)?,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 
@@ -1044,14 +1041,13 @@ async fn get_prescription_templates(
         Err(r) => return r,
     };
 
-    let mut stmt = conn
+    let mut stmt = try_db!(conn
         .prepare(
             "SELECT id, name, content, doctor_id, created_at \
              FROM prescription_template WHERE doctor_id = ?1 ORDER BY name",
-        )
-        .unwrap();
+        ));
 
-    let items: Vec<serde_json::Value> = stmt
+    let items: Vec<serde_json::Value> = try_db!(stmt
         .query_map(rusqlite::params![doctor_id], |row| {
             Ok(serde_json::json!({
                 "id": row.get::<_, i64>(0)?,
@@ -1060,8 +1056,7 @@ async fn get_prescription_templates(
                 "doctor_id": row.get::<_, i64>(3)?,
                 "created_at": row.get::<_, String>(4)?,
             }))
-        })
-        .unwrap()
+        }))
         .filter_map(|r| r.ok())
         .collect();
 

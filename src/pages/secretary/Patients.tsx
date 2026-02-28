@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { DialogOverlay } from "@/components/ui/DialogOverlay";
 import { Pagination } from "@/components/ui/Pagination";
 import { formatDate } from "@/lib/format";
 import type { Patient, PatientWithDetails, CreatePatient, UpdatePatient, PaginatedResponse } from "@/types/patient";
@@ -493,17 +494,6 @@ function PatientDetailDialog({ detail, onClose }: { detail: PatientWithDetails; 
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared helpers
-function DialogOverlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-background rounded-lg border border-border shadow-lg mx-4">
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function FormField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>

@@ -60,8 +60,8 @@ export default function SecretaryDashboard() {
         totalPatients: (patientsResponse as { total: number }).total,
       });
       setFinancial(finStats);
-    } catch {
-      // ignore errors silently on dashboard
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -76,7 +76,9 @@ export default function SecretaryDashboard() {
       ]);
       setSessionCount(count);
       setServerStatus(status);
-    } catch {}
+    } catch (err) {
+      console.error(err);
+    }
   }, [isServerMode]);
 
   useEffect(() => {

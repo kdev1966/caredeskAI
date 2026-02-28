@@ -122,6 +122,18 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
         ").expect("CNAM migration v0.3 failed");
     }
 
+    // ── Performance indexes ──────────────────────────────────────────────────────
+    conn.execute_batch("
+        CREATE INDEX IF NOT EXISTS idx_patient_deleted_at ON patient(deleted_at);
+        CREATE INDEX IF NOT EXISTS idx_appointment_date_doctor ON appointment(date, doctor_id);
+        CREATE INDEX IF NOT EXISTS idx_appointment_patient_id ON appointment(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_payment_paid_at ON payment(paid_at);
+        CREATE INDEX IF NOT EXISTS idx_consultation_doctor_id ON consultation(doctor_id);
+        CREATE INDEX IF NOT EXISTS idx_consultation_patient_id ON consultation(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_document_created_by ON document(created_by);
+        CREATE INDEX IF NOT EXISTS idx_document_patient_id ON document(patient_id);
+    ").expect("Failed to create indexes");
+
     seed_admin(&conn);
 
     conn

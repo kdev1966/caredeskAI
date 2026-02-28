@@ -67,8 +67,8 @@ export function MainLayout() {
               <img src="/logo.png" alt="CareDesk" className="w-10 h-10 object-contain" />
             </div>
           ) : (
-            <div className="px-2 pt-3 pb-2">
-              <img src="/logo.png" alt="CareDesk" className="w-full h-24 object-contain" />
+            <div className="px-3 pt-3 pb-2">
+              <img src="/logo.png" alt="CareDesk" className="w-full h-auto" />
             </div>
           )}
           <div className="flex justify-end px-2 pb-1">

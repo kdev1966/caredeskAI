@@ -17,6 +17,7 @@ fn is_specialist_doctor(db: &rusqlite::Connection) -> bool {
         .unwrap_or(false)
 }
 
+#[allow(dead_code)]
 fn auto_create_payment(db: &rusqlite::Connection, appointment_id: i64, patient_id: i64, fee: f64) {
     // Avoid duplicate payments for the same appointment
     let existing: i64 = db

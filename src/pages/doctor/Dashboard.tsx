@@ -49,27 +49,27 @@ export default function DoctorDashboard() {
       type CountRes = PaginatedResponse<{ id: number }>;
       const [todayStats, weekStats, monthStats]: CountRes[] = isClientMode
         ? await Promise.all([
-            apiFetch(
+            apiFetch<CountRes>(
               `/api/appointments?doctor_id=${user.id}&date_from=${today}&date_to=${today}&status=completed&page=1&per_page=1`,
               token
             ),
-            apiFetch(
+            apiFetch<CountRes>(
               `/api/appointments?doctor_id=${user.id}&date_from=${weekStart}&date_to=${today}&status=completed&page=1&per_page=1`,
               token
             ),
-            apiFetch(
+            apiFetch<CountRes>(
               `/api/appointments?doctor_id=${user.id}&date_from=${monthStart}&date_to=${today}&status=completed&page=1&per_page=1`,
               token
             ),
           ])
         : await Promise.all([
-            invoke("list_appointments", {
+            invoke<CountRes>("list_appointments", {
               filters: { doctor_id: user.id, date_from: today, date_to: today, status: "completed", page: 1, per_page: 1 },
             }),
-            invoke("list_appointments", {
+            invoke<CountRes>("list_appointments", {
               filters: { doctor_id: user.id, date_from: weekStart, date_to: today, status: "completed", page: 1, per_page: 1 },
             }),
-            invoke("list_appointments", {
+            invoke<CountRes>("list_appointments", {
               filters: { doctor_id: user.id, date_from: monthStart, date_to: today, status: "completed", page: 1, per_page: 1 },
             }),
           ]);
@@ -79,8 +79,8 @@ export default function DoctorDashboard() {
         week: weekStats.total,
         month: monthStats.total,
       });
-    } catch {
-      // silent
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }

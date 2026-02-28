@@ -1,9 +1,8 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { NetworkConfig } from "@/types/network";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type ApiFetch = (path: string, token?: string | null, options?: RequestInit) => Promise<any>;
+type ApiFetch = <T = unknown>(path: string, token?: string | null, options?: RequestInit) => Promise<T>;
 
 interface NetworkContextType {
   isClientMode: boolean;
@@ -37,23 +36,26 @@ export function NetworkProvider({ children }: { children: React.ReactNode }): Re
     ? `http://${config!.server_ip}:${config!.server_port}`
     : "";
 
-  const apiFetch = useCallback(async (path: string, token?: string | null, options: RequestInit = {}) => {
-    const headers: Record<string, string> = {
-      ...(options.headers as Record<string, string>),
+  const apiFetch: ApiFetch = useMemo(() => {
+    const fn = async <T = unknown>(path: string, token?: string | null, options: RequestInit = {}): Promise<T> => {
+      const headers: Record<string, string> = {
+        ...(options.headers as Record<string, string>),
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+      if (options.body && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+      const url = `${serverBaseUrl}${path}`;
+      const resp = await fetch(url, { ...options, headers });
+      if (!resp.ok) {
+        const text = await resp.text();
+        throw new Error(text || `Erreur HTTP ${resp.status}`);
+      }
+      return resp.json() as Promise<T>;
     };
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-    if (options.body && !headers["Content-Type"]) {
-      headers["Content-Type"] = "application/json";
-    }
-    const url = `${serverBaseUrl}${path}`;
-    const resp = await fetch(url, { ...options, headers });
-    if (!resp.ok) {
-      const text = await resp.text();
-      throw new Error(text || `Erreur HTTP ${resp.status}`);
-    }
-    return resp.json();
+    return fn;
   }, [serverBaseUrl]);
 
   return (

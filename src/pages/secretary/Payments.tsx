@@ -63,7 +63,9 @@ export default function PaymentsPage() {
       const cnam = paid.filter((p) => p.is_cnam).reduce((s, p) => s + p.cnam_amount, 0);
       setTodayTotal(total);
       setTodayCnam(cnam);
-    } catch {}
+    } catch (err) {
+      console.error(err);
+    }
   }, []);
 
   useEffect(() => {
@@ -197,14 +199,14 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   });
 
   useEffect(() => {
-    invoke<CabinetSettings>("get_cabinet_settings").then(setCabinetSettings).catch(() => {});
+    invoke<CabinetSettings>("get_cabinet_settings").then(setCabinetSettings).catch((err) => { console.error(err); });
   }, []);
 
   useEffect(() => {
     if (patientSearch.length >= 2) {
       invoke<{ data: Patient[] }>("search_patients", { query: patientSearch, page: 1, perPage: 10 })
         .then((r) => setPatients(r.data))
-        .catch(() => {});
+        .catch((err) => { console.error(err); });
     }
   }, [patientSearch]);
 

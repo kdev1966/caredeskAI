@@ -5,7 +5,7 @@ use chrono::Utc;
 use tauri::State;
 use uuid::Uuid;
 
-const BCRYPT_COST: u32 = 12;
+pub const BCRYPT_COST: u32 = 12;
 
 fn validate_password(password: &str) -> Result<(), String> {
     if password.len() < 8 {

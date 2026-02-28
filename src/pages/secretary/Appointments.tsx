@@ -438,14 +438,14 @@ function AppointmentFormDialog({
           setForm((f) => ({ ...f, fee: f.fee || s.consultation_fee.toFixed(3) }));
         }
       })
-      .catch(() => {});
+      .catch((err) => { console.error(err); });
   }, [isEdit]);
 
   useEffect(() => {
     if (patientSearch.length >= 2) {
       invoke<{ data: Patient[] }>("search_patients", { query: patientSearch, page: 1, perPage: 10 })
         .then((r) => setPatients(r.data))
-        .catch(() => {});
+        .catch((err) => { console.error(err); });
     } else {
       setPatients([]);
     }
@@ -461,7 +461,7 @@ function AppointmentFormDialog({
           setForm((f) => ({ ...f, doctor_id: docs[0].id.toString() }));
         }
       })
-      .catch(() => {});
+      .catch((err) => { console.error(err); });
   }, []);
 
   const selectPatient = (p: Patient) => {
@@ -857,7 +857,7 @@ function PaymentCollectionModal({
           cnam_amount: (cnamFee - cnamTicket).toFixed(3),
         }));
       })
-      .catch(() => {});
+      .catch((err) => { console.error(err); });
   }, [appointment.patient_id]);
 
   const collect = async (status: "paid" | "pending") => {

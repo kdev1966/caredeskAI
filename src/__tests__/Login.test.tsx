@@ -24,7 +24,7 @@ describe('Login page', () => {
 
   it('renders heading and form fields', () => {
     render(<Login />);
-    expect(screen.getByText('CareDesk')).toBeInTheDocument();
+    expect(screen.getByAltText('CareDesk')).toBeInTheDocument();
     expect(screen.getByLabelText(/Nom d'utilisateur/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Mot de passe/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Se connecter/i })).toBeInTheDocument();
