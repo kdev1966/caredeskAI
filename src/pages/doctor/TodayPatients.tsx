@@ -28,7 +28,7 @@ export default function TodayPatients() {
         : await invoke("list_appointments", {
             filters: { doctor_id: user.id, date_from: today, date_to: today, page: 1, per_page: 100 },
           });
-      setAppointments(result.data.filter((a: Appointment) => a.status !== "cancelled"));
+      setAppointments(result.data.filter((a: Appointment) => a.status !== "cancelled" && a.status !== "pending"));
     } catch {
       // silent
     } finally {

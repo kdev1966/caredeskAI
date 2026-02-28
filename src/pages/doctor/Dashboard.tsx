@@ -37,7 +37,7 @@ export default function DoctorDashboard() {
         : await invoke("list_appointments", {
             filters: { doctor_id: user.id, date_from: today, date_to: today, page: 1, per_page: 50 },
           });
-      setTodayAppointments(apts.data.filter((a: Appointment) => a.status !== "cancelled"));
+      setTodayAppointments(apts.data.filter((a: Appointment) => a.status !== "cancelled" && a.status !== "pending"));
 
       const now = new Date();
       const monthStart = toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
