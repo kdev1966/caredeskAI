@@ -4,7 +4,7 @@ use crate::models::patient::PaginatedResponse;
 use tauri::State;
 
 const SELECT_PAYMENT: &str =
-    "SELECT py.id, py.patient_id, py.consultation_id, py.amount, py.method, py.is_cnam, py.cnam_amount, py.status, py.notes, py.paid_at, py.created_at, py.appointment_id, p.last_name || ' ' || p.first_name AS patient_name FROM payment py LEFT JOIN patient p ON p.id = py.patient_id";
+    "SELECT py.id, py.patient_id, py.consultation_id, py.amount, py.method, py.is_cnam, py.cnam_amount, py.status, py.notes, py.paid_at, py.created_at, py.appointment_id, p.last_name || ' ' || p.first_name AS patient_name, py.cnam_paid_at FROM payment py LEFT JOIN patient p ON p.id = py.patient_id";
 
 fn row_to_payment(row: &rusqlite::Row) -> rusqlite::Result<Payment> {
     Ok(Payment {
@@ -21,6 +21,7 @@ fn row_to_payment(row: &rusqlite::Row) -> rusqlite::Result<Payment> {
         created_at: row.get(10)?,
         appointment_id: row.get(11)?,
         patient_name: row.get(12)?,
+        cnam_paid_at: row.get(13)?,
     })
 }
 
@@ -105,6 +106,7 @@ pub fn list_payments(
     Ok(PaginatedResponse { data: payments, total, page, per_page })
 }
 
+#[cfg(feature = "pro")]
 #[tauri::command]
 pub fn list_doctor_payments(
     state: State<DbState>,
@@ -118,10 +120,11 @@ pub fn list_doctor_payments(
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let offset = (page - 1) * per_page;
 
-    // Base doctor filter: patients of this doctor
+    // Base doctor filter: patients of this doctor (include soft-deleted appointments so
+    // payments from cancelled/deleted appointments are still attributed to the right doctor)
     let mut conditions: Vec<String> = vec![
         "py.patient_id IN (
-            SELECT DISTINCT patient_id FROM appointment WHERE doctor_id = ?1 AND deleted_at IS NULL
+            SELECT DISTINCT patient_id FROM appointment WHERE doctor_id = ?1
             UNION
             SELECT DISTINCT patient_id FROM consultation WHERE doctor_id = ?1
         )".to_string(),
@@ -179,6 +182,8 @@ pub fn list_doctor_payments(
 pub struct SecretaryStats {
     pub collected_today: f64,
     pub collected_month: f64,
+    pub cnam_pending_today: f64,
+    pub cnam_pending_month: f64,
     pub consultations_month: i64,
 }
 
@@ -190,9 +195,10 @@ pub fn get_secretary_stats(
 ) -> Result<SecretaryStats, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
+    // Encaissé = montant complet si CNAM reçu (cnam_paid_at IS NOT NULL), sinon part patient seulement
     let collected_today: f64 = db
         .query_row(
-            "SELECT COALESCE(SUM(amount), 0.0) FROM payment WHERE status = 'paid' AND DATE(paid_at) = ?1",
+            "SELECT COALESCE(SUM(CASE WHEN is_cnam = 1 AND cnam_paid_at IS NULL THEN amount - cnam_amount ELSE amount END), 0.0) FROM payment WHERE status = 'paid' AND DATE(paid_at) = ?1",
             rusqlite::params![date],
             |r| r.get(0),
         )
@@ -200,7 +206,24 @@ pub fn get_secretary_stats(
 
     let collected_month: f64 = db
         .query_row(
-            "SELECT COALESCE(SUM(amount), 0.0) FROM payment WHERE status = 'paid' AND strftime('%Y-%m', paid_at) = ?1",
+            "SELECT COALESCE(SUM(CASE WHEN is_cnam = 1 AND cnam_paid_at IS NULL THEN amount - cnam_amount ELSE amount END), 0.0) FROM payment WHERE status = 'paid' AND strftime('%Y-%m', paid_at) = ?1",
+            rusqlite::params![month],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    // Part CNAM non encore reçue du remboursement CNAM
+    let cnam_pending_today: f64 = db
+        .query_row(
+            "SELECT COALESCE(SUM(cnam_amount), 0.0) FROM payment WHERE is_cnam = 1 AND cnam_paid_at IS NULL AND status = 'paid' AND DATE(paid_at) = ?1",
+            rusqlite::params![date],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let cnam_pending_month: f64 = db
+        .query_row(
+            "SELECT COALESCE(SUM(cnam_amount), 0.0) FROM payment WHERE is_cnam = 1 AND cnam_paid_at IS NULL AND status = 'paid' AND strftime('%Y-%m', paid_at) = ?1",
             rusqlite::params![month],
             |r| r.get(0),
         )
@@ -214,7 +237,27 @@ pub fn get_secretary_stats(
         )
         .map_err(|e| e.to_string())?;
 
-    Ok(SecretaryStats { collected_today, collected_month, consultations_month })
+    Ok(SecretaryStats { collected_today, collected_month, cnam_pending_today, cnam_pending_month, consultations_month })
+}
+
+#[tauri::command]
+pub fn mark_cnam_paid(state: State<DbState>, id: i64) -> Result<Payment, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let rows = db
+        .execute(
+            "UPDATE payment SET cnam_paid_at = datetime('now') WHERE id = ?1 AND is_cnam = 1 AND cnam_paid_at IS NULL",
+            rusqlite::params![id],
+        )
+        .map_err(|e| e.to_string())?;
+    if rows == 0 {
+        return Err("Paiement CNAM introuvable ou déjà marqué remboursé".to_string());
+    }
+    db.query_row(
+        &format!("{} WHERE py.id = ?1", SELECT_PAYMENT),
+        rusqlite::params![id],
+        row_to_payment,
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

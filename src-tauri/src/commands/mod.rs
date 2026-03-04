@@ -2,11 +2,15 @@ pub mod auth;
 pub mod user;
 pub mod patient;
 pub mod appointment;
+#[cfg(feature = "pro")]
 pub mod consultation;
+#[cfg(feature = "pro")]
 pub mod document;
 pub mod payment;
 pub mod cabinet;
+#[cfg(feature = "pro")]
 pub mod prescription;
 pub mod backup;
 pub mod audit;
+#[cfg(feature = "pro")]
 pub mod network;

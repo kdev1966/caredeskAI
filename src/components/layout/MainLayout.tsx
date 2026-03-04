@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetwork } from "@/contexts/NetworkContext";
+import { IS_PRO, EDITION_NAME } from "@/lib/edition";
+import type { ServerStatus } from "@/types/network";
 import {
   Home,
   Users,
@@ -15,28 +18,36 @@ import {
   ClipboardList,
   FileText,
   Wifi,
+  WifiOff,
   Monitor,
 } from "lucide-react";
 
-const navItems = {
+type NavItem = { to: string; icon: React.ComponentType<{ className?: string }>; label: string };
+
+const navItems: Record<string, NavItem[]> = {
   secretary: [
     { to: "/dashboard", icon: Home, label: "Tableau de bord" },
     { to: "/patients", icon: Users, label: "Patients" },
     { to: "/appointments", icon: Calendar, label: "Rendez-vous" },
     { to: "/payments", icon: CreditCard, label: "Paiements" },
+    ...(!IS_PRO ? [{ to: "/settings", icon: Settings, label: "Paramètres" }] : []),
   ],
-  doctor: [
-    { to: "/dashboard", icon: Home, label: "Tableau de bord" },
-    { to: "/today", icon: ClipboardList, label: "Patients du jour" },
-    { to: "/consultations", icon: Stethoscope, label: "Consultations" },
-    { to: "/documents", icon: FileText, label: "Documents" },
-    { to: "/billing", icon: CreditCard, label: "Paiements" },
-  ],
-  admin: [
-    { to: "/dashboard", icon: Home, label: "Tableau de bord" },
-    { to: "/audit", icon: ClipboardList, label: "Audit" },
-    { to: "/settings", icon: Settings, label: "Paramètres" },
-  ],
+  ...(IS_PRO
+    ? {
+        doctor: [
+          { to: "/dashboard", icon: Home, label: "Tableau de bord" },
+          { to: "/today", icon: ClipboardList, label: "Patients du jour" },
+          { to: "/consultations", icon: Stethoscope, label: "Consultations" },
+          { to: "/documents", icon: FileText, label: "Documents" },
+          { to: "/billing", icon: CreditCard, label: "Paiements" },
+        ],
+        admin: [
+          { to: "/dashboard", icon: Home, label: "Tableau de bord" },
+          { to: "/audit", icon: ClipboardList, label: "Audit" },
+          { to: "/settings", icon: Settings, label: "Paramètres" },
+        ],
+      }
+    : {}),
 };
 
 const roleLabels: Record<string, string> = {
@@ -49,8 +60,30 @@ export function MainLayout() {
   const { user, logout } = useAuth();
   const { isClientMode, isServerMode, serverBaseUrl } = useNetwork();
   const [collapsed, setCollapsed] = useState(false);
+  const [sessionCount, setSessionCount] = useState(0);
+  const [serverStatus, setServerStatus] = useState<ServerStatus>({ running: false, address: null });
 
-  const items = navItems[user?.role as keyof typeof navItems] ?? navItems.secretary;
+  const loadServerInfo = useCallback(async () => {
+    if (!IS_PRO || !isServerMode) return;
+    try {
+      const [count, status] = await Promise.all([
+        invoke<number>("get_active_sessions_count"),
+        invoke<ServerStatus>("get_lan_server_status"),
+      ]);
+      setSessionCount(count);
+      setServerStatus(status);
+    } catch { /* silencieux */ }
+  }, [isServerMode]);
+
+  useEffect(() => {
+    loadServerInfo();
+    if (!isServerMode) return;
+    const id = setInterval(loadServerInfo, 30_000);
+    return () => clearInterval(id);
+  }, [isServerMode, loadServerInfo]);
+
+  const items = navItems[user?.role ?? "secretary"] ?? navItems.secretary;
+  const logoSrc = IS_PRO ? "/logo-pro.png" : "/logo-lite.png";
 
   return (
     <div className="flex h-screen bg-muted overflow-hidden">
@@ -64,11 +97,11 @@ export function MainLayout() {
         <div className="border-b border-border">
           {collapsed ? (
             <div className="flex items-center justify-center py-3">
-              <img src="/logo.png" alt="CareDesk" className="w-10 h-10 object-contain" />
+              <img src={logoSrc} alt={EDITION_NAME} className="w-10 h-10 object-contain" />
             </div>
           ) : (
             <div className="px-3 pt-3 pb-2">
-              <img src="/logo.png" alt="CareDesk" className="w-full h-auto" />
+              <img src={logoSrc} alt={EDITION_NAME} className="w-full h-auto" />
             </div>
           )}
           <div className="flex justify-end px-2 pb-1">
@@ -105,28 +138,41 @@ export function MainLayout() {
 
         {/* User info */}
         <div className="border-t border-border p-2">
-          {/* Network status indicator */}
-          {(isClientMode || isServerMode) && (
-            <div
-              className={`flex items-center gap-1.5 px-2 py-1.5 mb-1 rounded-md ${
-                isClientMode ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700"
-              }`}
-              title={
-                isClientMode
-                  ? `Connecté au serveur: ${serverBaseUrl}`
-                  : "Ce poste est le serveur LAN"
-              }
-            >
-              {isClientMode ? (
-                <Wifi className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <Monitor className="w-3.5 h-3.5 shrink-0" />
+          {/* Network status (Pro only) */}
+          {IS_PRO && isServerMode && (
+            <div className={`mb-1 rounded-md border px-2 py-1.5 ${
+              serverStatus.running
+                ? "bg-green-50 border-green-200 text-green-800"
+                : "bg-amber-50 border-amber-200 text-amber-700"
+            }`}>
+              <div className="flex items-center gap-1.5">
+                {serverStatus.running
+                  ? <Wifi className="w-3.5 h-3.5 shrink-0 text-green-600" />
+                  : <WifiOff className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                }
+                {!collapsed && (
+                  <span className="text-xs font-medium truncate">
+                    {serverStatus.running ? "Serveur LAN actif" : "Serveur LAN…"}
+                  </span>
+                )}
+              </div>
+              {!collapsed && serverStatus.running && (
+                <div className="mt-0.5 pl-5 space-y-0.5">
+                  <p className="text-xs font-mono text-green-700 truncate">{serverStatus.address}</p>
+                  <p className="text-xs text-green-700">
+                    {sessionCount} {sessionCount <= 1 ? "poste connecté" : "postes connectés"}
+                    {sessionCount > 1 && <span className="opacity-70"> (dont le médecin)</span>}
+                  </p>
+                </div>
               )}
+            </div>
+          )}
+          {IS_PRO && isClientMode && (
+            <div className="flex items-center gap-1.5 px-2 py-1.5 mb-1 rounded-md bg-blue-50 border border-blue-200 text-blue-700">
+              <Monitor className="w-3.5 h-3.5 shrink-0" />
               {!collapsed && (
                 <span className="text-xs truncate">
-                  {isClientMode
-                    ? `Serveur: ${serverBaseUrl.replace("http://", "")}`
-                    : "Serveur LAN actif"}
+                  {serverBaseUrl.replace("http://", "")}
                 </span>
               )}
             </div>

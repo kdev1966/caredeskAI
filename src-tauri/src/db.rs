@@ -35,6 +35,8 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
     // v0.1 → v0.2
     let _ = conn.execute("ALTER TABLE appointment ADD COLUMN fee REAL DEFAULT 0.0", []);
     let _ = conn.execute("ALTER TABLE payment ADD COLUMN appointment_id INTEGER", []);
+    // v0.3.1 : suivi remboursement CNAM
+    let _ = conn.execute("ALTER TABLE payment ADD COLUMN cnam_paid_at TEXT", []);
 
     // v0.2 → v0.3 : refonte CNAM (régimes officiels Tunisie)
     let needs_cnam_migration: bool = conn
@@ -160,11 +162,46 @@ fn seed_admin(conn: &Connection) {
 
     if count == 0 {
         let password_hash =
-            hash("CareDesk2026!", 12).expect("Failed to hash default admin password");
+            hash("CareDesk2026!", 12).expect("Failed to hash default password");
+
+        #[cfg(feature = "pro")]
         conn.execute(
             "INSERT INTO user (username, password_hash, full_name, role, is_active) VALUES (?1, ?2, ?3, ?4, 1)",
             rusqlite::params!["admin", password_hash, "Administrateur", "admin"],
         )
         .expect("Failed to seed admin user");
+
+        #[cfg(not(feature = "pro"))]
+        {
+            conn.execute(
+                "INSERT INTO user (username, password_hash, full_name, role, is_active) VALUES (?1, ?2, ?3, ?4, 1)",
+                rusqlite::params!["secretaire", password_hash, "Secrétaire", "secretary"],
+            )
+            .expect("Failed to seed secretary user");
+
+            conn.execute(
+                "INSERT INTO user (username, password_hash, full_name, role, is_active) VALUES (?1, ?2, ?3, ?4, 1)",
+                rusqlite::params!["docteur", password_hash, "Médecin", "doctor"],
+            )
+            .expect("Failed to seed doctor user");
+        }
+    }
+
+    // Ensure at least one doctor exists in Lite mode (handles existing databases)
+    #[cfg(not(feature = "pro"))]
+    {
+        let doctor_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM user WHERE role = 'doctor'", [], |row| row.get(0))
+            .unwrap_or(0);
+
+        if doctor_count == 0 {
+            let password_hash =
+                hash("CareDesk2026!", 12).expect("Failed to hash default password");
+            conn.execute(
+                "INSERT INTO user (username, password_hash, full_name, role, is_active) VALUES (?1, ?2, ?3, ?4, 1)",
+                rusqlite::params!["docteur", password_hash, "Médecin", "doctor"],
+            )
+            .expect("Failed to seed doctor user");
+        }
     }
 }

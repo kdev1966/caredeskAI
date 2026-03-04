@@ -1,0 +1,107 @@
+import { useState, useEffect, useRef } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { toast } from "sonner";
+import type { CabinetSettings, UpdateCabinetSettings } from "@/types/cabinet";
+
+export function CabinetTab() {
+  const [settings, setSettings] = useState<CabinetSettings | null>(null);
+  const [form, setForm] = useState<UpdateCabinetSettings>({});
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    invoke<CabinetSettings>("get_cabinet_settings")
+      .then((s) => {
+        setSettings(s);
+        setForm({
+          cabinet_name: s.cabinet_name,
+          address: s.address ?? "",
+          phone: s.phone ?? "",
+          doctor_name: s.doctor_name ?? "",
+          doctor_specialty: s.doctor_specialty ?? "",
+          doctor_order_number: s.doctor_order_number ?? "",
+          consultation_fee: s.consultation_fee,
+          cnam_generaliste_fee: s.cnam_generaliste_fee,
+          cnam_specialiste_fee: s.cnam_specialiste_fee,
+          cnam_ticket_generaliste: s.cnam_ticket_generaliste,
+          cnam_ticket_specialiste: s.cnam_ticket_specialiste,
+        });
+      })
+      .catch((err) => { console.error(err); });
+    return () => { if (savedTimer.current) clearTimeout(savedTimer.current); };
+  }, []);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await invoke("update_cabinet_settings", { data: form });
+      setSaved(true);
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      toast.error("Erreur lors de la sauvegarde");
+      console.error(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!settings) {
+    return <div className="py-8 text-center text-muted-foreground text-sm">Chargement...</div>;
+  }
+
+  const field = (
+    label: string,
+    key: keyof UpdateCabinetSettings,
+    type: string = "text"
+  ) => (
+    <div>
+      <label className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
+      <input
+        type={type}
+        value={String(form[key] ?? "")}
+        onChange={(e) =>
+          setForm((f) => ({
+            ...f,
+            [key]: type === "number" ? Number(e.target.value) : e.target.value,
+          }))
+        }
+        className="w-full border border-border rounded-md px-3 py-1.5 text-sm bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+      />
+    </div>
+  );
+
+  return (
+    <div className="space-y-4 max-w-lg">
+      {field("Nom du cabinet", "cabinet_name")}
+      {field("Adresse", "address")}
+      {field("Téléphone", "phone")}
+      {field("Nom du médecin", "doctor_name")}
+      {field("Spécialité", "doctor_specialty")}
+      {field("N° d'ordre", "doctor_order_number")}
+      <div className="grid grid-cols-2 gap-3">
+        {field("Tarif consultation privé (TND)", "consultation_fee", "number")}
+      </div>
+      <div className="border-t border-border pt-4">
+        <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Tarifs CNAM officiels (tiers-payant)</p>
+        <div className="grid grid-cols-2 gap-3">
+          {field("Tarif conventionnel généraliste (TND)", "cnam_generaliste_fee", "number")}
+          {field("Ticket modérateur généraliste (TND)", "cnam_ticket_generaliste", "number")}
+          {field("Tarif conventionnel spécialiste (TND)", "cnam_specialiste_fee", "number")}
+          {field("Ticket modérateur spécialiste (TND)", "cnam_ticket_specialiste", "number")}
+        </div>
+        <p className="text-xs text-muted-foreground mt-2">
+          Part CNAM = Tarif conventionnel − Ticket modérateur (patient paie le ticket modérateur au cabinet)
+        </p>
+      </div>
+      <button
+        onClick={save}
+        disabled={saving}
+        className="px-4 py-1.5 bg-primary text-primary-foreground text-sm rounded-md hover:opacity-90 disabled:opacity-50"
+      >
+        {saved ? "Enregistré ✓" : saving ? "Enregistrement..." : "Enregistrer"}
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,122 @@
+# CareDesk
+
+Medical office management desktop app for Tunisia (Lite + Pro editions).
+
+## Tech Stack
+
+- **Backend**: Tauri v2 + Rust (rusqlite SQLite with WAL mode, FTS5, bcrypt auth)
+- **Frontend**: React 19 + TypeScript + Vite 7 + Tailwind CSS v4 + Lucide React
+- **LAN Server** (Pro only): Actix-web, reqwest, local-ip-address (behind `pro` cargo feature)
+- **Testing**: `cargo test` (39 tests) + Vitest (27 tests)
+
+## Dev Commands
+
+```bash
+# Run the app (Lite edition)
+npx tauri dev
+
+# Run the app (Pro edition with LAN features)
+cross-env VITE_EDITION=pro npx tauri dev --features pro --config src-tauri/tauri.pro.conf.json
+
+# Build for production
+npx tauri build                    # Lite
+cross-env VITE_EDITION=pro npx tauri build --features pro --config src-tauri/tauri.pro.conf.json  # Pro
+
+# Frontend tests
+npm run test           # vitest run
+npm run test:watch     # vitest (watch mode)
+npm run test:coverage  # vitest with v8 coverage
+
+# Backend tests
+cd src-tauri && cargo test
+
+# Type check
+npx tsc -b
+
+# Lint
+npm run lint
+```
+
+## Project Structure
+
+```
+src/                          # React frontend
+  App.tsx                     # Router with role-based guards
+  contexts/
+    AuthContext.tsx            # Session management (login/logout/verify)
+    NetworkContext.tsx         # LAN client mode (apiFetch, proxy_request)
+  pages/
+    secretary/                # Dashboard, Patients, Appointments, Payments, Settings
+    doctor/                   # Dashboard, TodayPatients, Consultations, Documents, Payments, PatientView
+    admin/                    # AdminDashboard, Settings, Audit
+  components/
+    ui/                       # StatusBadge, Pagination, SearchInput, ConfirmDialog, DialogOverlay
+    layout/MainLayout.tsx     # Sidebar + header layout
+    settings/                 # CabinetTab, BackupsTab
+  types/                      # TypeScript interfaces (patient, appointment, payment, etc.)
+  lib/
+    format.ts                 # Currency (TND 3 decimals), date formatting
+    edition.ts                # IS_PRO / EDITION_NAME build-time constants
+    utils.ts                  # cn() helper (clsx + tailwind-merge)
+
+src-tauri/                    # Rust backend
+  src/
+    lib.rs                    # Tauri setup, command registration, auto-backup
+    db.rs                     # SQLite init, migrations, indexes
+    server.rs                 # Actix-web LAN server (Pro only, behind #[cfg(feature = "pro")])
+    commands/                 # Tauri commands (auth, user, patient, appointment, payment, etc.)
+    models/                   # Rust structs (Serialize/Deserialize)
+  Cargo.toml                  # pro feature = actix-web + actix-cors + reqwest + tokio
+  tauri.conf.json             # Lite config (identifier: com.caredesk.lite)
+  tauri.pro.conf.json         # Pro config (identifier: com.caredesk.pro)
+```
+
+## Editions (Lite vs Pro)
+
+- **Lite**: Single-machine. No LAN, no consultations/documents/prescriptions for doctors.
+- **Pro**: Multi-poste LAN. Actix-web server, doctor features (consultations, documents, prescriptions), network management.
+- Build-time: `VITE_EDITION=pro` sets `__CAREDESK_PRO__` → `IS_PRO` in `src/lib/edition.ts`
+- Rust: `--features pro` enables optional deps and `#[cfg(feature = "pro")]` code blocks
+
+## Key Conventions
+
+### Language & Locale
+- UI language: **French**
+- Currency: **TND** (Tunisian Dinar, 3 decimal places)
+- Insurance system: **CNAM** (Tunisian national health insurance)
+
+### Rust / Tauri
+- Tauri v2 requires `use tauri::Manager;` for `app.path()` and `app.manage()`
+- Session management: `Mutex<HashMap<String, Session>>` in Tauri state — tokens in memory only
+- Soft delete: `deleted_at` column on patient and appointment tables
+- FTS5 with `unicode61` tokenizer for Arabic + French search
+- `rusqlite` v0.32 has NO `fts5` feature flag — bundled SQLite includes it
+- `SQLITE_ENABLE_FTS5=1` is set in `build.rs`
+- MutexGuard: always `drop(db)` before calling another function that takes `State<DbState>`
+- rusqlite statements: store `query_map().collect()` in a `let` binding before returning (E0597)
+- Dynamic WHERE clauses: use `Vec<rusqlite::types::Value>` + `params_from_iter`
+- `?1` in SQL can appear multiple times — bind it only once in params vector
+- Appointment status in DB is `"no_show"` — UI displays it as "Absent"
+
+### TypeScript / React
+- Tauri invoke: top-level params → camelCase in JS; nested struct fields stay snake_case (serde default)
+- `list_users` returns `Vec<UserPublic>` directly (not paginated) — invoke with no params
+- All doctor pages use `apiFetch()` in client mode, `invoke()` otherwise (see NetworkContext)
+- PDF generation and `open_file` are disabled in LAN client mode (local filesystem only)
+
+### Auth
+- Seed admin: username=`admin`, password=`CareDesk2026!` (bcrypt cost 12)
+- Session timeout: 30min server-side, 25min client-side inactivity timer
+- `must_change_password` flag forces ChangePassword page on first login
+
+### Routing (role guards in App.tsx)
+- **Secretary**: `/dashboard`, `/patients`, `/appointments`, `/payments`
+- **Doctor**: `/dashboard`, `/today`, `/consultations`, `/documents`, `/billing`
+- **Admin**: `/dashboard`, `/patients`, `/appointments`, `/payments`, `/audit`, `/settings`
+- `patients/:patientId` accessible to all roles
+
+## Testing Notes
+
+- Frontend test setup in `src/test/setup.ts` includes global mock for `NetworkContext`
+- Login test uses `getByAltText('CareDesk')` (logo is an `<img>`, not text)
+- Backend tests: `cd src-tauri && cargo test` — 39 tests across auth, patient, appointment, consultation, backup, audit

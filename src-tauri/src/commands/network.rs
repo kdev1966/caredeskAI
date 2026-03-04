@@ -171,6 +171,64 @@ pub fn get_active_sessions_count(session_store: State<SessionStore>) -> usize {
         .unwrap_or(0)
 }
 
+/// Proxies an HTTP request to the LAN server via Rust reqwest.
+/// Bypasses WebView2 mixed-content and CSP restrictions in production builds.
+#[tauri::command]
+pub async fn proxy_request(
+    app_handle: AppHandle,
+    method: String,
+    url: String,
+    body: Option<String>,
+    token: Option<String>,
+) -> Result<String, String> {
+    // Validate URL against configured server to prevent SSRF
+    let cfg = get_network_config(app_handle);
+    if cfg.mode == "client" {
+        let allowed = format!("http://{}:{}", cfg.server_ip, cfg.server_port);
+        if !url.starts_with(&allowed) {
+            return Err(format!("URL non autorisée: {}", url));
+        }
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let mut builder = match method.to_uppercase().as_str() {
+        "GET"    => client.get(&url),
+        "POST"   => client.post(&url),
+        "PATCH"  => client.patch(&url),
+        "PUT"    => client.put(&url),
+        "DELETE" => client.delete(&url),
+        m        => return Err(format!("Méthode non supportée: {}", m)),
+    };
+
+    if let Some(t) = token {
+        if !t.is_empty() {
+            builder = builder.header("Authorization", format!("Bearer {}", t));
+        }
+    }
+    if let Some(b) = body {
+        builder = builder
+            .header("Content-Type", "application/json")
+            .body(b);
+    }
+
+    match builder.send().await {
+        Ok(resp) => {
+            let status = resp.status();
+            let text = resp.text().await.map_err(|e| e.to_string())?;
+            if status.is_success() {
+                Ok(text)
+            } else {
+                Err(text)
+            }
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 /// Tests connectivity to a CareDesk server at `base_url` (e.g. "http://192.168.1.10:9876").
 /// Returns true if the server health check passes.
 #[tauri::command]

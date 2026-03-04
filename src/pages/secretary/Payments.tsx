@@ -7,7 +7,7 @@ import { formatDate, formatTND } from "@/lib/format";
 import type { Payment, PaymentMethod, PaymentStatus } from "@/types/payment";
 import type { Patient, PaginatedResponse } from "@/types/patient";
 import type { CabinetSettings } from "@/types/cabinet";
-import { Plus, X } from "lucide-react";
+import { Plus, X, ShieldCheck } from "lucide-react";
 
 const PER_PAGE = 20;
 
@@ -59,8 +59,10 @@ export default function PaymentsPage() {
         filterStatus: null,
       });
       const paid = result.data.filter((p) => p.status === "paid");
-      const total = paid.reduce((s, p) => s + p.amount, 0);
-      const cnam = paid.filter((p) => p.is_cnam).reduce((s, p) => s + p.cnam_amount, 0);
+      // Encaissé = montant complet si CNAM reçu, sinon part patient seulement (amount - cnam_amount)
+      const total = paid.reduce((s, p) => s + (p.is_cnam && !p.cnam_paid_at ? p.amount - p.cnam_amount : p.amount), 0);
+      // Part CNAM non encore reçue
+      const cnam = paid.filter((p) => p.is_cnam && !p.cnam_paid_at).reduce((s, p) => s + p.cnam_amount, 0);
       setTodayTotal(total);
       setTodayCnam(cnam);
     } catch (err) {
@@ -89,12 +91,12 @@ export default function PaymentsPage() {
       {/* Summary */}
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div className="bg-background border border-border rounded-lg p-3">
-          <p className="text-xs text-muted-foreground">Encaissé aujourd'hui</p>
+          <p className="text-xs text-muted-foreground">Encaissé en caisse (aujourd'hui)</p>
           <p className="text-lg font-bold text-green-600">{formatTND(todayTotal)}</p>
         </div>
         <div className="bg-background border border-border rounded-lg p-3">
-          <p className="text-xs text-muted-foreground">Part CNAM aujourd'hui</p>
-          <p className="text-lg font-bold text-blue-600">{formatTND(todayCnam)}</p>
+          <p className="text-xs text-muted-foreground">Part CNAM en attente (aujourd'hui)</p>
+          <p className="text-lg font-bold text-amber-600">{formatTND(todayCnam)}</p>
         </div>
       </div>
 
@@ -133,28 +135,59 @@ export default function PaymentsPage() {
               <tr className="text-muted-foreground text-xs border-b border-border bg-muted/50">
                 <th className="text-left px-4 py-2.5">Date</th>
                 <th className="text-left px-4 py-2.5">Patient</th>
-                <th className="text-right px-4 py-2.5">Montant</th>
+                <th className="text-right px-4 py-2.5">Encaissé</th>
                 <th className="text-right px-4 py-2.5">Part CNAM</th>
                 <th className="text-left px-4 py-2.5">Méthode</th>
                 <th className="text-left px-4 py-2.5">Statut</th>
+                <th className="px-4 py-2.5"></th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">Chargement...</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">Chargement...</td></tr>
               ) : payments.length === 0 ? (
-                <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">Aucun paiement.</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">Aucun paiement.</td></tr>
               ) : (
                 payments.map((p) => (
                   <tr key={p.id} className="border-b border-border last:border-0 hover:bg-muted/30 cursor-pointer" onClick={() => setEditPayment(p)}>
                     <td className="px-4 py-2.5">{formatDate(p.paid_at.slice(0, 10))}</td>
                     <td className="px-4 py-2.5">{p.patient_name ?? <span className="text-muted-foreground">#{p.patient_id}</span>}</td>
-                    <td className="px-4 py-2.5 text-right font-medium">{formatTND(p.amount)}</td>
-                    <td className="px-4 py-2.5 text-right text-muted-foreground">
-                      {p.is_cnam ? formatTND(p.cnam_amount) : "—"}
+                    <td className="px-4 py-2.5 text-right font-medium">
+                      {formatTND(p.is_cnam ? p.amount - p.cnam_amount : p.amount)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {p.is_cnam ? (
+                        <span className={p.cnam_paid_at ? "text-green-600" : "text-amber-600"}>
+                          {formatTND(p.cnam_amount)}
+                        </span>
+                      ) : "—"}
                     </td>
                     <td className="px-4 py-2.5">{METHOD_LABELS[p.method] ?? p.method}</td>
                     <td className="px-4 py-2.5"><StatusBadge status={p.status} /></td>
+                    <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
+                      {p.is_cnam && p.status === "paid" && !p.cnam_paid_at && (
+                        <button
+                          title="Valider remboursement CNAM reçu"
+                          onClick={async () => {
+                            try {
+                              await invoke("mark_cnam_paid", { id: p.id });
+                              loadPayments();
+                              loadTodayStats();
+                            } catch (err) { toast.error(String(err)); }
+                          }}
+                          className="flex items-center gap-1 px-2 py-1 text-xs bg-amber-50 border border-amber-200 text-amber-700 rounded hover:bg-amber-100"
+                        >
+                          <ShieldCheck className="w-3 h-3" />
+                          CNAM reçu
+                        </button>
+                      )}
+                      {p.is_cnam && p.cnam_paid_at && (
+                        <span className="flex items-center gap-1 text-xs text-green-600">
+                          <ShieldCheck className="w-3 h-3" />
+                          Remboursé
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}
@@ -162,6 +195,12 @@ export default function PaymentsPage() {
           </table>
         </div>
         <Pagination page={page} perPage={PER_PAGE} total={total} onPageChange={setPage} />
+        {todayCnam > 0 && (
+          <p className="text-xs text-muted-foreground px-4 py-2 border-t border-border">
+            <ShieldCheck className="inline w-3 h-3 text-amber-500 mr-1" />
+            Part CNAM en attente aujourd'hui : <strong className="text-amber-600">{formatTND(todayCnam)}</strong> — cliquer sur "CNAM reçu" pour valider le remboursement
+          </p>
+        )}
       </div>
 
       {formOpen && (
@@ -230,7 +269,8 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
       ...f,
       is_cnam: true,
       patient_id: selectedPatient.id.toString(),
-      amount: cnamFee.toFixed(3),
+      // amount = honoraire réel du médecin, cnam_amount = part fixe CNAM (indépendant du dépassement)
+      amount: (cabinetSettings?.consultation_fee ?? cnamFee).toFixed(3),
       cnam_amount: (cnamFee - cnamTicket).toFixed(3),
     }));
   }, [selectedPatient, cabinetSettings]);
@@ -314,30 +354,33 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
             </div>
           </div>
 
-          {/* CNAM fields */}
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="is_cnam"
-              checked={form.is_cnam}
-              onChange={set("is_cnam")}
-              className="rounded"
-            />
-            <label htmlFor="is_cnam" className="text-sm">Prise en charge CNAM</label>
-          </div>
-
-          {form.is_cnam && (
-            <div className="space-y-2">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
-                <input type="number" step="0.001" className={inputClass} value={form.cnam_amount} onChange={set("cnam_amount")} placeholder="0.000" />
+          {/* CNAM fields — uniquement pour tiers-payant médecin-famille */}
+          {selectedPatient?.insurance_type === "cnam_famille" && (
+            <>
+              <div className="flex items-center gap-2 p-2 bg-blue-50 dark:bg-blue-950/30 rounded border border-blue-200 dark:border-blue-800">
+                <input type="checkbox" id="is_cnam" checked={form.is_cnam} readOnly className="rounded cursor-default" />
+                <label htmlFor="is_cnam" className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                  Tiers-payant CNAM (régime médecin-famille)
+                </label>
               </div>
-              {form.amount && form.cnam_amount && (
-                <p className="text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded">
-                  Patient paie : <strong>{(parseFloat(form.amount) - parseFloat(form.cnam_amount)).toFixed(3)} TND</strong> (ticket modérateur)
-                </p>
-              )}
-            </div>
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
+                  <input type="number" step="0.001" className={inputClass} value={form.cnam_amount} onChange={set("cnam_amount")} placeholder="0.000" />
+                </div>
+                {form.amount && form.cnam_amount && (
+                  <p className="text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded">
+                    Patient paie : <strong>{(parseFloat(form.amount) - parseFloat(form.cnam_amount)).toFixed(3)} TND</strong> (ticket modérateur + dépassement d'honoraires)
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+
+          {selectedPatient?.insurance_type === "cnam_remboursement" && (
+            <p className="text-xs bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 px-2 py-1.5 rounded">
+              Régime remboursement — le patient paie la totalité au cabinet, puis se fait rembourser directement par la CNAM.
+            </p>
           )}
 
           <div>

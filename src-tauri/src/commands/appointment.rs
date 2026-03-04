@@ -3,73 +3,6 @@ use crate::models::appointment::*;
 use crate::models::patient::PaginatedResponse;
 use tauri::State;
 
-fn is_specialist_doctor(db: &rusqlite::Connection) -> bool {
-    let specialty: Option<String> = db
-        .query_row(
-            "SELECT doctor_specialty FROM cabinet_settings WHERE id = 1",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap_or(None);
-    specialty
-        .as_deref()
-        .map(|s| !s.is_empty() && !s.to_lowercase().contains("général"))
-        .unwrap_or(false)
-}
-
-#[allow(dead_code)]
-fn auto_create_payment(db: &rusqlite::Connection, appointment_id: i64, patient_id: i64, fee: f64) {
-    // Avoid duplicate payments for the same appointment
-    let existing: i64 = db
-        .query_row(
-            "SELECT COUNT(*) FROM payment WHERE appointment_id = ?1",
-            rusqlite::params![appointment_id],
-            |row| row.get(0),
-        )
-        .unwrap_or(0);
-    if existing > 0 {
-        return;
-    }
-
-    let insurance: String = db
-        .query_row(
-            "SELECT insurance_type FROM patient WHERE id = ?1",
-            rusqlite::params![patient_id],
-            |row| row.get(0),
-        )
-        .unwrap_or_else(|_| "private".to_string());
-
-    let (cnam_gen_fee, cnam_ticket_gen, cnam_sp_fee, cnam_ticket_sp): (f64, f64, f64, f64) = db
-        .query_row(
-            "SELECT cnam_generaliste_fee, cnam_ticket_generaliste, cnam_specialiste_fee, cnam_ticket_specialiste FROM cabinet_settings WHERE id = 1",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
-        .unwrap_or((30.0, 9.0, 45.0, 13.5));
-
-    let (cnam_fee, cnam_ticket) = if is_specialist_doctor(db) {
-        (cnam_sp_fee, cnam_ticket_sp)
-    } else {
-        (cnam_gen_fee, cnam_ticket_gen)
-    };
-
-    // Tiers-payant (cnam_public / cnam_famille) :
-    //   amount      = tarif conventionnel (30 ou 45 TND selon spécialité)
-    //   cnam_amount = part CNAM (tarif - ticket modérateur)
-    //   patient paie = ticket modérateur — déjà dans appointment.fee
-    // Remboursement (cnam_remboursement) / Privé :
-    //   amount = fee (honoraires complets), pas de split CNAM
-    let (amount, is_cnam, cnam_amount) = match insurance.as_str() {
-        "cnam_public" | "cnam_famille" => (cnam_fee, true, cnam_fee - cnam_ticket),
-        _ => (fee, false, 0.0),
-    };
-
-    let _ = db.execute(
-        "INSERT INTO payment (patient_id, amount, method, is_cnam, cnam_amount, appointment_id) VALUES (?1, ?2, 'cash', ?3, ?4, ?5)",
-        rusqlite::params![patient_id, amount, is_cnam, cnam_amount, appointment_id],
-    );
-}
-
 fn log_audit(db: &rusqlite::Connection, user_id: i64, action: &str, record_id: i64, details: &str) {
     let _ = db.execute(
         "INSERT INTO audit_log (user_id, action, table_name, record_id, details) VALUES (?1, ?2, 'appointment', ?3, ?4)",
@@ -93,11 +26,12 @@ fn row_to_appointment(row: &rusqlite::Row) -> rusqlite::Result<Appointment> {
         updated_at: row.get(11)?,
         deleted_at: row.get(12)?,
         patient_name: row.get(13)?,
+        insurance_type: row.get(14)?,
     })
 }
 
 const SELECT_APPOINTMENT: &str =
-    "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.notes, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name FROM appointment a LEFT JOIN patient p ON p.id = a.patient_id";
+    "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.notes, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name, p.insurance_type FROM appointment a LEFT JOIN patient p ON p.id = a.patient_id";
 
 fn check_conflict(
     db: &rusqlite::Connection,
@@ -125,31 +59,17 @@ fn check_conflict(
     Ok(())
 }
 
-fn get_suggested_fee(db: &rusqlite::Connection, patient_id: i64) -> f64 {
-    let insurance: String = db
-        .query_row(
-            "SELECT insurance_type FROM patient WHERE id = ?1",
-            rusqlite::params![patient_id],
-            |row| row.get(0),
-        )
-        .unwrap_or_else(|_| "private".to_string());
-
-    let (consultation_fee, cnam_ticket_gen, cnam_ticket_sp): (f64, f64, f64) = db
-        .query_row(
-            "SELECT consultation_fee, cnam_ticket_generaliste, cnam_ticket_specialiste FROM cabinet_settings WHERE id = 1",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        )
-        .unwrap_or((25.0, 9.0, 13.5));
-
-    // Tiers-payant : patient paie uniquement le ticket modérateur (selon spécialité)
-    // Remboursement / privé : patient paie les honoraires complets
-    match insurance.as_str() {
-        "cnam_public" | "cnam_famille" => {
-            if is_specialist_doctor(db) { cnam_ticket_sp } else { cnam_ticket_gen }
-        }
-        _ => consultation_fee,
-    }
+fn get_suggested_fee(db: &rusqlite::Connection, _patient_id: i64) -> f64 {
+    // Honoraire RDV = tarif réel du médecin (consultation_fee) pour TOUS les patients.
+    // Le split CNAM (part patient / part CNAM) est géré au moment du paiement :
+    // CNAM rembourse un montant fixe (cnam_fee - ticket), le patient paie
+    // le ticket modérateur + éventuel dépassement d'honoraires.
+    db.query_row(
+        "SELECT consultation_fee FROM cabinet_settings WHERE id = 1",
+        [],
+        |row| row.get(0),
+    )
+    .unwrap_or(25.0)
 }
 
 #[tauri::command]
@@ -355,7 +275,7 @@ pub fn list_appointments(
     let offset_idx = params.len();
 
     let sql = format!(
-        "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.notes, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name
+        "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.notes, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name, p.insurance_type
          FROM {} WHERE {} ORDER BY a.date DESC, a.start_time ASC LIMIT ?{} OFFSET ?{}",
         from_clause, where_clause, limit_idx, offset_idx
     );

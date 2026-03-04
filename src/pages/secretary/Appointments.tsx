@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatTime, toISODate, addDays, startOfWeek, formatDateShort } from "@/lib/format";
+import { IS_PRO } from "@/lib/edition";
 import type { Appointment, AppointmentStatus } from "@/types/appointment";
 import type { Patient } from "@/types/patient";
 import type { User } from "@/types/user";
@@ -196,6 +197,7 @@ export default function AppointmentsPage() {
             if (apt.status === "completed" || prePayment) setPaymentApt(apt);
           }}
           onCancelRequest={() => setCancelOpen(true)}
+          onCollect={(apt) => { setFormOpen(false); setPaymentApt(apt); }}
         />
       )}
 
@@ -391,6 +393,7 @@ interface AppointmentFormDialogProps {
   onClose: () => void;
   onSaved: (apt: Appointment, prePayment: boolean) => void;
   onCancelRequest: () => void;
+  onCollect?: (apt: Appointment) => void;
 }
 
 const APT_DURATIONS: Record<string, number> = {
@@ -408,6 +411,7 @@ function AppointmentFormDialog({
   onClose,
   onSaved,
   onCancelRequest,
+  onCollect,
 }: AppointmentFormDialogProps) {
   const isEdit = !!appointment;
   const [loading, setLoading] = useState(false);
@@ -592,12 +596,22 @@ function AppointmentFormDialog({
           {/* Doctor selector */}
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">Médecin *</label>
-            <select className={inputClass} value={form.doctor_id} onChange={set("doctor_id")} required>
-              <option value="">— Sélectionner un médecin —</option>
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id.toString()}>Dr. {d.full_name}</option>
-              ))}
-            </select>
+            {doctors.length === 0 ? (
+              <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                Aucun médecin configuré. Veuillez redémarrer l'application ou contacter l'administrateur.
+              </p>
+            ) : !IS_PRO && doctors.length === 1 ? (
+              <p className="px-3 py-1.5 border border-border rounded-md bg-muted/50 text-sm font-medium">
+                Dr. {doctors[0].full_name}
+              </p>
+            ) : (
+              <select className={inputClass} value={form.doctor_id} onChange={set("doctor_id")} required>
+                <option value="">— Sélectionner un médecin —</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id.toString()}>Dr. {d.full_name}</option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -675,6 +689,15 @@ function AppointmentFormDialog({
               <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs border border-border rounded-md hover:bg-muted">
                 Fermer
               </button>
+              {isEdit && form.status === "completed" && onCollect && (
+                <button
+                  type="button"
+                  onClick={() => onCollect(appointment!)}
+                  className="px-3 py-1.5 text-xs bg-green-600 text-white rounded-md hover:bg-green-700 font-medium"
+                >
+                  Encaisser
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={loading || !form.patient_id || !form.doctor_id}
@@ -829,36 +852,39 @@ function PaymentCollectionModal({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const isCnamFamille = appointment.insurance_type === "cnam_famille";
+  const isCnamRemboursement = appointment.insurance_type === "cnam_remboursement";
+
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     amount: appointment.fee.toFixed(3),
     method: "cash",
-    is_cnam: false,
+    is_cnam: isCnamFamille,
     cnam_amount: "0.000",
     notes: "",
   });
 
-  // Fetch patient + settings in parallel → auto-set CNAM if cnam_famille
+  // Fetch settings → pré-remplir part CNAM uniquement pour cnam_famille
   useEffect(() => {
-    Promise.all([
-      invoke<Patient>("get_patient", { id: appointment.patient_id }),
-      invoke<CabinetSettings>("get_cabinet_settings"),
-    ])
-      .then(([p, s]) => {
-        if (p.insurance_type !== "cnam_famille") return;
+    if (!isCnamFamille) return;
+    invoke<CabinetSettings>("get_cabinet_settings")
+      .then((s) => {
         const isSpecialist = !!s.doctor_specialty &&
           !s.doctor_specialty.toLowerCase().includes("général");
         const cnamFee = isSpecialist ? s.cnam_specialiste_fee : s.cnam_generaliste_fee;
         const cnamTicket = isSpecialist ? s.cnam_ticket_specialiste : s.cnam_ticket_generaliste;
         setForm((f) => ({
           ...f,
-          is_cnam: true,
-          amount: cnamFee.toFixed(3),
+          // amount = honoraire réel du médecin (consultation_fee, ex: 70 DT)
+          // cnam_amount = part fixe CNAM (tarif conventionnel - ticket, ex: 31.5 DT)
+          // patient paie = ticket + dépassement (ex: 13.5 + 25 = 38.5 DT)
+          amount: s.consultation_fee.toFixed(3),
           cnam_amount: (cnamFee - cnamTicket).toFixed(3),
         }));
       })
       .catch((err) => { console.error(err); });
-  }, [appointment.patient_id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const collect = async (status: "paid" | "pending") => {
     setSaving(true);
@@ -924,35 +950,44 @@ function PaymentCollectionModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="pay_is_cnam"
-              checked={form.is_cnam}
-              onChange={(e) => setForm((f) => ({ ...f, is_cnam: e.target.checked }))}
-              className="rounded"
-            />
-            <label htmlFor="pay_is_cnam" className="text-sm">Prise en charge CNAM</label>
-          </div>
-
-          {form.is_cnam && (
-            <div className="space-y-2">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
+          {isCnamFamille && (
+            <>
+              <div className="flex items-center gap-2 p-2 bg-blue-50 dark:bg-blue-950/30 rounded border border-blue-200 dark:border-blue-800">
                 <input
-                  type="number"
-                  step="0.001"
-                  className={inputClass}
-                  value={form.cnam_amount}
-                  onChange={(e) => setForm((f) => ({ ...f, cnam_amount: e.target.value }))}
+                  type="checkbox"
+                  id="pay_is_cnam"
+                  checked={form.is_cnam}
+                  readOnly
+                  className="rounded cursor-default"
                 />
+                <label htmlFor="pay_is_cnam" className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                  Tiers-payant CNAM (régime médecin-famille)
+                </label>
               </div>
-              {form.amount && form.cnam_amount && (
-                <p className="text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded">
-                  Patient paie : <strong>{(parseFloat(form.amount) - parseFloat(form.cnam_amount)).toFixed(3)} TND</strong> (ticket modérateur)
-                </p>
-              )}
-            </div>
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
+                  <input
+                    type="number"
+                    step="0.001"
+                    className={inputClass}
+                    value={form.cnam_amount}
+                    onChange={(e) => setForm((f) => ({ ...f, cnam_amount: e.target.value }))}
+                  />
+                </div>
+                {form.amount && form.cnam_amount && (
+                  <p className="text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded">
+                    Patient paie : <strong>{(parseFloat(form.amount) - parseFloat(form.cnam_amount)).toFixed(3)} TND</strong> (ticket modérateur + dépassement d'honoraires)
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+
+          {isCnamRemboursement && (
+            <p className="text-xs bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 px-2 py-1.5 rounded">
+              Régime remboursement — le patient paie la totalité au cabinet, puis se fait rembourser directement par la CNAM.
+            </p>
           )}
 
           <div>

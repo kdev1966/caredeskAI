@@ -18,6 +18,7 @@ export interface Appointment {
   updated_at: string;
   deleted_at: string | null;
   patient_name: string | null;
+  insurance_type: InsuranceType | null;
 }
 
 export interface CreateAppointment {

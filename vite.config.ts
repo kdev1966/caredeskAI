@@ -5,6 +5,9 @@ import path from 'path'
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __CAREDESK_PRO__: JSON.stringify(process.env.VITE_EDITION === 'pro'),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

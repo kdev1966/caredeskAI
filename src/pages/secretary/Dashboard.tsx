@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { useNetwork } from "@/contexts/NetworkContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatTime, formatTND, toISODate } from "@/lib/format";
 import type { Appointment, AppointmentFilters } from "@/types/appointment";
 import type { PaginatedResponse } from "@/types/patient";
-import type { ServerStatus } from "@/types/network";
-import { Calendar, Users, Clock, Plus, Banknote, Stethoscope, Wifi, WifiOff } from "lucide-react";
+import { Calendar, Users, Clock, Plus, Banknote, Stethoscope, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface DayStats {
@@ -18,22 +16,23 @@ interface DayStats {
 interface FinancialStats {
   collected_today: number;
   collected_month: number;
+  cnam_pending_today: number;
+  cnam_pending_month: number;
   consultations_month: number;
 }
 
 export default function SecretaryDashboard() {
   const navigate = useNavigate();
-  const { isServerMode } = useNetwork();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [stats, setStats] = useState<DayStats>({ totalToday: 0, pending: 0, totalPatients: 0 });
   const [financial, setFinancial] = useState<FinancialStats>({
     collected_today: 0,
     collected_month: 0,
+    cnam_pending_today: 0,
+    cnam_pending_month: 0,
     consultations_month: 0,
   });
   const [loading, setLoading] = useState(true);
-  const [sessionCount, setSessionCount] = useState(0);
-  const [serverStatus, setServerStatus] = useState<ServerStatus>({ running: false, address: null });
   const today = toISODate(new Date());
   const month = today.slice(0, 7);
 
@@ -67,30 +66,9 @@ export default function SecretaryDashboard() {
     }
   }, [today, month]);
 
-  const loadServerInfo = useCallback(async () => {
-    if (!isServerMode) return;
-    try {
-      const [count, status] = await Promise.all([
-        invoke<number>("get_active_sessions_count"),
-        invoke<ServerStatus>("get_lan_server_status"),
-      ]);
-      setSessionCount(count);
-      setServerStatus(status);
-    } catch (err) {
-      console.error(err);
-    }
-  }, [isServerMode]);
-
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  useEffect(() => {
-    loadServerInfo();
-    if (!isServerMode) return;
-    const id = setInterval(loadServerInfo, 30_000);
-    return () => clearInterval(id);
-  }, [isServerMode, loadServerInfo]);
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
@@ -125,34 +103,6 @@ export default function SecretaryDashboard() {
         </div>
       </div>
 
-      {/* Server mode: LAN status banner */}
-      {isServerMode && (
-        <div className={`flex items-center gap-3 px-4 py-2.5 mb-4 rounded-lg border text-sm ${
-          serverStatus.running
-            ? "bg-green-50 border-green-200 text-green-800"
-            : "bg-amber-50 border-amber-200 text-amber-800"
-        }`}>
-          {serverStatus.running
-            ? <Wifi className="w-4 h-4 shrink-0 text-green-600" />
-            : <WifiOff className="w-4 h-4 shrink-0 text-amber-600" />
-          }
-          <span className="flex-1">
-            {serverStatus.running ? (
-              <>
-                Serveur LAN actif —{" "}
-                <strong className="font-mono">{serverStatus.address}</strong>
-                {" · "}
-                <strong>{sessionCount}</strong>{" "}
-                {sessionCount <= 1 ? "poste connecté" : "postes connectés"}
-                {sessionCount > 1 && <span className="opacity-70 ml-1">(dont le médecin)</span>}
-              </>
-            ) : (
-              "Serveur LAN en cours de démarrage…"
-            )}
-          </span>
-        </div>
-      )}
-
       {/* Row 1 — Activité du jour */}
       <div className="grid grid-cols-3 gap-4 mb-3">
         <StatCard
@@ -175,8 +125,8 @@ export default function SecretaryDashboard() {
         />
       </div>
 
-      {/* Row 2 — Finances du mois */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      {/* Row 2 — Finances du jour */}
+      <div className="grid grid-cols-3 gap-4 mb-3">
         <StatCardMoney
           icon={<Banknote className="w-5 h-5 text-green-600" />}
           label="Encaissé aujourd'hui"
@@ -198,6 +148,26 @@ export default function SecretaryDashboard() {
           loading={loading}
         />
       </div>
+
+      {/* Row 3 — Part CNAM en attente (affiché uniquement si > 0) */}
+      {(financial.cnam_pending_today > 0 || financial.cnam_pending_month > 0) && (
+        <div className="grid grid-cols-2 gap-4 mb-6">
+          <StatCardMoney
+            icon={<ShieldCheck className="w-5 h-5 text-amber-600" />}
+            label="Part CNAM en attente (aujourd'hui)"
+            value={financial.cnam_pending_today}
+            loading={loading}
+            color="text-amber-600"
+          />
+          <StatCardMoney
+            icon={<ShieldCheck className="w-5 h-5 text-amber-500" />}
+            label="Part CNAM en attente (ce mois)"
+            value={financial.cnam_pending_month}
+            loading={loading}
+            color="text-amber-500"
+          />
+        </div>
+      )}
 
       {/* Today's appointments */}
       <div className="bg-background border border-border rounded-lg">

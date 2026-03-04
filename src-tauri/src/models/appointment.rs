@@ -17,6 +17,7 @@ pub struct Appointment {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub patient_name: Option<String>,
+    pub insurance_type: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

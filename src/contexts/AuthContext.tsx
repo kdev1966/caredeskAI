@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useNetwork } from "@/contexts/NetworkContext";
+import { IS_PRO } from "@/lib/edition";
 import type { SessionUser, LoginResponse } from "@/types/auth";
 
 interface AuthState {
@@ -81,6 +82,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data: { username, password },
         });
       }
+      // Lite edition: only secretary role allowed
+      if (!IS_PRO && response.user.role !== "secretary") {
+        throw new Error("Cette édition est réservée aux secrétaires. Utilisez CareDesk Pro pour les comptes médecin et administrateur.");
+      }
+
       setState({
         user: response.user,
         token: response.token,

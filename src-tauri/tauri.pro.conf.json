@@ -1,0 +1,28 @@
+{
+  "productName": "CareDesk Pro",
+  "identifier": "com.caredesk.pro",
+  "app": {
+    "windows": [
+      {
+        "title": "CareDesk Pro - Gestion Cabinet Médical",
+        "width": 1366,
+        "height": 768,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: https://asset.localhost data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http://*:*"
+    }
+  },
+  "bundle": {
+    "icon": [
+      "icons/pro/32x32.png",
+      "icons/pro/128x128.png",
+      "icons/pro/128x128@2x.png",
+      "icons/pro/icon.icns",
+      "icons/pro/icon.ico"
+    ]
+  }
+}

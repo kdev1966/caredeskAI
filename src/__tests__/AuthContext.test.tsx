@@ -33,7 +33,7 @@ describe('AuthContext', () => {
   it('sets user and token after successful login', async () => {
     vi.mocked(invoke).mockResolvedValueOnce({
       token: 'test-token-123',
-      user: { id: 1, username: 'admin', full_name: 'Admin', role: 'admin' },
+      user: { id: 1, username: 'secretaire', full_name: 'Secrétaire', role: 'secretary' },
       must_change_password: false,
     });
 
@@ -41,7 +41,7 @@ describe('AuthContext', () => {
       const { login, user } = useAuth();
       return (
         <>
-          <button onClick={() => login('admin', 'pass')}>login</button>
+          <button onClick={() => login('secretaire', 'pass')}>login</button>
           <span data-testid="username">{user?.username ?? 'none'}</span>
         </>
       );
@@ -57,13 +57,13 @@ describe('AuthContext', () => {
       screen.getByRole('button').click();
     });
 
-    expect(await screen.findByTestId('username')).toHaveTextContent('admin');
+    expect(await screen.findByTestId('username')).toHaveTextContent('secretaire');
   });
 
   it('sets mustChangePassword when backend returns true', async () => {
     vi.mocked(invoke).mockResolvedValueOnce({
       token: 'tok',
-      user: { id: 1, username: 'admin', full_name: 'Admin', role: 'admin' },
+      user: { id: 1, username: 'secretaire', full_name: 'Secrétaire', role: 'secretary' },
       must_change_password: true,
     });
 
@@ -71,7 +71,7 @@ describe('AuthContext', () => {
       const { login, mustChangePassword } = useAuth();
       return (
         <>
-          <button onClick={() => login('admin', 'pass')}>login</button>
+          <button onClick={() => login('secretaire', 'pass')}>login</button>
           <span data-testid="must">{String(mustChangePassword)}</span>
         </>
       );
@@ -95,7 +95,7 @@ describe('AuthContext', () => {
     vi.mocked(invoke)
       .mockResolvedValueOnce({
         token: 'tok',
-        user: { id: 1, username: 'admin', full_name: 'Admin', role: 'admin' },
+        user: { id: 1, username: 'secretaire', full_name: 'Secrétaire', role: 'secretary' },
         must_change_password: false,
       })
       .mockResolvedValueOnce(undefined); // logout
@@ -104,7 +104,7 @@ describe('AuthContext', () => {
       const { login, logout, user } = useAuth();
       return (
         <>
-          <button data-testid="login-btn" onClick={() => login('admin', 'pass')}>login</button>
+          <button data-testid="login-btn" onClick={() => login('secretaire', 'pass')}>login</button>
           <button data-testid="logout-btn" onClick={() => logout()}>logout</button>
           <span data-testid="user">{user?.username ?? 'none'}</span>
         </>
@@ -118,7 +118,7 @@ describe('AuthContext', () => {
     );
 
     await act(async () => { screen.getByTestId('login-btn').click(); });
-    expect(await screen.findByTestId('user')).toHaveTextContent('admin');
+    expect(await screen.findByTestId('user')).toHaveTextContent('secretaire');
 
     await act(async () => { screen.getByTestId('logout-btn').click(); });
     expect(await screen.findByTestId('user')).toHaveTextContent('none');

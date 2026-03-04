@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetwork } from "@/contexts/NetworkContext";
+import { IS_PRO } from "@/lib/edition";
 import { Lock, AlertCircle, Loader2, CheckCircle, Wifi, ChevronDown, ChevronUp } from "lucide-react";
 import type { NetworkConfig } from "@/types/network";
 
@@ -29,8 +30,9 @@ export default function ChangePassword() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<boolean | null>(null);
 
-  // Load current network config on mount
+  // Load current network config on mount (Pro only)
   useEffect(() => {
+    if (!IS_PRO) return;
     invoke<NetworkConfig>("get_network_config")
       .then(setNetConfig)
       .catch((err) => { console.error(err); });
@@ -104,8 +106,8 @@ export default function ChangePassword() {
     <div className="flex items-center justify-center min-h-screen bg-muted">
       <div className="w-full max-w-md bg-background rounded-lg border border-border shadow-sm overflow-hidden">
 
-        {/* Network config section (collapsible) */}
-        <div className="border-b border-border">
+        {/* Network config section (collapsible) — Pro only */}
+        {IS_PRO && <div className="border-b border-border">
           <button
             type="button"
             onClick={() => setShowNetwork((v) => !v)}
@@ -211,7 +213,7 @@ export default function ChangePassword() {
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Password change form */}
         <div className="p-8">

@@ -162,7 +162,11 @@ async fn post_login(data: web::Data<LanAppData>, body: web::Json<LoginBody>) -> 
     };
 
     match data.sessions.lock() {
-        Ok(mut s) => { s.insert(token.clone(), session); }
+        Ok(mut s) => {
+            // Supprimer les sessions précédentes du même utilisateur
+            s.retain(|_, sess| sess.user_id != user_id);
+            s.insert(token.clone(), session);
+        }
         Err(_) => return HttpResponse::InternalServerError().body("Server lock error"),
     }
 
@@ -527,7 +531,7 @@ async fn get_appointments(
     let select_sql = format!(
         "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, \
          a.type, a.status, a.fee, a.notes, a.created_at, a.updated_at, a.deleted_at, \
-         p.last_name || ' ' || p.first_name AS patient_name \
+         p.last_name || ' ' || p.first_name AS patient_name, p.insurance_type \
          FROM appointment a LEFT JOIN patient p ON p.id = a.patient_id \
          WHERE {} ORDER BY a.date, a.start_time LIMIT ?{} OFFSET ?{}",
         where_clause,
@@ -560,6 +564,7 @@ async fn get_appointments(
                 "updated_at": row.get::<_, String>(11)?,
                 "deleted_at": row.get::<_, Option<String>>(12)?,
                 "patient_name": row.get::<_, Option<String>>(13)?,
+                "insurance_type": row.get::<_, Option<String>>(14)?,
             }))
         }))
         .filter_map(|r| r.ok())
@@ -898,7 +903,7 @@ async fn get_payments_doctor(
 
     let mut conditions = vec![
         "py.patient_id IN (\
-            SELECT DISTINCT patient_id FROM appointment WHERE doctor_id = ?1 AND deleted_at IS NULL \
+            SELECT DISTINCT patient_id FROM appointment WHERE doctor_id = ?1 \
             UNION \
             SELECT DISTINCT patient_id FROM consultation WHERE doctor_id = ?1\
         )"
@@ -937,7 +942,7 @@ async fn get_payments_doctor(
     let list_sql = format!(
         "SELECT py.id, py.patient_id, py.consultation_id, py.appointment_id, py.amount, \
          py.method, py.is_cnam, py.cnam_amount, py.status, py.notes, py.paid_at, py.created_at, \
-         p.last_name || ' ' || p.first_name AS patient_name \
+         p.last_name || ' ' || p.first_name AS patient_name, py.cnam_paid_at \
          FROM payment py LEFT JOIN patient p ON p.id = py.patient_id \
          {} ORDER BY py.paid_at DESC LIMIT ?{} OFFSET ?{}",
         where_sql,
@@ -972,6 +977,7 @@ async fn get_payments_doctor(
                 "paid_at": row.get::<_, Option<String>>(10)?,
                 "created_at": row.get::<_, String>(11)?,
                 "patient_name": row.get::<_, Option<String>>(12)?,
+                "cnam_paid_at": row.get::<_, Option<String>>(13)?,
             }))
         }))
         .filter_map(|r| r.ok())

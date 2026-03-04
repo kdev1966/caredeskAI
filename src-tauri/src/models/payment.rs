@@ -15,6 +15,7 @@ pub struct Payment {
     pub created_at: String,
     pub appointment_id: Option<i64>,
     pub patient_name: Option<String>,
+    pub cnam_paid_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

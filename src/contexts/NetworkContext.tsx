@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { IS_PRO } from "@/lib/edition";
 import type { NetworkConfig } from "@/types/network";
 
 type ApiFetch = <T = unknown>(path: string, token?: string | null, options?: RequestInit) => Promise<T>;
@@ -18,6 +19,7 @@ export function NetworkProvider({ children }: { children: React.ReactNode }): Re
   const [config, setConfig] = useState<NetworkConfig | null>(null);
 
   const loadConfig = useCallback(async () => {
+    if (!IS_PRO) return; // Lite: no network commands, stay standalone
     try {
       const cfg = await invoke<NetworkConfig>("get_network_config");
       setConfig(cfg);
@@ -38,22 +40,17 @@ export function NetworkProvider({ children }: { children: React.ReactNode }): Re
 
   const apiFetch: ApiFetch = useMemo(() => {
     const fn = async <T = unknown>(path: string, token?: string | null, options: RequestInit = {}): Promise<T> => {
-      const headers: Record<string, string> = {
-        ...(options.headers as Record<string, string>),
-      };
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-      if (options.body && !headers["Content-Type"]) {
-        headers["Content-Type"] = "application/json";
-      }
       const url = `${serverBaseUrl}${path}`;
-      const resp = await fetch(url, { ...options, headers });
-      if (!resp.ok) {
-        const text = await resp.text();
-        throw new Error(text || `Erreur HTTP ${resp.status}`);
-      }
-      return resp.json() as Promise<T>;
+      const method = (options.method || "GET").toUpperCase();
+      const body = options.body != null ? String(options.body) : null;
+      const resultStr = await invoke<string>("proxy_request", {
+        method,
+        url,
+        body,
+        token: token ?? null,
+      });
+      if (!resultStr) return undefined as T;
+      return JSON.parse(resultStr) as T;
     };
     return fn;
   }, [serverBaseUrl]);

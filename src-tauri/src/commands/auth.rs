@@ -66,7 +66,7 @@ pub fn login(
 
     // Check if this is the default admin password (must change)
     let is_default_password = verify("CareDesk2026!", &password_hash).unwrap_or(false);
-    let must_change = is_default_password && role == "admin";
+    let must_change = is_default_password;
 
     let token = Uuid::new_v4().to_string();
     let now = Utc::now().timestamp();
@@ -82,6 +82,8 @@ pub fn login(
     };
 
     let mut sessions = session_store.sessions.lock().map_err(|e| e.to_string())?;
+    // Supprimer les sessions précédentes du même utilisateur (évite l'accumulation)
+    sessions.retain(|_, s| s.user_id != user_id);
     sessions.insert(token.clone(), session);
 
     log_audit(&db, user_id, "login", &format!("Connexion de {}", username));

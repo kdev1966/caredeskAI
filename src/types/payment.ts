@@ -15,6 +15,7 @@ export interface Payment {
   created_at: string;
   appointment_id: number | null;
   patient_name: string | null;
+  cnam_paid_at: string | null;
 }
 
 export interface CreatePayment {

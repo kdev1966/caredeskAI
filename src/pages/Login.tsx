@@ -2,6 +2,7 @@ import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetwork } from "@/contexts/NetworkContext";
+import { IS_PRO, EDITION_NAME } from "@/lib/edition";
 import { Lock, User, AlertCircle, Loader2, Wifi, WifiOff } from "lucide-react";
 
 export default function Login() {
@@ -46,12 +47,12 @@ export default function Login() {
     <div className="flex items-center justify-center min-h-screen bg-muted">
       <div className="w-full max-w-md p-8 bg-background rounded-lg border border-border shadow-sm">
         <div className="text-center mb-8">
-          <img src="/logo.png" alt="CareDesk" className="h-36 mx-auto mb-3 object-contain" />
+          <img src={IS_PRO ? "/logo-pro.png" : "/logo-lite.png"} alt={EDITION_NAME} className="h-36 mx-auto mb-3 object-contain" />
           <p className="text-muted-foreground mt-1">Gestion de Cabinet Médical</p>
         </div>
 
-        {/* Client mode indicator */}
-        {isClientMode && (
+        {/* Client mode indicator (Pro only) */}
+        {IS_PRO && isClientMode && (
           <div className="flex items-center gap-2 px-3 py-2 mb-4 rounded-md bg-green-50 border border-green-200 text-xs text-green-700">
             <Wifi className="w-3.5 h-3.5 shrink-0" />
             <span className="flex-1">
@@ -121,8 +122,8 @@ export default function Login() {
           </button>
         </form>
 
-        {/* Emergency fallback: reset to local mode if client mode blocks login */}
-        {isClientMode && (
+        {/* Emergency fallback: reset to local mode if client mode blocks login (Pro only) */}
+        {IS_PRO && isClientMode && (
           <div className="mt-5 pt-4 border-t border-border">
             <p className="text-xs text-muted-foreground text-center mb-2">
               Impossible de joindre le serveur ?
@@ -139,7 +140,7 @@ export default function Login() {
         )}
 
         <p className="text-center text-xs text-muted-foreground mt-6">
-          CareDesk v0.1.0
+          {EDITION_NAME} v0.1.0
         </p>
       </div>
     </div>
