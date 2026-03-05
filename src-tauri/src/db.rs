@@ -37,6 +37,11 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
     let _ = conn.execute("ALTER TABLE payment ADD COLUMN appointment_id INTEGER", []);
     // v0.3.1 : suivi remboursement CNAM
     let _ = conn.execute("ALTER TABLE payment ADD COLUMN cnam_paid_at TEXT", []);
+    // v0.4 : constantes vitales dans les consultations
+    let _ = conn.execute("ALTER TABLE consultation ADD COLUMN blood_pressure TEXT", []);
+    let _ = conn.execute("ALTER TABLE consultation ADD COLUMN weight REAL", []);
+    let _ = conn.execute("ALTER TABLE consultation ADD COLUMN temperature REAL", []);
+    let _ = conn.execute("ALTER TABLE consultation ADD COLUMN heart_rate INTEGER", []);
 
     // v0.2 → v0.3 : refonte CNAM (régimes officiels Tunisie)
     let needs_cnam_migration: bool = conn
@@ -173,6 +178,12 @@ fn seed_admin(conn: &Connection) {
 
         #[cfg(not(feature = "pro"))]
         {
+            conn.execute(
+                "INSERT INTO user (username, password_hash, full_name, role, is_active) VALUES (?1, ?2, ?3, ?4, 1)",
+                rusqlite::params!["admin", password_hash, "Administrateur", "admin"],
+            )
+            .expect("Failed to seed admin user");
+
             conn.execute(
                 "INSERT INTO user (username, password_hash, full_name, role, is_active) VALUES (?1, ?2, ?3, ?4, 1)",
                 rusqlite::params!["secretaire", password_hash, "Secrétaire", "secretary"],

@@ -20,12 +20,11 @@ const PatientView = IS_PRO ? lazy(() => import("@/pages/doctor/PatientView")) : 
 const ConsultationsPage = IS_PRO ? lazy(() => import("@/pages/doctor/Consultations")) : () => null;
 const DocumentsPage = IS_PRO ? lazy(() => import("@/pages/doctor/Documents")) : () => null;
 const DoctorPaymentsPage = IS_PRO ? lazy(() => import("@/pages/doctor/Payments")) : () => null;
-const AdminDashboard = IS_PRO ? lazy(() => import("@/pages/admin/AdminDashboard")) : () => null;
-const SettingsPage = IS_PRO ? lazy(() => import("@/pages/admin/Settings")) : () => null;
-const AuditPage = IS_PRO ? lazy(() => import("@/pages/admin/Audit")) : () => null;
+// Admin pages (available in both editions)
+const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 
-// Lite-only settings (simplified — cabinet + backups)
-const LiteSettingsPage = !IS_PRO ? lazy(() => import("@/pages/secretary/Settings")) : () => null;
+const SettingsPage = lazy(() => import("@/pages/admin/Settings"));
+const AuditPage = lazy(() => import("@/pages/admin/Audit"));
 
 function LoadingScreen() {
   return (
@@ -71,22 +70,23 @@ function AppRoutes() {
           <Route
             path="dashboard"
             element={
-              IS_PRO && isAdmin ? <AdminDashboard /> :
+              isAdmin ? <AdminDashboard /> :
               IS_PRO && isDoctor ? <DoctorDashboard /> :
               <SecretaryDashboard />
             }
           />
 
-          {/* Secretary routes (shared) */}
-          <Route path="patients" element={(isSecretary || (IS_PRO && isAdmin)) ? <PatientsPage /> : <Navigate to="/dashboard" replace />} />
-          <Route path="appointments" element={(isSecretary || (IS_PRO && isAdmin)) ? <AppointmentsPage /> : <Navigate to="/dashboard" replace />} />
-          <Route path="payments" element={(isSecretary || (IS_PRO && isAdmin)) ? <PaymentsPage /> : <Navigate to="/dashboard" replace />} />
+          {/* Secretary routes */}
+          <Route path="patients" element={isSecretary ? <PatientsPage /> : <Navigate to="/dashboard" replace />} />
+          <Route path="appointments" element={isSecretary ? <AppointmentsPage /> : <Navigate to="/dashboard" replace />} />
+          <Route path="payments" element={isSecretary ? <PaymentsPage /> : <Navigate to="/dashboard" replace />} />
+
+          {/* Admin routes (both editions) */}
+          <Route path="settings" element={isAdmin ? <SettingsPage /> : <Navigate to="/dashboard" replace />} />
+          <Route path="audit" element={isAdmin ? <AuditPage /> : <Navigate to="/dashboard" replace />} />
 
           {/* Patient detail — Pro: full view with consultations/docs, Lite: redirect to patients */}
           {IS_PRO && <Route path="patients/:patientId" element={<PatientView />} />}
-
-          {/* Lite-only settings (cabinet + backups) */}
-          {!IS_PRO && <Route path="settings" element={<LiteSettingsPage />} />}
 
           {/* Pro-only routes */}
           {IS_PRO && (
@@ -95,8 +95,6 @@ function AppRoutes() {
               <Route path="consultations" element={isDoctor ? <ConsultationsPage /> : <Navigate to="/dashboard" replace />} />
               <Route path="documents" element={isDoctor ? <DocumentsPage /> : <Navigate to="/dashboard" replace />} />
               <Route path="billing" element={isDoctor ? <DoctorPaymentsPage /> : <Navigate to="/dashboard" replace />} />
-              <Route path="settings" element={isAdmin ? <SettingsPage /> : <Navigate to="/dashboard" replace />} />
-              <Route path="audit" element={isAdmin ? <AuditPage /> : <Navigate to="/dashboard" replace />} />
             </>
           )}
 

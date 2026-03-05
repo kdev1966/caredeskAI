@@ -11,6 +11,10 @@ pub struct Consultation {
     pub notes: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    pub blood_pressure: Option<String>,
+    pub weight: Option<f64>,
+    pub temperature: Option<f64>,
+    pub heart_rate: Option<i64>,
     pub patient_name: Option<String>,
 }
 
@@ -22,4 +26,8 @@ pub struct CreateConsultation {
     pub diagnosis: Option<String>,
     pub prescription: Option<String>,
     pub notes: Option<String>,
+    pub blood_pressure: Option<String>,
+    pub weight: Option<f64>,
+    pub temperature: Option<f64>,
+    pub heart_rate: Option<i64>,
 }

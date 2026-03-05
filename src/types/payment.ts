@@ -38,3 +38,13 @@ export interface UpdatePayment {
   cnam_amount: number;
   notes?: string | null;
 }
+
+export interface CnamReportLine {
+  date: string | null;
+  patient_name: string | null;
+  amount: number;
+  cnam_amount: number;
+  patient_share: number;
+  status: string;
+  method: string;
+}

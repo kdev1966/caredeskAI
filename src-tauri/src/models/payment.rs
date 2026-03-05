@@ -31,6 +31,17 @@ pub struct CreatePayment {
     pub notes: Option<String>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct CnamReportLine {
+    pub date: Option<String>,
+    pub patient_name: Option<String>,
+    pub amount: f64,
+    pub cnam_amount: f64,
+    pub patient_share: f64,
+    pub status: String,
+    pub method: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UpdatePayment {
     pub amount: f64,

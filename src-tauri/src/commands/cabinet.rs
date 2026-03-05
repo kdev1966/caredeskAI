@@ -1,6 +1,6 @@
 use crate::db::DbState;
 use crate::models::cabinet::*;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 const SELECT_CABINET: &str =
     "SELECT id, cabinet_name, address, phone, doctor_name, doctor_specialty, doctor_order_number, logo_path, consultation_fee, cnam_generaliste_fee, cnam_specialiste_fee, cnam_ticket_generaliste, cnam_ticket_specialiste, created_at, updated_at FROM cabinet_settings WHERE id = 1";
@@ -29,6 +29,18 @@ fn row_to_settings(row: &rusqlite::Row) -> rusqlite::Result<CabinetSettings> {
 pub fn get_cabinet_settings(state: State<DbState>) -> Result<CabinetSettings, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.query_row(SELECT_CABINET, [], row_to_settings)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_db_size(app: AppHandle) -> Result<u64, String> {
+    let db_path = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("caredesk.db");
+    std::fs::metadata(&db_path)
+        .map(|m| m.len())
         .map_err(|e| e.to_string())
 }
 

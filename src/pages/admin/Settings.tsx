@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { formatDate } from "@/lib/format";
+import { IS_PRO } from "@/lib/edition";
 import { CabinetTab } from "@/components/settings/CabinetTab";
 import { BackupsTab } from "@/components/settings/BackupsTab";
 import type { User, CreateUser, UpdateUser } from "@/types/user";
@@ -644,7 +645,7 @@ export default function SettingsPage() {
     { key: "cabinet", label: "Paramètres cabinet" },
     { key: "backups", label: "Sauvegardes" },
     { key: "users", label: "Utilisateurs" },
-    { key: "network", label: "Réseau" },
+    ...(IS_PRO ? [{ key: "network" as Tab, label: "Réseau" }] : []),
   ];
 
   return (

@@ -11,9 +11,41 @@ import type { Consultation, CreateConsultation, PrescriptionTemplate } from "@/t
 import type { Document } from "@/types/document";
 import type { Appointment } from "@/types/appointment";
 import type { PaginatedResponse } from "@/types/patient";
-import { ArrowLeft, Plus, FileText, Clock, Stethoscope } from "lucide-react";
+import { ArrowLeft, Plus, X, FileText, Printer, Clock, Stethoscope, Calendar } from "lucide-react";
+import { IS_PRO } from "@/lib/edition";
+import { formatTND } from "@/lib/format";
+import type { CabinetSettings } from "@/types/cabinet";
 
-type Tab = "info" | "consultations" | "documents";
+type Tab = "info" | "consultations" | "documents" | "appointments";
+
+const TYPE_LABELS: Record<string, string> = {
+  consultation: "Consultation",
+  control: "Contrôle",
+  follow_up: "Suivi",
+  emergency: "Urgence",
+};
+
+interface MedicationLine {
+  name: string;
+  dosage: string;
+  route: string;
+  duration: string;
+}
+
+const EMPTY_MED: MedicationLine = { name: "", dosage: "", route: "", duration: "" };
+
+function serializeMedications(meds: MedicationLine[]): string {
+  return meds
+    .filter((m) => m.name.trim())
+    .map((m) => {
+      const parts: string[] = [m.name];
+      if (m.dosage) parts.push(m.dosage);
+      if (m.route) parts.push(m.route);
+      if (m.duration) parts.push(m.duration);
+      return `• ${parts.join(" — ")}`;
+    })
+    .join("\n");
+}
 
 // ── Age helper ──────────────────────────────────────────────────────────────
 function calcAge(birthDate: string | null): string {
@@ -50,6 +82,8 @@ export default function PatientView() {
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [todayApt, setTodayApt] = useState<Appointment | null>(null);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loadingApts, setLoadingApts] = useState(false);
   const [tab, setTab] = useState<Tab>("info");
   const [loading, setLoading] = useState(true);
 
@@ -57,8 +91,17 @@ export default function PatientView() {
   const [showForm, setShowForm] = useState(false);
   const [savedConsultation, setSavedConsultation] = useState<Consultation | null>(null);
   const [templates, setTemplates] = useState<PrescriptionTemplate[]>([]);
-  const [form, setForm] = useState({ diagnosis: "", prescription: "", notes: "" });
+  const [form, setForm] = useState({
+    diagnosis: "",
+    notes: "",
+    blood_pressure: "",
+    weight: "",
+    temperature: "",
+    heart_rate: "",
+  });
+  const [medications, setMedications] = useState<MedicationLine[]>([{ ...EMPTY_MED }]);
   const [formLoading, setFormLoading] = useState(false);
+  const [cabinetSettings, setCabinetSettings] = useState<CabinetSettings | null>(null);
 
   const id = Number(patientId);
 
@@ -115,6 +158,16 @@ export default function PatientView() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (isClientMode) {
+      (apiFetch("/api/cabinet_settings", token) as Promise<CabinetSettings>)
+        .then(setCabinetSettings).catch(console.error);
+    } else {
+      invoke<CabinetSettings>("get_cabinet_settings")
+        .then(setCabinetSettings).catch(console.error);
+    }
+  }, [isClientMode, apiFetch, token]);
+
   // Load prescription templates when form opens
   useEffect(() => {
     if (!showForm || !user) return;
@@ -129,19 +182,42 @@ export default function PatientView() {
     }
   }, [showForm, user, token, isClientMode, apiFetch]);
 
+  // Lazy load appointments when tab becomes active
+  useEffect(() => {
+    if (tab !== "appointments" || !id || !user) return;
+    setLoadingApts(true);
+    (isClientMode
+      ? (apiFetch(
+          `/api/appointments?patient_id=${id}&page=1&per_page=50`,
+          token
+        ) as Promise<PaginatedResponse<Appointment>>)
+      : invoke<PaginatedResponse<Appointment>>("list_appointments", {
+          filters: { patient_id: id, page: 1, per_page: 50 },
+        })
+    )
+      .then((r) => setAppointments(r.data))
+      .catch((err) => { console.error(err); })
+      .finally(() => setLoadingApts(false));
+  }, [tab, id, user, token, isClientMode, apiFetch]);
+
   const handleSubmitConsultation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     if (todayApt?.status === "no_show") return;
     setFormLoading(true);
     try {
+      const prescription = serializeMedications(medications) || undefined;
       const data: CreateConsultation = {
         patient_id: id,
         doctor_id: user.id,
         appointment_id: todayApt?.id ?? undefined,
         diagnosis: form.diagnosis || undefined,
-        prescription: form.prescription || undefined,
+        prescription,
         notes: form.notes || undefined,
+        blood_pressure: form.blood_pressure || undefined,
+        weight: form.weight ? parseFloat(form.weight) : undefined,
+        temperature: form.temperature ? parseFloat(form.temperature) : undefined,
+        heart_rate: form.heart_rate ? parseInt(form.heart_rate, 10) : undefined,
       };
       const created: Consultation = isClientMode
         ? await apiFetch("/api/consultations", token, {
@@ -152,7 +228,8 @@ export default function PatientView() {
       setSavedConsultation(created);
       setConsultations((prev) => [created, ...prev]);
       setShowForm(false);
-      setForm({ diagnosis: "", prescription: "", notes: "" });
+      setForm({ diagnosis: "", notes: "", blood_pressure: "", weight: "", temperature: "", heart_rate: "" });
+      setMedications([{ ...EMPTY_MED }]);
       toast.success("Consultation enregistrée.");
       load();
     } catch (err) {
@@ -223,6 +300,16 @@ export default function PatientView() {
   const isCnam = patient.insurance_type !== "private";
 
   return (
+    <>
+      {/* Ordonnance print — hidden on screen, visible only on print */}
+      {savedConsultation && cabinetSettings && (
+        <OrdonnancePrintView
+          consultation={savedConsultation}
+          patient={patient}
+          cabinet={cabinetSettings}
+        />
+      )}
+
     <div className="p-6 max-w-4xl mx-auto">
       {/* Back button */}
       <button
@@ -334,7 +421,14 @@ export default function PatientView() {
                   defaultValue=""
                   onChange={(e) => {
                     const t = templates.find((t) => t.id === Number(e.target.value));
-                    if (t) setForm((f) => ({ ...f, prescription: t.content }));
+                    if (t) {
+                      // Parse each non-empty line as a medication name
+                      const lines = t.content.split("\n").map((l) => l.trim()).filter(Boolean);
+                      setMedications(lines.length > 0
+                        ? lines.map((l) => ({ ...EMPTY_MED, name: l.replace(/^[•\-]\s*/, "") }))
+                        : [{ ...EMPTY_MED }]
+                      );
+                    }
                   }}
                 >
                   <option value="">— Choisir un modèle —</option>
@@ -344,6 +438,60 @@ export default function PatientView() {
                 </select>
               </div>
             )}
+
+            {/* Vitals */}
+            <div>
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Constantes vitales</label>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    className={inputClass}
+                    placeholder="Tension (120/80)"
+                    value={form.blood_pressure}
+                    onChange={(e) => setForm((f) => ({ ...f, blood_pressure: e.target.value }))}
+                  />
+                  <span className="text-xs text-muted-foreground shrink-0">mmHg</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    className={inputClass}
+                    placeholder="Poids"
+                    value={form.weight}
+                    onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))}
+                  />
+                  <span className="text-xs text-muted-foreground shrink-0">kg</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="30"
+                    max="45"
+                    className={inputClass}
+                    placeholder="Température"
+                    value={form.temperature}
+                    onChange={(e) => setForm((f) => ({ ...f, temperature: e.target.value }))}
+                  />
+                  <span className="text-xs text-muted-foreground shrink-0">°C</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    className={inputClass}
+                    placeholder="Fréq. cardiaque"
+                    value={form.heart_rate}
+                    onChange={(e) => setForm((f) => ({ ...f, heart_rate: e.target.value }))}
+                  />
+                  <span className="text-xs text-muted-foreground shrink-0">bpm</span>
+                </div>
+              </div>
+            </div>
 
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Diagnostic</label>
@@ -355,15 +503,80 @@ export default function PatientView() {
                 placeholder="Diagnostic..."
               />
             </div>
+            {/* Structured prescription */}
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Prescription</label>
-              <textarea
-                rows={4}
-                className={inputClass}
-                value={form.prescription}
-                onChange={(e) => setForm((f) => ({ ...f, prescription: e.target.value }))}
-                placeholder="Prescription médicale..."
-              />
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-muted-foreground">Prescription</label>
+                <button
+                  type="button"
+                  onClick={() => setMedications((prev) => [...prev, { ...EMPTY_MED }])}
+                  className="flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  <Plus className="w-3 h-3" />
+                  Ajouter un médicament
+                </button>
+              </div>
+              <div className="space-y-2">
+                {medications.map((med, idx) => (
+                  <div key={idx} className="border border-border rounded-md p-2.5 bg-muted/20">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-1 space-y-2">
+                        <input
+                          type="text"
+                          className={inputClass}
+                          placeholder="Nom du médicament (ex: Amoxicilline 500mg)"
+                          value={med.name}
+                          onChange={(e) => setMedications((prev) => prev.map((m, i) => i === idx ? { ...m, name: e.target.value } : m))}
+                        />
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            className={inputClass}
+                            placeholder="Posologie (ex: 2×/jour)"
+                            value={med.dosage}
+                            onChange={(e) => setMedications((prev) => prev.map((m, i) => i === idx ? { ...m, dosage: e.target.value } : m))}
+                          />
+                          <input
+                            type="text"
+                            list="routes-list"
+                            className={inputClass}
+                            placeholder="Voie (ex: Per os)"
+                            value={med.route}
+                            onChange={(e) => setMedications((prev) => prev.map((m, i) => i === idx ? { ...m, route: e.target.value } : m))}
+                          />
+                          <input
+                            type="text"
+                            className={inputClass}
+                            placeholder="Durée (ex: 7 jours)"
+                            value={med.duration}
+                            onChange={(e) => setMedications((prev) => prev.map((m, i) => i === idx ? { ...m, duration: e.target.value } : m))}
+                          />
+                        </div>
+                      </div>
+                      {medications.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setMedications((prev) => prev.filter((_, i) => i !== idx))}
+                          className="mt-0.5 text-muted-foreground hover:text-destructive shrink-0"
+                          title="Supprimer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <datalist id="routes-list">
+                <option value="Per os" />
+                <option value="Sublingual" />
+                <option value="IM (intramusculaire)" />
+                <option value="IV (intraveineux)" />
+                <option value="Topique" />
+                <option value="Inhalé" />
+                <option value="Suppositoire" />
+                <option value="Instillation oculaire" />
+              </datalist>
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
@@ -379,7 +592,7 @@ export default function PatientView() {
             <div className="flex justify-between items-center pt-2 border-t border-border">
               {/* Save as template */}
               <SaveTemplateButton
-                content={form.prescription}
+                content={serializeMedications(medications)}
                 doctorId={user!.id}
                 token={token}
                 isClientMode={isClientMode}
@@ -410,13 +623,20 @@ export default function PatientView() {
       {/* Post-consultation actions */}
       {savedConsultation && (
         <div className="flex gap-2 mb-4">
+          <button
+            onClick={() => window.print()}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+          >
+            <Printer className="w-4 h-4" />
+            Imprimer l'ordonnance
+          </button>
           {!isClientMode && (
             <button
               onClick={handleGeneratePdf}
               className="flex items-center gap-1.5 px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
             >
               <FileText className="w-4 h-4 text-primary" />
-              Générer Ordonnance PDF
+              Générer PDF
             </button>
           )}
           {todayApt && todayApt.status !== "completed" && (
@@ -432,17 +652,22 @@ export default function PatientView() {
 
       {/* Tabs */}
       <div className="flex gap-1 mb-0 border-b border-border">
-        {(["info", "consultations", "documents"] as Tab[]).map((t) => (
+        {([
+          { key: "info", label: "Informations" },
+          { key: "consultations", label: "Consultations" },
+          { key: "documents", label: "Documents" },
+          ...(IS_PRO ? [{ key: "appointments", label: "Rendez-vous" }] : []),
+        ] as { key: Tab; label: string }[]).map(({ key, label }) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
+            key={key}
+            onClick={() => setTab(key)}
             className={`px-4 py-2 text-sm font-medium transition-colors ${
-              tab === t
+              tab === key
                 ? "border-b-2 border-primary text-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            {t === "info" ? "Informations" : t === "consultations" ? "Consultations" : "Documents"}
+            {label}
           </button>
         ))}
       </div>
@@ -458,8 +683,119 @@ export default function PatientView() {
         {tab === "documents" && (
           <DocumentsTab documents={documents} isClientMode={isClientMode} />
         )}
+        {tab === "appointments" && IS_PRO && (
+          <AppointmentsTab appointments={appointments} loading={loadingApts} />
+        )}
       </div>
     </div>
+    </>
+  );
+}
+
+// ── Ordonnance print ────────────────────────────────────────────────────────
+
+function OrdonnancePrintView({
+  consultation,
+  patient,
+  cabinet,
+}: {
+  consultation: Consultation;
+  patient: PatientWithDetails["patient"];
+  cabinet: CabinetSettings;
+}) {
+  const date = new Date(consultation.created_at).toLocaleDateString("fr-FR", {
+    day: "2-digit", month: "long", year: "numeric",
+  });
+
+  // Parse "• Name — Dosage — Route — Duration" lines
+  const meds = (consultation.prescription ?? "")
+    .split("\n")
+    .map((l) => l.replace(/^•\s*/, "").trim())
+    .filter(Boolean)
+    .map((l) => l.split(" — "));
+
+  return (
+    <>
+      <style>{`
+        @media print {
+          body > * { display: none !important; }
+          #ordonnance-print { display: block !important; position: fixed; inset: 0; background: white; z-index: 99999; padding: 40px 48px; font-family: Arial, sans-serif; color: #000; }
+        }
+        @media screen { #ordonnance-print { display: none; } }
+      `}</style>
+
+      <div id="ordonnance-print">
+        {/* Header */}
+        <div style={{ display: "flex", justifyContent: "space-between", paddingBottom: 14, marginBottom: 16, borderBottom: "2px solid #000" }}>
+          <div>
+            {cabinet.doctor_name && <div style={{ fontWeight: 700, fontSize: 16 }}>Dr. {cabinet.doctor_name}</div>}
+            {cabinet.doctor_specialty && <div style={{ fontSize: 12, color: "#555", marginTop: 2 }}>{cabinet.doctor_specialty}</div>}
+            {cabinet.doctor_order_number && <div style={{ fontSize: 11, color: "#555", marginTop: 2 }}>N° Ordre : {cabinet.doctor_order_number}</div>}
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{cabinet.cabinet_name}</div>
+            {cabinet.address && <div style={{ fontSize: 11, color: "#555", marginTop: 2 }}>{cabinet.address}</div>}
+            {cabinet.phone && <div style={{ fontSize: 11, color: "#555" }}>Tél : {cabinet.phone}</div>}
+            <div style={{ fontSize: 12, marginTop: 6 }}>Tunis, le {date}</div>
+          </div>
+        </div>
+
+        {/* Patient */}
+        <div style={{ marginBottom: 20, padding: "8px 12px", border: "1px solid #ccc", borderRadius: 4 }}>
+          <div style={{ fontWeight: 600, fontSize: 13 }}>
+            Patient : {patient.last_name.toUpperCase()} {patient.first_name}
+          </div>
+          {patient.birth_date && (
+            <div style={{ fontSize: 11, color: "#555", marginTop: 2 }}>
+              Né(e) le : {new Date(patient.birth_date).toLocaleDateString("fr-FR")}
+              {patient.cin ? ` · CIN : ${patient.cin}` : ""}
+            </div>
+          )}
+        </div>
+
+        {/* Title */}
+        <div style={{ textAlign: "center", fontWeight: 700, fontSize: 15, letterSpacing: 3, marginBottom: 20, textDecoration: "underline" }}>
+          ORDONNANCE
+        </div>
+
+        {/* Diagnosis */}
+        {consultation.diagnosis && (
+          <div style={{ marginBottom: 16, fontSize: 12 }}>
+            <strong>Diagnostic :</strong> {consultation.diagnosis}
+          </div>
+        )}
+
+        {/* Medications */}
+        <div style={{ marginBottom: 24 }}>
+          {meds.length === 0 ? (
+            <p style={{ color: "#999", fontStyle: "italic", fontSize: 12 }}>Aucun médicament prescrit.</p>
+          ) : (
+            meds.map((parts, i) => (
+              <div key={i} style={{ marginBottom: 14, paddingLeft: 10, borderLeft: "3px solid #000" }}>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>{i + 1}. {parts[0]}</div>
+                {parts[1] && <div style={{ fontSize: 12, color: "#333", marginTop: 2, paddingLeft: 12 }}>Posologie : {parts[1]}</div>}
+                {parts[2] && <div style={{ fontSize: 12, color: "#333", paddingLeft: 12 }}>Voie : {parts[2]}</div>}
+                {parts[3] && <div style={{ fontSize: 12, color: "#333", paddingLeft: 12 }}>Durée : {parts[3]}</div>}
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Notes */}
+        {consultation.notes && (
+          <div style={{ marginBottom: 24, padding: "6px 10px", border: "1px solid #ddd", borderRadius: 4, fontSize: 11 }}>
+            <strong>Notes :</strong> {consultation.notes}
+          </div>
+        )}
+
+        {/* Signature */}
+        <div style={{ marginTop: 48, textAlign: "right" }}>
+          <div style={{ fontSize: 11, color: "#555", marginBottom: 32 }}>Cachet et signature du médecin :</div>
+          {cabinet.doctor_name && <div style={{ fontSize: 12, fontWeight: 600 }}>Dr. {cabinet.doctor_name}</div>}
+          {cabinet.doctor_specialty && <div style={{ fontSize: 11, color: "#555" }}>{cabinet.doctor_specialty}</div>}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -555,6 +891,33 @@ function ConsultationsTab({ consultations }: { consultations: Consultation[] }) 
                 </span>
                 <span className="text-xs text-muted-foreground">#{c.id}</span>
               </div>
+
+              {/* Vitals badges */}
+              {(c.blood_pressure || c.weight != null || c.temperature != null || c.heart_rate != null) && (
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {c.blood_pressure && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-rose-50 text-rose-700 border border-rose-200">
+                      TA {c.blood_pressure}
+                    </span>
+                  )}
+                  {c.weight != null && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-200">
+                      {c.weight} kg
+                    </span>
+                  )}
+                  {c.temperature != null && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-amber-50 text-amber-700 border border-amber-200">
+                      {c.temperature} °C
+                    </span>
+                  )}
+                  {c.heart_rate != null && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-purple-50 text-purple-700 border border-purple-200">
+                      {c.heart_rate} bpm
+                    </span>
+                  )}
+                </div>
+              )}
+
               {c.diagnosis && (
                 <div className="mb-1">
                   <span className="text-xs font-semibold text-muted-foreground">Diagnostic : </span>
@@ -579,6 +942,52 @@ function ConsultationsTab({ consultations }: { consultations: Consultation[] }) 
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function AppointmentsTab({
+  appointments,
+  loading,
+}: {
+  appointments: Appointment[];
+  loading: boolean;
+}) {
+  if (loading) {
+    return <p className="text-sm text-muted-foreground py-8 text-center">Chargement...</p>;
+  }
+  if (appointments.length === 0) {
+    return (
+      <div className="p-4 text-center">
+        <Calendar className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+        <p className="text-sm text-muted-foreground">Aucun rendez-vous enregistré.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="p-4 overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-muted-foreground text-xs border-b border-border">
+            <th className="text-left pb-2">Date</th>
+            <th className="text-left pb-2">Heure</th>
+            <th className="text-left pb-2">Type</th>
+            <th className="text-left pb-2">Statut</th>
+            <th className="text-right pb-2">Honoraires</th>
+          </tr>
+        </thead>
+        <tbody>
+          {appointments.map((a) => (
+            <tr key={a.id} className="border-b border-border last:border-0 hover:bg-muted/30">
+              <td className="py-2 pr-4">{formatDate(a.date)}</td>
+              <td className="py-2 pr-4">{formatTime(a.start_time)}</td>
+              <td className="py-2 pr-4">{TYPE_LABELS[a.type] ?? a.type}</td>
+              <td className="py-2 pr-4"><StatusBadge status={a.status} /></td>
+              <td className="py-2 text-right">{a.fee > 0 ? formatTND(a.fee) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
