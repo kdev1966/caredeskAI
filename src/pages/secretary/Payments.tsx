@@ -7,7 +7,8 @@ import { formatDate, formatTND } from "@/lib/format";
 import type { Payment, PaymentMethod, PaymentStatus } from "@/types/payment";
 import type { Patient, PaginatedResponse } from "@/types/patient";
 import type { CabinetSettings } from "@/types/cabinet";
-import { Plus, X, ShieldCheck } from "lucide-react";
+import { Plus, X, ShieldCheck, FileText, Printer } from "lucide-react";
+import type { CnamReportLine } from "@/types/payment";
 
 const PER_PAGE = 20;
 
@@ -24,6 +25,7 @@ export default function PaymentsPage() {
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editPayment, setEditPayment] = useState<Payment | null>(null);
+  const [rapportOpen, setRapportOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [todayTotal, setTodayTotal] = useState(0);
   const [todayCnam, setTodayCnam] = useState(0);
@@ -79,13 +81,22 @@ export default function PaymentsPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-bold">Paiements</h1>
-        <button
-          onClick={() => setFormOpen(true)}
-          className="flex items-center gap-1.5 px-3 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
-        >
-          <Plus className="w-4 h-4" />
-          Nouveau Paiement
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setRapportOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
+          >
+            <FileText className="w-4 h-4" />
+            Rapport CNAM
+          </button>
+          <button
+            onClick={() => setFormOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+          >
+            <Plus className="w-4 h-4" />
+            Nouveau Paiement
+          </button>
+        </div>
       </div>
 
       {/* Summary */}
@@ -217,7 +228,191 @@ export default function PaymentsPage() {
           onSaved={() => { setEditPayment(null); loadPayments(); loadTodayStats(); }}
         />
       )}
+
+      {rapportOpen && (
+        <RapportCnamModal onClose={() => setRapportOpen(false)} />
+      )}
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+const STATUS_LABELS_FR: Record<string, string> = {
+  paid: "Payé",
+  pending: "En attente",
+  cancelled: "Annulé",
+};
+
+function RapportCnamModal({ onClose }: { onClose: () => void }) {
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
+  const [lines, setLines] = useState<CnamReportLine[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [cabinetName, setCabinetName] = useState("");
+
+  useEffect(() => {
+    invoke<CabinetSettings>("get_cabinet_settings")
+      .then((s) => setCabinetName(s.cabinet_name ?? "Cabinet médical"))
+      .catch(console.error);
+  }, []);
+
+  const loadReport = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await invoke<CnamReportLine[]>("get_cnam_report", { month });
+      setLines(result);
+    } catch (err) {
+      toast.error(String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [month]);
+
+  useEffect(() => { loadReport(); }, [loadReport]);
+
+  const totalAmount = lines.reduce((s, l) => s + l.amount, 0);
+  const totalCnam = lines.reduce((s, l) => s + l.cnam_amount, 0);
+  const totalPatient = lines.reduce((s, l) => s + l.patient_share, 0);
+
+  const monthLabel = new Date(month + "-01").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const generatedAt = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" });
+
+  return (
+    <>
+      {/* Print styles injected via <style> */}
+      <style>{`
+        @media print {
+          body > * { display: none !important; }
+          #cnam-rapport-print { display: block !important; position: fixed; inset: 0; background: white; z-index: 99999; padding: 24px; }
+          .no-print { display: none !important; }
+        }
+        @media screen {
+          #cnam-rapport-print { display: none; }
+        }
+      `}</style>
+
+      {/* Print-only content rendered outside the modal overlay */}
+      <div id="cnam-rapport-print">
+        <div style={{ marginBottom: 16 }}>
+          <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{cabinetName}</h1>
+          <h2 style={{ fontSize: 14, fontWeight: 600, margin: "4px 0" }}>Rapport CNAM — {monthLabel}</h2>
+          <p style={{ fontSize: 11, color: "#666", margin: 0 }}>Généré le {generatedAt}</p>
+        </div>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+          <thead>
+            <tr style={{ borderBottom: "2px solid #000" }}>
+              <th style={{ textAlign: "left", padding: "4px 8px" }}>Date</th>
+              <th style={{ textAlign: "left", padding: "4px 8px" }}>Patient</th>
+              <th style={{ textAlign: "right", padding: "4px 8px" }}>Total</th>
+              <th style={{ textAlign: "right", padding: "4px 8px" }}>Part CNAM</th>
+              <th style={{ textAlign: "right", padding: "4px 8px" }}>Part patient</th>
+              <th style={{ textAlign: "left", padding: "4px 8px" }}>Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={i} style={{ borderBottom: "1px solid #ddd" }}>
+                <td style={{ padding: "3px 8px" }}>{l.date ? formatDate(l.date) : "—"}</td>
+                <td style={{ padding: "3px 8px" }}>{l.patient_name ?? "—"}</td>
+                <td style={{ padding: "3px 8px", textAlign: "right" }}>{formatTND(l.amount)}</td>
+                <td style={{ padding: "3px 8px", textAlign: "right" }}>{formatTND(l.cnam_amount)}</td>
+                <td style={{ padding: "3px 8px", textAlign: "right" }}>{formatTND(l.patient_share)}</td>
+                <td style={{ padding: "3px 8px" }}>{STATUS_LABELS_FR[l.status] ?? l.status}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr style={{ borderTop: "2px solid #000", fontWeight: 700 }}>
+              <td colSpan={2} style={{ padding: "4px 8px" }}>Total ({lines.length} acte{lines.length !== 1 ? "s" : ""})</td>
+              <td style={{ padding: "4px 8px", textAlign: "right" }}>{formatTND(totalAmount)}</td>
+              <td style={{ padding: "4px 8px", textAlign: "right" }}>{formatTND(totalCnam)}</td>
+              <td style={{ padding: "4px 8px", textAlign: "right" }}>{formatTND(totalPatient)}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {/* Modal UI */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center no-print">
+        <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+        <div className="relative bg-background rounded-lg border border-border shadow-lg w-full max-w-3xl mx-4 max-h-[90vh] flex flex-col">
+          <div className="p-4 border-b border-border flex items-center justify-between">
+            <h2 className="font-semibold">Rapport CNAM mensuel</h2>
+            <button onClick={onClose}><X className="w-4 h-4 text-muted-foreground" /></button>
+          </div>
+
+          <div className="p-4 border-b border-border flex items-center gap-3">
+            <label className="text-sm font-medium">Mois :</label>
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className={inputClass + " w-auto"}
+            />
+            <span className="text-sm text-muted-foreground ml-auto">
+              {lines.length} acte{lines.length !== 1 ? "s" : ""} CNAM
+            </span>
+          </div>
+
+          <div className="flex-1 overflow-auto">
+            {loading ? (
+              <p className="text-center py-8 text-muted-foreground text-sm">Chargement...</p>
+            ) : lines.length === 0 ? (
+              <p className="text-center py-8 text-muted-foreground text-sm">Aucun paiement CNAM pour ce mois.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-muted-foreground text-xs border-b border-border bg-muted/50 sticky top-0">
+                    <th className="text-left px-4 py-2.5">Date</th>
+                    <th className="text-left px-4 py-2.5">Patient</th>
+                    <th className="text-right px-4 py-2.5">Total</th>
+                    <th className="text-right px-4 py-2.5">Part CNAM</th>
+                    <th className="text-right px-4 py-2.5">Part patient</th>
+                    <th className="text-left px-4 py-2.5">Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l, i) => (
+                    <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/30">
+                      <td className="px-4 py-2.5">{l.date ? formatDate(l.date) : "—"}</td>
+                      <td className="px-4 py-2.5">{l.patient_name ?? "—"}</td>
+                      <td className="px-4 py-2.5 text-right font-medium">{formatTND(l.amount)}</td>
+                      <td className="px-4 py-2.5 text-right text-blue-600">{formatTND(l.cnam_amount)}</td>
+                      <td className="px-4 py-2.5 text-right">{formatTND(l.patient_share)}</td>
+                      <td className="px-4 py-2.5"><StatusBadge status={l.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-border font-semibold bg-muted/30">
+                    <td colSpan={2} className="px-4 py-2.5 text-sm">Total</td>
+                    <td className="px-4 py-2.5 text-right">{formatTND(totalAmount)}</td>
+                    <td className="px-4 py-2.5 text-right text-blue-600">{formatTND(totalCnam)}</td>
+                    <td className="px-4 py-2.5 text-right">{formatTND(totalPatient)}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            )}
+          </div>
+
+          <div className="p-4 border-t border-border flex justify-end gap-2">
+            <button onClick={onClose} className="px-4 py-2 text-sm border border-border rounded-md hover:bg-muted">
+              Fermer
+            </button>
+            <button
+              onClick={() => window.print()}
+              disabled={lines.length === 0}
+              className="flex items-center gap-1.5 px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
+            >
+              <Printer className="w-4 h-4" />
+              Imprimer
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 

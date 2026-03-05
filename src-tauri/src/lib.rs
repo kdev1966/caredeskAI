@@ -144,9 +144,11 @@ pub fn run() {
                     commands::payment::list_payments,
                     commands::payment::list_doctor_payments,
                     commands::payment::get_secretary_stats,
+                    commands::payment::get_cnam_report,
                     // Cabinet
                     commands::cabinet::get_cabinet_settings,
                     commands::cabinet::update_cabinet_settings,
+                    commands::cabinet::get_db_size,
                     // Prescription (Pro)
                     commands::prescription::list_prescription_templates,
                     commands::prescription::save_prescription_template,
@@ -216,9 +218,11 @@ pub fn run() {
                     commands::payment::mark_cnam_paid,
                     commands::payment::list_payments,
                     commands::payment::get_secretary_stats,
+                    commands::payment::get_cnam_report,
                     // Cabinet
                     commands::cabinet::get_cabinet_settings,
                     commands::cabinet::update_cabinet_settings,
+                    commands::cabinet::get_db_size,
                     // Backup
                     commands::backup::create_backup,
                     commands::backup::list_backups,

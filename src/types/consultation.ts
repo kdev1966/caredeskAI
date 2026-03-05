@@ -8,6 +8,10 @@ export interface Consultation {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  blood_pressure: string | null;
+  weight: number | null;
+  temperature: number | null;
+  heart_rate: number | null;
   patient_name?: string | null;
 }
 
@@ -18,6 +22,10 @@ export interface CreateConsultation {
   diagnosis?: string;
   prescription?: string;
   notes?: string;
+  blood_pressure?: string;
+  weight?: number;
+  temperature?: number;
+  heart_rate?: number;
 }
 
 export interface PrescriptionTemplate {

@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useNavigate } from "react-router-dom";
-import { Users, HardDrive, ShieldCheck, Database, Calendar, Settings } from "lucide-react";
-import { formatDateLong, toISODate } from "@/lib/format";
+import { Users, HardDrive, ShieldCheck, Settings, Database } from "lucide-react";
+import { formatDateLong } from "@/lib/format";
 import type { User } from "@/types/user";
 import type { BackupInfo } from "@/types/backup";
-import type { PaginatedResponse } from "@/types/patient";
 
 interface AuditLog {
   id: number;
@@ -59,7 +58,7 @@ interface Stats {
   totalUsers: number;
   activeUsers: number;
   totalPatients: number;
-  rdvToday: number;
+  dbSizeBytes: number;
   lastBackup: BackupInfo | null;
 }
 
@@ -69,30 +68,26 @@ export default function AdminDashboard() {
     totalUsers: 0,
     activeUsers: 0,
     totalPatients: 0,
-    rdvToday: 0,
+    dbSizeBytes: 0,
     lastBackup: null,
   });
   const [recentLogs, setRecentLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const today = toISODate(new Date());
-
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setLoading(true);
       try {
-        const [users, patients, appointments, backups, auditRes] = await Promise.all([
+        const [users, backups, auditRes, patientsRes, dbSize] = await Promise.all([
           invoke<User[]>("list_users"),
-          invoke<PaginatedResponse<unknown>>("list_patients", {
-            page: 1, perPage: 1, includeDeleted: false,
-          }),
-          invoke<PaginatedResponse<unknown>>("list_appointments", {
-            filters: { date: today, per_page: 200 },
-          }),
           invoke<BackupInfo[]>("list_backups").catch(() => [] as BackupInfo[]),
-          invoke<PaginatedResponse<AuditLog>>("get_audit_logs", {
+          invoke<{ data: AuditLog[]; total: number }>("get_audit_logs", {
             filters: { per_page: 8, page: 1 },
           }),
+          invoke<{ total: number }>("list_patients", {
+            page: 1, perPage: 1, includeDeleted: false,
+          }),
+          invoke<number>("get_db_size").catch(() => 0),
         ]);
 
         if (cancelled) return;
@@ -103,9 +98,9 @@ export default function AdminDashboard() {
 
         setStats({
           totalUsers: users.length,
-          activeUsers: users.filter((u) => u.is_active).length,
-          totalPatients: (patients as { total: number }).total,
-          rdvToday: (appointments as { total: number }).total,
+          activeUsers: users.filter((u: User) => u.is_active).length,
+          totalPatients: patientsRes.total,
+          dbSizeBytes: dbSize,
           lastBackup: sortedBackups[0] ?? null,
         });
         setRecentLogs(auditRes.data);
@@ -117,7 +112,7 @@ export default function AdminDashboard() {
     }
     load();
     return () => { cancelled = true; };
-  }, [today]);
+  }, []);
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
@@ -148,10 +143,10 @@ export default function AdminDashboard() {
               sub="dans la base"
             />
             <StatCard
-              icon={<Calendar className="w-5 h-5 text-purple-500" />}
-              label="RDV aujourd'hui"
-              value={stats.rdvToday}
-              sub="tous médecins"
+              icon={<HardDrive className="w-5 h-5 text-purple-500" />}
+              label="Taille de la base"
+              value={formatSize(stats.dbSizeBytes)}
+              sub="fichier SQLite"
             />
             <StatCard
               icon={<HardDrive className="w-5 h-5 text-orange-500" />}
@@ -163,7 +158,7 @@ export default function AdminDashboard() {
               }
               sub={
                 stats.lastBackup
-                  ? `${formatSize(stats.lastBackup.size_bytes)}`
+                  ? formatSize(stats.lastBackup.size_bytes)
                   : "Configurer dans Paramètres"
               }
             />

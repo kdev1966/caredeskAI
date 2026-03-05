@@ -8,9 +8,9 @@ pub fn create_consultation(state: State<DbState>, data: CreateConsultation) -> R
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
     db.execute(
-        "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis, prescription, notes)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        rusqlite::params![data.patient_id, data.doctor_id, data.appointment_id, data.diagnosis, data.prescription, data.notes],
+        "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, blood_pressure, weight, temperature, heart_rate)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        rusqlite::params![data.patient_id, data.doctor_id, data.appointment_id, data.diagnosis, data.prescription, data.notes, data.blood_pressure, data.weight, data.temperature, data.heart_rate],
     )
     .map_err(|e| e.to_string())?;
 
@@ -25,7 +25,7 @@ pub fn create_consultation(state: State<DbState>, data: CreateConsultation) -> R
 
     let id = db.last_insert_rowid();
     db.query_row(
-        "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at FROM consultation WHERE id = ?1",
+        "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at, blood_pressure, weight, temperature, heart_rate FROM consultation WHERE id = ?1",
         rusqlite::params![id],
         |row| {
             Ok(Consultation {
@@ -38,6 +38,10 @@ pub fn create_consultation(state: State<DbState>, data: CreateConsultation) -> R
                 notes: row.get(6)?,
                 created_at: row.get(7)?,
                 updated_at: row.get(8)?,
+                blood_pressure: row.get(9)?,
+                weight: row.get(10)?,
+                temperature: row.get(11)?,
+                heart_rate: row.get(12)?,
                 patient_name: None,
             })
         },
@@ -60,7 +64,7 @@ pub fn get_patient_consultations(state: State<DbState>, patient_id: i64, page: i
 
     let mut stmt = db
         .prepare(
-            "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at
+            "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at, blood_pressure, weight, temperature, heart_rate
              FROM consultation WHERE patient_id = ?1 ORDER BY created_at DESC LIMIT ?2 OFFSET ?3",
         )
         .map_err(|e| e.to_string())?;
@@ -77,6 +81,10 @@ pub fn get_patient_consultations(state: State<DbState>, patient_id: i64, page: i
                 notes: row.get(6)?,
                 created_at: row.get(7)?,
                 updated_at: row.get(8)?,
+                blood_pressure: row.get(9)?,
+                weight: row.get(10)?,
+                temperature: row.get(11)?,
+                heart_rate: row.get(12)?,
                 patient_name: None,
             })
         })
@@ -108,6 +116,7 @@ pub fn list_doctor_consultations(
     let mut stmt = db
         .prepare(
             "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.prescription, c.notes, c.created_at, c.updated_at,
+                    c.blood_pressure, c.weight, c.temperature, c.heart_rate,
                     p.last_name || ' ' || p.first_name AS patient_name
              FROM consultation c LEFT JOIN patient p ON p.id = c.patient_id
              WHERE c.doctor_id = ?1 ORDER BY c.created_at DESC LIMIT ?2 OFFSET ?3",
@@ -126,7 +135,11 @@ pub fn list_doctor_consultations(
                 notes: row.get(6)?,
                 created_at: row.get(7)?,
                 updated_at: row.get(8)?,
-                patient_name: row.get(9)?,
+                blood_pressure: row.get(9)?,
+                weight: row.get(10)?,
+                temperature: row.get(11)?,
+                heart_rate: row.get(12)?,
+                patient_name: row.get(13)?,
             })
         })
         .map_err(|e| e.to_string())?

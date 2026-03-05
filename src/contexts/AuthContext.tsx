@@ -82,9 +82,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data: { username, password },
         });
       }
-      // Lite edition: only secretary role allowed
-      if (!IS_PRO && response.user.role !== "secretary") {
-        throw new Error("Cette édition est réservée aux secrétaires. Utilisez CareDesk Pro pour les comptes médecin et administrateur.");
+      // Lite edition: secretary and admin allowed, doctor requires Pro
+      if (!IS_PRO && response.user.role === "doctor") {
+        throw new Error("Les comptes médecin nécessitent CareDesk Pro.");
       }
 
       setState({

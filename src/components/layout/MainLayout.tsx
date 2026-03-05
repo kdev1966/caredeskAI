@@ -30,7 +30,11 @@ const navItems: Record<string, NavItem[]> = {
     { to: "/patients", icon: Users, label: "Patients" },
     { to: "/appointments", icon: Calendar, label: "Rendez-vous" },
     { to: "/payments", icon: CreditCard, label: "Paiements" },
-    ...(!IS_PRO ? [{ to: "/settings", icon: Settings, label: "Paramètres" }] : []),
+  ],
+  admin: [
+    { to: "/dashboard", icon: Home, label: "Tableau de bord" },
+    { to: "/audit", icon: ClipboardList, label: "Audit" },
+    { to: "/settings", icon: Settings, label: "Paramètres" },
   ],
   ...(IS_PRO
     ? {
@@ -40,11 +44,6 @@ const navItems: Record<string, NavItem[]> = {
           { to: "/consultations", icon: Stethoscope, label: "Consultations" },
           { to: "/documents", icon: FileText, label: "Documents" },
           { to: "/billing", icon: CreditCard, label: "Paiements" },
-        ],
-        admin: [
-          { to: "/dashboard", icon: Home, label: "Tableau de bord" },
-          { to: "/audit", icon: ClipboardList, label: "Audit" },
-          { to: "/settings", icon: Settings, label: "Paramètres" },
         ],
       }
     : {}),
