@@ -47,10 +47,11 @@ export default function AppointmentsPage() {
         });
         setAppointments(result.data);
       } else if (viewMode === "week") {
+        const ws = startOfWeek(currentDate);
         const result = await invoke<{ data: Appointment[] }>("list_appointments", {
           filters: {
-            date_from: toISODate(weekStart),
-            date_to: toISODate(addDays(weekStart, 6)),
+            date_from: toISODate(ws),
+            date_to: toISODate(addDays(ws, 6)),
             per_page: 200,
             page: 1,
           },
@@ -73,7 +74,7 @@ export default function AppointmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, currentDate, weekStart]);
+  }, [viewMode, currentDate]);
 
   useEffect(() => {
     loadAppointments();
