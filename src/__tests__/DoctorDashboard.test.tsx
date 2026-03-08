@@ -61,9 +61,12 @@ describe('DoctorDashboard', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Consultations aujourd'hui/i)).toBeInTheDocument();
-      expect(screen.getByText(/Cette semaine/i)).toBeInTheDocument();
-      expect(screen.getByText(/Ce mois/i)).toBeInTheDocument();
+      expect(screen.getByText("Consultations aujourd'hui")).toBeInTheDocument();
+      expect(screen.getByText("Cette semaine")).toBeInTheDocument();
+      expect(screen.getByText("Ce mois")).toBeInTheDocument();
+      expect(screen.getByText("Encaissé aujourd'hui")).toBeInTheDocument();
+      expect(screen.getByText("Encaissé ce mois")).toBeInTheDocument();
+      expect(screen.getByText("Consultations ce mois")).toBeInTheDocument();
     });
   });
 });

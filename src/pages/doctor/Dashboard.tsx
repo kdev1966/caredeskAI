@@ -37,7 +37,7 @@ export default function DoctorDashboard() {
   });
   const [loading, setLoading] = useState(true);
 
-  const today = toISODate(new Date());
+  const [today] = useState(() => toISODate(new Date()));
 
   const load = useCallback(async () => {
     if (!user) return;
