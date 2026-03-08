@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useAuth } from "@/contexts/AuthContext";
 import { Pagination } from "@/components/ui/Pagination";
 import type { PaginatedResponse } from "@/types/patient";
 
@@ -49,6 +50,7 @@ const TABLE_LABELS: Record<string, string> = {
 };
 
 export default function AuditPage() {
+  const { token } = useAuth();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -64,6 +66,7 @@ export default function AuditPage() {
     setLoading(true);
     try {
       const result = await invoke<PaginatedResponse<AuditLog>>("get_audit_logs", {
+        token,
         filters: {
           ...filters,
           page,

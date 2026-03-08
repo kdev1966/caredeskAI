@@ -23,6 +23,9 @@
       "icons/pro/128x128@2x.png",
       "icons/pro/icon.icns",
       "icons/pro/icon.ico"
-    ]
+    ],
+    "resources": {
+      "assets/medications.db": "medications.db"
+    }
   }
 }

@@ -1119,6 +1119,128 @@ async fn post_prescription_template(
     }
 }
 
+// ─── Medications ─────────────────────────────────────────────────────────────
+
+async fn get_medications_search(
+    req: HttpRequest,
+    data: web::Data<LanAppData>,
+    query: web::Query<HashMap<String, String>>,
+) -> HttpResponse {
+    let (token, _) = match require_auth(&req, &data) {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
+    touch(&token, &data);
+
+    let q = match query.get("q") {
+        Some(v) if !v.trim().is_empty() => v.trim().to_string(),
+        _ => return HttpResponse::Ok().json(Vec::<serde_json::Value>::new()),
+    };
+
+    // medications.db est dans le même répertoire que caredesk.db
+    let med_path = match data.db_path.parent() {
+        Some(dir) => dir.join("medications.db"),
+        None => return HttpResponse::InternalServerError().body("Chemin DB invalide"),
+    };
+
+    if !med_path.exists() {
+        return HttpResponse::Ok().json(Vec::<serde_json::Value>::new());
+    }
+
+    let conn = try_db!(rusqlite::Connection::open(&med_path));
+    let fts_query = format!("{}*", q.replace('"', ""));
+
+    let mut stmt = try_db!(conn.prepare(
+        "WITH ranked AS (
+           SELECT m.id, m.nom, m.dci, m.dosage, m.forme, m.is_generique, m.veic
+           FROM medication_fts f
+           JOIN medication m ON m.id = f.rowid
+           WHERE f.medication_fts MATCH ?1
+           ORDER BY rank
+           LIMIT 50
+         )
+         SELECT MIN(id) AS id, nom, MAX(dci) AS dci, dosage, forme,
+                MAX(is_generique) AS is_generique, MAX(veic) AS veic
+         FROM ranked
+         GROUP BY nom, COALESCE(dosage, ''), COALESCE(forme, '')
+         LIMIT 10"
+    ));
+
+    let items: Vec<serde_json::Value> = stmt
+        .query_map(rusqlite::params![fts_query], |row| {
+            Ok(serde_json::json!({
+                "id": row.get::<_, i64>(0)?,
+                "nom": row.get::<_, String>(1)?,
+                "dci": row.get::<_, Option<String>>(2)?,
+                "dosage": row.get::<_, Option<String>>(3)?,
+                "forme": row.get::<_, Option<String>>(4)?,
+                "is_generique": row.get::<_, i32>(5)? != 0,
+                "veic": row.get::<_, Option<String>>(6)?,
+            }))
+        })
+        .map(|r| r.filter_map(|x| x.ok()).collect())
+        .unwrap_or_default();
+
+    HttpResponse::Ok().json(items)
+}
+
+async fn get_medication_by_id(
+    req: HttpRequest,
+    data: web::Data<LanAppData>,
+    path: web::Path<i64>,
+) -> HttpResponse {
+    let (token, _) = match require_auth(&req, &data) {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
+    touch(&token, &data);
+
+    let id = path.into_inner();
+    let med_path = match data.db_path.parent() {
+        Some(dir) => dir.join("medications.db"),
+        None => return HttpResponse::InternalServerError().body("Chemin DB invalide"),
+    };
+
+    if !med_path.exists() {
+        return HttpResponse::NotFound().body("Base médicaments introuvable");
+    }
+
+    let conn = try_db!(rusqlite::Connection::open(&med_path));
+
+    let result = conn.query_row(
+        "SELECT id, nom, dci, dosage, forme, presentation, classe, sous_classe, laboratoire,
+                amm, conditionnement, duree_conservation, tableau, indications, is_generique, veic
+         FROM medication WHERE id = ?1",
+        rusqlite::params![id],
+        |row| {
+            Ok(serde_json::json!({
+                "id": row.get::<_, i64>(0)?,
+                "nom": row.get::<_, String>(1)?,
+                "dci": row.get::<_, Option<String>>(2)?,
+                "dosage": row.get::<_, Option<String>>(3)?,
+                "forme": row.get::<_, Option<String>>(4)?,
+                "presentation": row.get::<_, Option<String>>(5)?,
+                "classe": row.get::<_, Option<String>>(6)?,
+                "sous_classe": row.get::<_, Option<String>>(7)?,
+                "laboratoire": row.get::<_, Option<String>>(8)?,
+                "amm": row.get::<_, Option<String>>(9)?,
+                "conditionnement": row.get::<_, Option<String>>(10)?,
+                "duree_conservation": row.get::<_, Option<i64>>(11)?,
+                "tableau": row.get::<_, Option<String>>(12)?,
+                "indications": row.get::<_, Option<String>>(13)?,
+                "is_generique": row.get::<_, i32>(14)? != 0,
+                "veic": row.get::<_, Option<String>>(15)?,
+            }))
+        },
+    );
+
+    match result {
+        Ok(v) => HttpResponse::Ok().json(v),
+        Err(rusqlite::Error::QueryReturnedNoRows) => HttpResponse::NotFound().body("Médicament introuvable"),
+        Err(e) => HttpResponse::InternalServerError().body(e.to_string()),
+    }
+}
+
 // ─── Server builder ───────────────────────────────────────────────────────────
 
 pub async fn start_server(
@@ -1183,6 +1305,9 @@ pub async fn start_server(
             // Prescription templates
             .route("/api/prescription_templates", web::get().to(get_prescription_templates))
             .route("/api/prescription_templates", web::post().to(post_prescription_template))
+            // Medications
+            .route("/api/medications/search", web::get().to(get_medications_search))
+            .route("/api/medications/{id}", web::get().to(get_medication_by_id))
     })
     .bind(addr)?
     .run();

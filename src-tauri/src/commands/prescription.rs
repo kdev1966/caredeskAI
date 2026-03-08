@@ -1,4 +1,6 @@
+use crate::commands::auth::validate_session_token;
 use crate::db::DbState;
+use crate::models::auth::SessionStore;
 use crate::models::prescription_template::*;
 use chrono::Local;
 use std::fs::File;
@@ -124,10 +126,13 @@ pub fn delete_prescription_template(state: State<DbState>, id: i64) -> Result<()
 #[tauri::command]
 pub fn generate_prescription_pdf(
     state: State<DbState>,
+    session_store: State<SessionStore>,
     app_handle: tauri::AppHandle,
+    token: String,
     consultation_id: i64,
-    user_id: i64,
 ) -> Result<String, String> {
+    let session = validate_session_token(&session_store, &token)?;
+    let user_id = session.user_id;
     use printpdf::*;
     use tauri::Manager;
 

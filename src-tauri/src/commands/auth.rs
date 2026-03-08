@@ -7,6 +7,41 @@ use uuid::Uuid;
 
 pub const BCRYPT_COST: u32 = 12;
 
+/// Validates a session token and returns the user_id.
+/// Checks token existence, expiration, and refreshes last_activity.
+pub fn validate_session_token(
+    session_store: &State<SessionStore>,
+    token: &str,
+) -> Result<Session, String> {
+    let mut sessions = session_store.sessions.lock().map_err(|e| e.to_string())?;
+    let session = sessions
+        .get_mut(token)
+        .ok_or("Session invalide ou expirée.")?;
+
+    let now = Utc::now().timestamp();
+    if now - session.last_activity > SESSION_TIMEOUT_SECS {
+        let token_owned = token.to_string();
+        sessions.remove(&token_owned);
+        return Err("Session expirée. Veuillez vous reconnecter.".into());
+    }
+
+    session.last_activity = now;
+    Ok(session.clone())
+}
+
+/// Validates a session and checks that the user has the required role.
+pub fn require_role(
+    session_store: &State<SessionStore>,
+    token: &str,
+    allowed_roles: &[&str],
+) -> Result<Session, String> {
+    let session = validate_session_token(session_store, token)?;
+    if !allowed_roles.contains(&session.role.as_str()) {
+        return Err("Accès refusé : rôle insuffisant.".into());
+    }
+    Ok(session)
+}
+
 fn validate_password(password: &str) -> Result<(), String> {
     if password.len() < 8 {
         return Err("Le mot de passe doit contenir au moins 8 caractères.".into());

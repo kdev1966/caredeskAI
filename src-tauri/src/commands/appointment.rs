@@ -1,5 +1,7 @@
+use crate::commands::auth::validate_session_token;
 use crate::db::DbState;
 use crate::models::appointment::*;
+use crate::models::auth::SessionStore;
 use crate::models::patient::PaginatedResponse;
 use tauri::State;
 
@@ -75,9 +77,12 @@ fn get_suggested_fee(db: &rusqlite::Connection, _patient_id: i64) -> f64 {
 #[tauri::command]
 pub fn create_appointment(
     state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
     data: CreateAppointment,
-    user_id: i64,
 ) -> Result<Appointment, String> {
+    let session = validate_session_token(&session_store, &token)?;
+    let user_id = session.user_id;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let apt_type = data.appointment_type.as_deref().unwrap_or("consultation");
 
@@ -113,10 +118,13 @@ pub fn create_appointment(
 #[tauri::command]
 pub fn update_appointment(
     state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
     id: i64,
     data: UpdateAppointment,
-    user_id: i64,
 ) -> Result<Appointment, String> {
+    let session = validate_session_token(&session_store, &token)?;
+    let user_id = session.user_id;
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
     let current = db
@@ -163,7 +171,9 @@ pub fn update_appointment(
 }
 
 #[tauri::command]
-pub fn cancel_appointment(state: State<DbState>, id: i64, user_id: i64) -> Result<(), String> {
+pub fn cancel_appointment(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64) -> Result<(), String> {
+    let session = validate_session_token(&session_store, &token)?;
+    let user_id = session.user_id;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.execute(
         "UPDATE appointment SET status = 'cancelled', deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?1",
@@ -177,10 +187,13 @@ pub fn cancel_appointment(state: State<DbState>, id: i64, user_id: i64) -> Resul
 #[tauri::command]
 pub fn update_appointment_status(
     state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
     id: i64,
     status: String,
-    user_id: i64,
 ) -> Result<Appointment, String> {
+    let session = validate_session_token(&session_store, &token)?;
+    let user_id = session.user_id;
     let valid = ["pending", "confirmed", "cancelled", "completed", "no_show"];
     if !valid.contains(&status.as_str()) {
         return Err(format!("Statut invalide : {}", status));

@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 import type { CabinetSettings, UpdateCabinetSettings } from "@/types/cabinet";
 
 export function CabinetTab() {
+  const { token } = useAuth();
   const [settings, setSettings] = useState<CabinetSettings | null>(null);
   const [form, setForm] = useState<UpdateCabinetSettings>({});
   const [saving, setSaving] = useState(false);
@@ -35,7 +37,7 @@ export function CabinetTab() {
   const save = async () => {
     setSaving(true);
     try {
-      await invoke("update_cabinet_settings", { data: form });
+      await invoke("update_cabinet_settings", { token, data: form });
       setSaved(true);
       if (savedTimer.current) clearTimeout(savedTimer.current);
       savedTimer.current = setTimeout(() => setSaved(false), 2000);

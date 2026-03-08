@@ -1,4 +1,6 @@
+use crate::commands::auth::validate_session_token;
 use crate::db::DbState;
+use crate::models::auth::SessionStore;
 use chrono::Local;
 use rusqlite::backup::Backup;
 use serde::Serialize;
@@ -126,9 +128,14 @@ pub fn run_auto_backup(app_handle: tauri::AppHandle) {
 #[tauri::command]
 pub fn create_backup(
     state: State<DbState>,
+    session_store: State<SessionStore>,
     app_handle: tauri::AppHandle,
-    user_id: Option<i64>,
+    token: Option<String>,
 ) -> Result<String, String> {
+    let user_id = token
+        .as_deref()
+        .map(|t| validate_session_token(&session_store, t).map(|s| s.user_id))
+        .transpose()?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let dir = backups_dir(&app_handle)?;
     let path = do_backup(&db, &dir)?;
@@ -178,10 +185,15 @@ pub fn list_backups(app_handle: tauri::AppHandle) -> Result<Vec<BackupInfo>, Str
 #[tauri::command]
 pub fn restore_backup(
     state: State<DbState>,
+    session_store: State<SessionStore>,
     app_handle: tauri::AppHandle,
+    token: Option<String>,
     file_path: String,
-    user_id: Option<i64>,
 ) -> Result<(), String> {
+    let user_id = token
+        .as_deref()
+        .map(|t| validate_session_token(&session_store, t).map(|s| s.user_id))
+        .transpose()?;
     // 1. Integrity check on the backup file
     let source = rusqlite::Connection::open(&file_path).map_err(|e| e.to_string())?;
     let integrity: String = source
@@ -242,9 +254,14 @@ pub fn export_database(state: State<DbState>, destination: String) -> Result<(),
 #[tauri::command]
 pub fn import_database(
     state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: Option<String>,
     source: String,
-    user_id: Option<i64>,
 ) -> Result<(), String> {
+    let user_id = token
+        .as_deref()
+        .map(|t| validate_session_token(&session_store, t).map(|s| s.user_id))
+        .transpose()?;
     let source_conn = rusqlite::Connection::open(&source).map_err(|e| e.to_string())?;
     let integrity: String = source_conn
         .query_row("PRAGMA integrity_check", [], |row| row.get(0))

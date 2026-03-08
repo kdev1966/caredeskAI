@@ -20,6 +20,7 @@ const PatientView = IS_PRO ? lazy(() => import("@/pages/doctor/PatientView")) : 
 const ConsultationsPage = IS_PRO ? lazy(() => import("@/pages/doctor/Consultations")) : () => null;
 const DocumentsPage = IS_PRO ? lazy(() => import("@/pages/doctor/Documents")) : () => null;
 const DoctorPaymentsPage = IS_PRO ? lazy(() => import("@/pages/doctor/Payments")) : () => null;
+const VidalPage = IS_PRO ? lazy(() => import("@/pages/doctor/Vidal")) : () => null;
 // Admin pages (available in both editions)
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 
@@ -95,6 +96,7 @@ function AppRoutes() {
               <Route path="consultations" element={isDoctor ? <ConsultationsPage /> : <Navigate to="/dashboard" replace />} />
               <Route path="documents" element={isDoctor ? <DocumentsPage /> : <Navigate to="/dashboard" replace />} />
               <Route path="billing" element={isDoctor ? <DoctorPaymentsPage /> : <Navigate to="/dashboard" replace />} />
+              <Route path="vidal" element={isDoctor ? <VidalPage /> : <Navigate to="/dashboard" replace />} />
             </>
           )}
 

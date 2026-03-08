@@ -12,6 +12,7 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let app_dir = app
                 .path()
@@ -23,6 +24,27 @@ pub fn run() {
             app.manage(DbState {
                 db: Mutex::new(conn),
             });
+
+            // Copier medications.db depuis les ressources bundlées (Pro only)
+            // Remplace aussi si le schéma est obsolète (colonne 'presentation' absente = ancienne version)
+            #[cfg(feature = "pro")]
+            {
+                let med_dest = app_dir.join("medications.db");
+                let schema_ok = med_dest.exists() && {
+                    rusqlite::Connection::open(&med_dest)
+                        .ok()
+                        .map(|c| c.prepare("SELECT presentation FROM medication LIMIT 1").is_ok())
+                        .unwrap_or(false)
+                };
+                if !schema_ok {
+                    if let Ok(res_dir) = app.path().resource_dir() {
+                        let med_src = res_dir.join("medications.db");
+                        if med_src.exists() {
+                            let _ = std::fs::copy(&med_src, &med_dest);
+                        }
+                    }
+                }
+            }
             app.manage(SessionStore::new());
 
             #[cfg(feature = "pro")]
@@ -172,6 +194,11 @@ pub fn run() {
                     commands::network::stop_lan_server,
                     commands::network::test_server_connection,
                     commands::network::proxy_request,
+                    // Medications (Pro)
+                    commands::medication::search_medications,
+                    commands::medication::get_medications_info,
+                    commands::medication::get_medication_detail,
+                    commands::medication::import_medications,
                 ]
             }
             #[cfg(not(feature = "pro"))]
@@ -231,6 +258,10 @@ pub fn run() {
                     commands::backup::import_database,
                     // Audit
                     commands::audit::get_audit_logs,
+                    // Medications (info + search, Lite has no meds DB but commands compile)
+                    commands::medication::search_medications,
+                    commands::medication::get_medications_info,
+                    commands::medication::get_medication_detail,
                 ]
             }
         })

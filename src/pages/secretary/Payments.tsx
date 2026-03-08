@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Pagination } from "@/components/ui/Pagination";
 import { formatDate, formatTND } from "@/lib/format";
@@ -20,6 +21,7 @@ const METHOD_LABELS: Record<string, string> = {
 };
 
 export default function PaymentsPage() {
+  const { token } = useAuth();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -181,7 +183,7 @@ export default function PaymentsPage() {
                           title="Valider remboursement CNAM reçu"
                           onClick={async () => {
                             try {
-                              await invoke("mark_cnam_paid", { id: p.id });
+                              await invoke("mark_cnam_paid", { token, id: p.id });
                               loadPayments();
                               loadTodayStats();
                             } catch (err) { toast.error(String(err)); }
@@ -282,8 +284,9 @@ function RapportCnamModal({ onClose }: { onClose: () => void }) {
       {/* Print styles injected via <style> */}
       <style>{`
         @media print {
-          body > * { display: none !important; }
-          #cnam-rapport-print { display: block !important; position: fixed; inset: 0; background: white; z-index: 99999; padding: 24px; }
+          body > * { visibility: hidden !important; }
+          #cnam-rapport-print { visibility: visible !important; display: block !important; position: fixed; inset: 0; background: white; z-index: 99999; padding: 24px; }
+          #cnam-rapport-print * { visibility: visible !important; }
           .no-print { display: none !important; }
         }
         @media screen {
@@ -418,6 +421,7 @@ function RapportCnamModal({ onClose }: { onClose: () => void }) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const { token } = useAuth();
   const [loading, setLoading] = useState(false);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [patientSearch, setPatientSearch] = useState("");
@@ -480,6 +484,7 @@ function PaymentFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
     setLoading(true);
     try {
       await invoke("create_payment", {
+        token,
         data: {
           patient_id: Number(form.patient_id),
           amount: parseFloat(form.amount),
@@ -611,6 +616,7 @@ function PaymentEditDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { token } = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     amount: payment.amount.toString(),
@@ -631,6 +637,7 @@ function PaymentEditDialog({
     setLoading(true);
     try {
       await invoke("update_payment", {
+        token,
         id: payment.id,
         data: {
           amount: parseFloat(form.amount),

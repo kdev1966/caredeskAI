@@ -1,4 +1,6 @@
+use crate::commands::auth::validate_session_token;
 use crate::db::DbState;
+use crate::models::auth::SessionStore;
 use crate::models::patient::*;
 use tauri::State;
 
@@ -93,7 +95,8 @@ fn get_history(db: &rusqlite::Connection, patient_id: i64) -> Result<Vec<Patient
 }
 
 #[tauri::command]
-pub fn create_patient(state: State<DbState>, data: CreatePatient, user_id: i64) -> Result<Patient, String> {
+pub fn create_patient(state: State<DbState>, session_store: State<SessionStore>, token: String, data: CreatePatient) -> Result<Patient, String> {
+    let session = validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let ref_number = generate_ref_number(&db)?;
     let insurance = data.insurance_type.as_deref().unwrap_or("private");
@@ -111,7 +114,7 @@ pub fn create_patient(state: State<DbState>, data: CreatePatient, user_id: i64) 
     .map_err(|e| e.to_string())?;
 
     let id = db.last_insert_rowid();
-    log_audit(&db, user_id, "create", id, &format!("Patient créé: {} {}", data.first_name, data.last_name));
+    log_audit(&db, session.user_id, "create", id, &format!("Patient créé: {} {}", data.first_name, data.last_name));
     get_patient_by_id(&db, id)
 }
 
@@ -125,7 +128,8 @@ pub fn get_patient(state: State<DbState>, id: i64) -> Result<PatientWithDetails,
 }
 
 #[tauri::command]
-pub fn update_patient(state: State<DbState>, id: i64, data: UpdatePatient, user_id: i64) -> Result<Patient, String> {
+pub fn update_patient(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64, data: UpdatePatient) -> Result<Patient, String> {
+    let session = validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
     let current = get_patient_by_id(&db, id)?;
@@ -150,31 +154,33 @@ pub fn update_patient(state: State<DbState>, id: i64, data: UpdatePatient, user_
     )
     .map_err(|e| e.to_string())?;
 
-    log_audit(&db, user_id, "update", id, "Patient modifié");
+    log_audit(&db, session.user_id, "update", id, "Patient modifié");
     get_patient_by_id(&db, id)
 }
 
 #[tauri::command]
-pub fn delete_patient(state: State<DbState>, id: i64, user_id: i64) -> Result<(), String> {
+pub fn delete_patient(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64) -> Result<(), String> {
+    let session = validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.execute(
         "UPDATE patient SET deleted_at = datetime('now') WHERE id = ?1",
         rusqlite::params![id],
     )
     .map_err(|e| e.to_string())?;
-    log_audit(&db, user_id, "delete", id, "Patient supprimé (soft)");
+    log_audit(&db, session.user_id, "delete", id, "Patient supprimé (soft)");
     Ok(())
 }
 
 #[tauri::command]
-pub fn restore_patient(state: State<DbState>, id: i64, user_id: i64) -> Result<Patient, String> {
+pub fn restore_patient(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64) -> Result<Patient, String> {
+    let session = validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.execute(
         "UPDATE patient SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ?1",
         rusqlite::params![id],
     )
     .map_err(|e| e.to_string())?;
-    log_audit(&db, user_id, "restore", id, "Patient restauré");
+    log_audit(&db, session.user_id, "restore", id, "Patient restauré");
     get_patient_by_id(&db, id)
 }
 

@@ -1,11 +1,13 @@
+use crate::commands::auth::{require_role, BCRYPT_COST};
 use crate::db::DbState;
+use crate::models::auth::SessionStore;
 use crate::models::user::{CreateUser, UpdateUser, UserPublic};
 use bcrypt::hash;
-use crate::commands::auth::BCRYPT_COST;
 use tauri::State;
 
 #[tauri::command]
-pub fn create_user(state: State<DbState>, data: CreateUser) -> Result<UserPublic, String> {
+pub fn create_user(state: State<DbState>, session_store: State<SessionStore>, token: String, data: CreateUser) -> Result<UserPublic, String> {
+    require_role(&session_store, &token, &["admin"])?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let password_hash = hash(&data.password, BCRYPT_COST).map_err(|e| e.to_string())?;
 
@@ -85,7 +87,8 @@ pub fn list_users(state: State<DbState>) -> Result<Vec<UserPublic>, String> {
 }
 
 #[tauri::command]
-pub fn update_user(state: State<DbState>, id: i64, data: UpdateUser) -> Result<UserPublic, String> {
+pub fn update_user(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64, data: UpdateUser) -> Result<UserPublic, String> {
+    require_role(&session_store, &token, &["admin"])?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
     if let Some(ref username) = data.username {

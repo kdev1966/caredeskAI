@@ -1,4 +1,6 @@
+use crate::commands::auth::validate_session_token;
 use crate::db::DbState;
+use crate::models::auth::SessionStore;
 use crate::models::payment::*;
 use crate::models::patient::PaginatedResponse;
 use tauri::State;
@@ -61,7 +63,8 @@ fn row_to_payment(row: &rusqlite::Row) -> rusqlite::Result<Payment> {
 }
 
 #[tauri::command]
-pub fn create_payment(state: State<DbState>, data: CreatePayment) -> Result<Payment, String> {
+pub fn create_payment(state: State<DbState>, session_store: State<SessionStore>, token: String, data: CreatePayment) -> Result<Payment, String> {
+    validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let method = data.method.as_deref().unwrap_or("cash");
     let status = data.status.as_deref().unwrap_or("paid");
@@ -276,7 +279,8 @@ pub fn get_secretary_stats(
 }
 
 #[tauri::command]
-pub fn mark_cnam_paid(state: State<DbState>, id: i64) -> Result<Payment, String> {
+pub fn mark_cnam_paid(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64) -> Result<Payment, String> {
+    validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let rows = db
         .execute(
@@ -296,7 +300,8 @@ pub fn mark_cnam_paid(state: State<DbState>, id: i64) -> Result<Payment, String>
 }
 
 #[tauri::command]
-pub fn update_payment(state: State<DbState>, id: i64, data: UpdatePayment) -> Result<Payment, String> {
+pub fn update_payment(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64, data: UpdatePayment) -> Result<Payment, String> {
+    validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let rows = db
         .execute(

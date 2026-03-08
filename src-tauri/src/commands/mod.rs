@@ -14,3 +14,4 @@ pub mod backup;
 pub mod audit;
 #[cfg(feature = "pro")]
 pub mod network;
+pub mod medication;

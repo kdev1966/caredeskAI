@@ -1,4 +1,6 @@
+use crate::commands::auth::require_role;
 use crate::db::DbState;
+use crate::models::auth::SessionStore;
 use crate::models::cabinet::*;
 use tauri::{AppHandle, Manager, State};
 
@@ -47,8 +49,11 @@ pub fn get_db_size(app: AppHandle) -> Result<u64, String> {
 #[tauri::command]
 pub fn update_cabinet_settings(
     state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
     data: UpdateCabinetSettings,
 ) -> Result<CabinetSettings, String> {
+    require_role(&session_store, &token, &["admin"])?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let current = db.query_row(SELECT_CABINET, [], row_to_settings).map_err(|e| e.to_string())?;
 

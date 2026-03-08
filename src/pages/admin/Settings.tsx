@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { formatDate } from "@/lib/format";
@@ -18,6 +19,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 function UsersTab() {
+  const { token } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -48,7 +50,7 @@ function UsersTab() {
   const toggleActive = async (u: User) => {
     try {
       await invoke("update_user", {
-        id: u.id,
+        token, id: u.id,
         data: { is_active: !u.is_active } as UpdateUser,
       });
       load();
@@ -176,6 +178,7 @@ interface CreateUserModalProps {
 }
 
 function CreateUserModal({ onClose, onCreated, onError }: CreateUserModalProps) {
+  const { token } = useAuth();
   const [form, setForm] = useState<CreateUser>({
     username: "",
     password: "",
@@ -188,7 +191,7 @@ function CreateUserModal({ onClose, onCreated, onError }: CreateUserModalProps) 
     e.preventDefault();
     setSaving(true);
     try {
-      await invoke("create_user", { data: form });
+      await invoke("create_user", { token, data: form });
       onCreated();
     } catch (err) {
       onError(String(err));
@@ -276,6 +279,7 @@ interface EditUserModalProps {
 }
 
 function EditUserModal({ user, onClose, onSaved, onError }: EditUserModalProps) {
+  const { token } = useAuth();
   const [form, setForm] = useState<UpdateUser>({
     full_name: user.full_name,
     role: user.role,
@@ -287,7 +291,7 @@ function EditUserModal({ user, onClose, onSaved, onError }: EditUserModalProps) 
     e.preventDefault();
     setSaving(true);
     try {
-      await invoke("update_user", { id: user.id, data: form });
+      await invoke("update_user", { token, id: user.id, data: form });
       onSaved();
     } catch (err) {
       onError(String(err));
@@ -351,6 +355,125 @@ function EditUserModal({ user, onClose, onSaved, onError }: EditUserModalProps) 
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Medications tab (Pro only) ───────────────────────────────────────────────
+
+interface MedicationsInfo {
+  count: number;
+  imported_at: string | null;
+  source: string | null;
+}
+
+interface ImportResult {
+  count: number;
+  imported_at: string;
+}
+
+function MedicationsTab() {
+  const [info, setInfo] = useState<MedicationsInfo | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
+
+  const loadInfo = useCallback(async () => {
+    try {
+      const data = await invoke<MedicationsInfo>("get_medications_info");
+      setInfo(data);
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  useEffect(() => { loadInfo(); }, [loadInfo]);
+
+  const handleImport = async () => {
+    setResult(null);
+    const selected = await openDialog({
+      title: "Sélectionner le fichier liste_amm",
+      filters: [{ name: "Classeur Excel", extensions: ["xls", "xlsx"] }],
+      multiple: false,
+      directory: false,
+    });
+    if (!selected) return;
+
+    const filePath = selected as string;
+    setImporting(true);
+    try {
+      const res = await invoke<ImportResult>("import_medications", { xlsPath: filePath });
+      setResult({ ok: true, msg: `✓ ${res.count} médicaments importés (${res.imported_at})` });
+      loadInfo();
+    } catch (e) {
+      setResult({ ok: false, msg: String(e) });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div className="max-w-xl space-y-5">
+      {/* Current DB status */}
+      <div className="bg-background border border-border rounded-lg p-5">
+        <h3 className="font-semibold text-sm mb-4">Base de données médicaments (AMM Tunisie)</h3>
+        {info ? (
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground mb-0.5">Médicaments</p>
+              <p className="font-semibold text-lg">{info.count > 0 ? info.count.toLocaleString("fr-TN") : "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-0.5">Dernière mise à jour</p>
+              <p className="font-medium">{info.imported_at ? formatDate(info.imported_at) : "—"}</p>
+            </div>
+            {info.source && (
+              <div className="col-span-2">
+                <p className="text-xs text-muted-foreground mb-0.5">Source</p>
+                <p className="text-xs font-mono text-muted-foreground">{info.source}</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Chargement...</p>
+        )}
+      </div>
+
+      {/* Import section */}
+      <div className="bg-background border border-border rounded-lg p-5 space-y-4">
+        <div>
+          <h3 className="font-semibold text-sm mb-1">Mettre à jour la base médicaments</h3>
+          <p className="text-xs text-muted-foreground">
+            Téléchargez la liste officielle sur{" "}
+            <span className="font-mono">dpm.tn → Médicaments humains → Liste des médicaments</span>,
+            puis sélectionnez le fichier XLS ici.
+          </p>
+        </div>
+
+        <button
+          onClick={handleImport}
+          disabled={importing}
+          className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:opacity-90 disabled:opacity-50"
+        >
+          {importing ? "Import en cours..." : "Sélectionner un fichier XLS et importer"}
+        </button>
+
+        {result && (
+          <div
+            className={`px-3 py-2 rounded-md text-sm ${
+              result.ok
+                ? "bg-green-50 text-green-800 border border-green-200"
+                : "bg-red-50 text-destructive border border-red-200"
+            }`}
+          >
+            {result.msg}
+          </div>
+        )}
+
+        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+          ⚠️ L'import remplace intégralement la base actuelle. Les médecins connectés bénéficient
+          immédiatement de la nouvelle base sans redémarrage.
+        </p>
       </div>
     </div>
   );
@@ -636,7 +759,7 @@ function NetworkTab() {
 
 // ─── Main Settings page ───────────────────────────────────────────────────────
 
-type Tab = "cabinet" | "backups" | "users" | "network";
+type Tab = "cabinet" | "backups" | "users" | "network" | "medications";
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("cabinet");
@@ -646,6 +769,7 @@ export default function SettingsPage() {
     { key: "backups", label: "Sauvegardes" },
     { key: "users", label: "Utilisateurs" },
     ...(IS_PRO ? [{ key: "network" as Tab, label: "Réseau" }] : []),
+    ...(IS_PRO ? [{ key: "medications" as Tab, label: "Médicaments" }] : []),
   ];
 
   return (
@@ -673,6 +797,7 @@ export default function SettingsPage() {
       {tab === "backups" && <BackupsTab />}
       {tab === "users" && <UsersTab />}
       {tab === "network" && <NetworkTab />}
+      {tab === "medications" && <MedicationsTab />}
     </div>
   );
 }

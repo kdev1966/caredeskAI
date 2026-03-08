@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
@@ -11,10 +11,11 @@ import type { Consultation, CreateConsultation, PrescriptionTemplate } from "@/t
 import type { Document } from "@/types/document";
 import type { Appointment } from "@/types/appointment";
 import type { PaginatedResponse } from "@/types/patient";
-import { ArrowLeft, Plus, X, FileText, Printer, Clock, Stethoscope, Calendar } from "lucide-react";
+import { ArrowLeft, Plus, X, FileText, Printer, Clock, Stethoscope, Calendar, Info } from "lucide-react";
 import { IS_PRO } from "@/lib/edition";
 import { formatTND } from "@/lib/format";
 import type { CabinetSettings } from "@/types/cabinet";
+import { MedicationDetailModal } from "@/components/MedicationDetailModal";
 
 type Tab = "info" | "consultations" | "documents" | "appointments";
 
@@ -30,9 +31,20 @@ interface MedicationLine {
   dosage: string;
   route: string;
   duration: string;
+  medicationId?: number;
 }
 
 const EMPTY_MED: MedicationLine = { name: "", dosage: "", route: "", duration: "" };
+
+interface MedicationSuggestion {
+  id: number;
+  nom: string;
+  dci: string | null;
+  dosage: string | null;
+  forme: string | null;
+  is_generique: boolean;
+  veic: string | null;
+}
 
 function serializeMedications(meds: MedicationLine[]): string {
   return meds
@@ -71,6 +83,94 @@ const SEVERITY_BADGE: Record<string, string> = {
 const inputClass =
   "w-full px-3 py-1.5 border border-border rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50";
 
+// ── Autocomplete médicaments ──────────────────────────────────────────────────
+function MedNameInput({
+  value,
+  onChange,
+  onSelect,
+  inputClass: cls,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSelect: (s: MedicationSuggestion) => void;
+  inputClass: string;
+}) {
+  const [suggestions, setSuggestions] = useState<MedicationSuggestion[]>([]);
+  const [open, setOpen] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  const search = useCallback((q: string) => {
+    if (!IS_PRO || q.trim().length < 2) { setSuggestions([]); setOpen(false); return; }
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const res = await invoke<MedicationSuggestion[]>("search_medications", { query: q });
+        setSuggestions(res);
+        setOpen(res.length > 0);
+      } catch {
+        setSuggestions([]);
+      }
+    }, 200);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <input
+        type="text"
+        className={cls}
+        placeholder="Nom du médicament (ex: Amoxicilline 500mg)"
+        value={value}
+        onChange={(e) => { onChange(e.target.value); search(e.target.value); }}
+        onFocus={() => { if (suggestions.length > 0) setOpen(true); }}
+        autoComplete="off"
+      />
+      {open && suggestions.length > 0 && (
+        <ul className="absolute z-50 left-0 top-full mt-1 min-w-[380px] bg-background border border-border rounded-md shadow-lg max-h-56 overflow-y-auto text-sm">
+          {suggestions.map((s) => (
+            <li
+              key={s.id}
+              className="px-3 py-2 hover:bg-muted cursor-pointer border-b border-border last:border-0"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onSelect(s);
+                setOpen(false);
+                setSuggestions([]);
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium truncate">{s.nom}</span>
+                {s.is_generique && (
+                  <span className="shrink-0 bg-blue-100 text-blue-700 rounded px-1 text-xs">G</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 mt-0.5">
+                {s.dosage && (
+                  <span className="text-xs font-semibold text-primary">{s.dosage}</span>
+                )}
+                {s.forme && (
+                  <span className="text-xs text-muted-foreground">{s.forme}</span>
+                )}
+                {s.dci && (
+                  <span className="text-xs text-muted-foreground italic ml-auto">{s.dci}</span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 export default function PatientView() {
   const { patientId } = useParams<{ patientId: string }>();
@@ -102,6 +202,7 @@ export default function PatientView() {
   const [medications, setMedications] = useState<MedicationLine[]>([{ ...EMPTY_MED }]);
   const [formLoading, setFormLoading] = useState(false);
   const [cabinetSettings, setCabinetSettings] = useState<CabinetSettings | null>(null);
+  const [vidalId, setVidalId] = useState<number | null>(null);
 
   const id = Number(patientId);
 
@@ -248,7 +349,7 @@ export default function PatientView() {
     try {
       const path = await invoke<string>("generate_prescription_pdf", {
         consultationId: savedConsultation.id,
-        userId: user.id,
+        token,
       });
       toast.success("Ordonnance générée.");
       invoke("open_file", { path }).catch(() => {});
@@ -272,7 +373,7 @@ export default function PatientView() {
         await invoke("update_appointment_status", {
           id: todayApt.id,
           status: "completed",
-          userId: user!.id,
+          token,
         });
       }
       toast.success("RDV marqué comme terminé.");
@@ -521,13 +622,34 @@ export default function PatientView() {
                   <div key={idx} className="border border-border rounded-md p-2.5 bg-muted/20">
                     <div className="flex items-start gap-2">
                       <div className="flex-1 space-y-2">
-                        <input
-                          type="text"
-                          className={inputClass}
-                          placeholder="Nom du médicament (ex: Amoxicilline 500mg)"
-                          value={med.name}
-                          onChange={(e) => setMedications((prev) => prev.map((m, i) => i === idx ? { ...m, name: e.target.value } : m))}
-                        />
+                        <div className="flex items-center gap-1.5">
+                          <MedNameInput
+                            value={med.name}
+                            inputClass={inputClass}
+                            onChange={(v) => setMedications((prev) =>
+                              prev.map((m, i) => i === idx ? { ...m, name: v, medicationId: undefined } : m)
+                            )}
+                            onSelect={(s) => setMedications((prev) => prev.map((m, i) =>
+                              i === idx ? {
+                                ...m,
+                                name: s.nom + (s.dosage ? ` ${s.dosage}` : ""),
+                                dosage: m.dosage || "",
+                                route: m.route || (s.forme ?? ""),
+                                medicationId: s.id,
+                              } : m
+                            ))}
+                          />
+                          {med.medicationId !== undefined && (
+                            <button
+                              type="button"
+                              title="Fiche médicament (Vidal)"
+                              onClick={() => setVidalId(med.medicationId!)}
+                              className="shrink-0 text-teal-600 hover:text-teal-700"
+                            >
+                              <Info className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                         <div className="grid grid-cols-3 gap-2">
                           <input
                             type="text"
@@ -688,6 +810,8 @@ export default function PatientView() {
         )}
       </div>
     </div>
+
+    <MedicationDetailModal medicationId={vidalId} onClose={() => setVidalId(null)} />
     </>
   );
 }
@@ -718,8 +842,9 @@ function OrdonnancePrintView({
     <>
       <style>{`
         @media print {
-          body > * { display: none !important; }
-          #ordonnance-print { display: block !important; position: fixed; inset: 0; background: white; z-index: 99999; padding: 40px 48px; font-family: Arial, sans-serif; color: #000; }
+          body > * { visibility: hidden !important; }
+          #ordonnance-print { visibility: visible !important; display: block !important; position: fixed; inset: 0; background: white; z-index: 99999; padding: 40px 48px; font-family: Arial, sans-serif; color: #000; }
+          #ordonnance-print * { visibility: visible !important; }
         }
         @media screen { #ordonnance-print { display: none; } }
       `}</style>

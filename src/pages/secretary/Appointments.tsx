@@ -22,7 +22,7 @@ const STATUS_BG: Record<AppointmentStatus, string> = {
 };
 
 export default function AppointmentsPage() {
-  const { user } = useAuth();
+  const { token } = useAuth();
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [currentDate, setCurrentDate] = useState(new Date());
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -102,7 +102,7 @@ export default function AppointmentsPage() {
   const handleCancel = async () => {
     if (!selectedApt) return;
     try {
-      await invoke("cancel_appointment", { id: selectedApt.id, userId: user!.id });
+      await invoke("cancel_appointment", { token, id: selectedApt.id });
       toast.success("Rendez-vous annulé.");
       setCancelOpen(false);
       setFormOpen(false);
@@ -187,7 +187,7 @@ export default function AppointmentsPage() {
       {formOpen && (
         <AppointmentFormDialog
           appointment={selectedApt}
-          userId={user!.id}
+          token={token!}
           prefilledDate={prefilledDate}
           prefilledTime={prefilledTime}
           onClose={() => setFormOpen(false)}
@@ -387,7 +387,7 @@ function AptBlock({ apt, onClick, compact = false }: {
 // ─────────────────────────────────────────────────────────────────────────────
 interface AppointmentFormDialogProps {
   appointment: Appointment | null;
-  userId: number;
+  token: string;
   prefilledDate: string;
   prefilledTime: string;
   onClose: () => void;
@@ -405,7 +405,7 @@ const APT_DURATIONS: Record<string, number> = {
 
 function AppointmentFormDialog({
   appointment,
-  userId,
+  token,
   prefilledDate,
   prefilledTime,
   onClose,
@@ -495,6 +495,7 @@ function AppointmentFormDialog({
       let saved: Appointment;
       if (isEdit) {
         saved = await invoke<Appointment>("update_appointment", {
+          token,
           id: appointment.id,
           data: {
             patient_id: Number(form.patient_id),
@@ -507,11 +508,11 @@ function AppointmentFormDialog({
             fee: form.fee ? parseFloat(form.fee) : undefined,
             notes: form.notes || null,
           },
-          userId,
         });
         toast.success("Rendez-vous modifié.");
       } else {
         saved = await invoke<Appointment>("create_appointment", {
+          token,
           data: {
             patient_id: Number(form.patient_id),
             doctor_id: Number(form.doctor_id),
@@ -522,7 +523,6 @@ function AppointmentFormDialog({
             fee: form.fee ? parseFloat(form.fee) : undefined,
             notes: form.notes || null,
           },
-          userId,
         });
         toast.success("Rendez-vous créé.");
       }
@@ -711,7 +711,7 @@ function AppointmentFormDialog({
         {showQuickCreate && (
           <QuickCreatePatientModal
             initialName={patientSearch}
-            userId={userId}
+            token={token}
             onCreated={(p) => { selectPatient(p); setShowQuickCreate(false); }}
             onClose={() => setShowQuickCreate(false)}
           />
@@ -725,12 +725,12 @@ function AppointmentFormDialog({
 
 function QuickCreatePatientModal({
   initialName,
-  userId,
+  token,
   onCreated,
   onClose,
 }: {
   initialName: string;
-  userId: number;
+  token: string;
   onCreated: (p: Patient) => void;
   onClose: () => void;
 }) {
@@ -756,7 +756,7 @@ function QuickCreatePatientModal({
           phone: form.phone.trim() || undefined,
           insurance_type: "private",
         },
-        userId,
+        token,
       });
       onCreated(patient);
     } catch (err) {

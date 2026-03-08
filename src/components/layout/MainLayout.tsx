@@ -20,6 +20,7 @@ import {
   Wifi,
   WifiOff,
   Monitor,
+  Pill,
 } from "lucide-react";
 
 type NavItem = { to: string; icon: React.ComponentType<{ className?: string }>; label: string };
@@ -44,6 +45,7 @@ const navItems: Record<string, NavItem[]> = {
           { to: "/consultations", icon: Stethoscope, label: "Consultations" },
           { to: "/documents", icon: FileText, label: "Documents" },
           { to: "/billing", icon: CreditCard, label: "Paiements" },
+          { to: "/vidal", icon: Pill, label: "Vidal" },
         ],
       }
     : {}),

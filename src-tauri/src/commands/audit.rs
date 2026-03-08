@@ -1,13 +1,18 @@
+use crate::commands::auth::require_role;
 use crate::db::DbState;
 use crate::models::audit::{AuditFilters, AuditLog};
+use crate::models::auth::SessionStore;
 use crate::models::patient::PaginatedResponse;
 use tauri::State;
 
 #[tauri::command]
 pub fn get_audit_logs(
     state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
     filters: AuditFilters,
 ) -> Result<PaginatedResponse<AuditLog>, String> {
+    require_role(&session_store, &token, &["admin"])?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
     let page = filters.page.unwrap_or(1);

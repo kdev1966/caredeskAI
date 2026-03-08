@@ -15,7 +15,7 @@ const PER_PAGE = 20;
 
 // ─────────────────────────────────────────────────────────────────────────────
 export default function PatientsPage() {
-  const { user } = useAuth();
+  const { token } = useAuth();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -88,7 +88,7 @@ export default function PatientsPage() {
   const handleDelete = async () => {
     if (!selectedPatient) return;
     try {
-      await invoke("delete_patient", { id: selectedPatient.id, userId: user!.id });
+      await invoke("delete_patient", { token, id: selectedPatient.id });
       toast.success("Patient supprimé.");
       setDeleteOpen(false);
       loadPatients();
@@ -166,7 +166,7 @@ export default function PatientsPage() {
                         </ActionBtn>
                         {p.deleted_at ? (
                           <ActionBtn title="Restaurer" onClick={async () => {
-                            await invoke("restore_patient", { id: p.id, userId: user!.id });
+                            await invoke("restore_patient", { token, id: p.id });
                             toast.success("Patient restauré.");
                             loadPatients();
                           }}>
@@ -192,7 +192,7 @@ export default function PatientsPage() {
       {formOpen && (
         <PatientFormDialog
           patient={selectedPatient}
-          userId={user!.id}
+          token={token!}
           onClose={() => setFormOpen(false)}
           onSaved={() => { setFormOpen(false); loadPatients(); }}
         />
@@ -249,12 +249,12 @@ function ActionBtn({
 // ─────────────────────────────────────────────────────────────────────────────
 interface PatientFormDialogProps {
   patient: Patient | null;
-  userId: number;
+  token: string;
   onClose: () => void;
   onSaved: () => void;
 }
 
-function PatientFormDialog({ patient, userId, onClose, onSaved }: PatientFormDialogProps) {
+function PatientFormDialog({ patient, token, onClose, onSaved }: PatientFormDialogProps) {
   const isEdit = !!patient;
   const [loading, setLoading] = useState(false);
   const [duplicates, setDuplicates] = useState<Patient[]>([]);
@@ -315,10 +315,10 @@ function PatientFormDialog({ patient, userId, onClose, onSaved }: PatientFormDia
       };
 
       if (isEdit) {
-        await invoke("update_patient", { id: patient.id, data, userId });
+        await invoke("update_patient", { token, id: patient.id, data });
         toast.success("Patient modifié.");
       } else {
-        await invoke("create_patient", { data, userId });
+        await invoke("create_patient", { token, data });
         toast.success("Patient créé.");
       }
       onSaved();

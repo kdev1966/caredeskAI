@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { BackupInfo } from "@/types/backup";
 
 export function BackupsTab() {
-  const { user } = useAuth();
+  const { token } = useAuth();
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -35,7 +35,7 @@ export function BackupsTab() {
   const createBackup = async () => {
     setCreating(true);
     try {
-      const path = await invoke<string>("create_backup", { userId: user?.id ?? null });
+      const path = await invoke<string>("create_backup", { token: token ?? null });
       flash(`Sauvegarde créée : ${path}`);
       load();
     } catch (e) {
@@ -49,7 +49,7 @@ export function BackupsTab() {
     if (!confirm("Restaurer cette sauvegarde ? La base actuelle sera remplacée.")) return;
     setRestoring(filePath);
     try {
-      await invoke("restore_backup", { filePath, userId: user?.id ?? null });
+      await invoke("restore_backup", { filePath, token: token ?? null });
       flash("Restauration réussie. Redémarrez l'application.");
     } catch (e) {
       flash(String(e), true);

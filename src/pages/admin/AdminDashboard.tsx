@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useNavigate } from "react-router-dom";
-import { Users, HardDrive, ShieldCheck, Settings, Database } from "lucide-react";
-import { formatDateLong } from "@/lib/format";
+import { useAuth } from "@/contexts/AuthContext";
+import { Users, HardDrive, ShieldCheck, Settings, Database, Pill } from "lucide-react";
+import { formatDateLong, formatDate } from "@/lib/format";
+import { IS_PRO } from "@/lib/edition";
 import type { User } from "@/types/user";
 import type { BackupInfo } from "@/types/backup";
 
@@ -54,22 +56,30 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;
 }
 
+interface MedicationsInfo {
+  count: number;
+  imported_at: string | null;
+}
+
 interface Stats {
   totalUsers: number;
   activeUsers: number;
   totalPatients: number;
   dbSizeBytes: number;
   lastBackup: BackupInfo | null;
+  medications: MedicationsInfo | null;
 }
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { token } = useAuth();
   const [stats, setStats] = useState<Stats>({
     totalUsers: 0,
     activeUsers: 0,
     totalPatients: 0,
     dbSizeBytes: 0,
     lastBackup: null,
+    medications: null,
   });
   const [recentLogs, setRecentLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,16 +88,19 @@ export default function AdminDashboard() {
     async function load() {
       setLoading(true);
       try {
-        const [users, backups, auditRes, patientsRes, dbSize] = await Promise.all([
+        const [users, backups, auditRes, patientsRes, dbSize, meds] = await Promise.all([
           invoke<User[]>("list_users"),
           invoke<BackupInfo[]>("list_backups").catch(() => [] as BackupInfo[]),
           invoke<{ data: AuditLog[]; total: number }>("get_audit_logs", {
-            filters: { per_page: 8, page: 1 },
+            token, filters: { per_page: 8, page: 1 },
           }),
           invoke<{ total: number }>("list_patients", {
             page: 1, perPage: 1, includeDeleted: false,
           }),
           invoke<number>("get_db_size").catch(() => 0),
+          IS_PRO
+            ? invoke<MedicationsInfo>("get_medications_info").catch(() => null)
+            : Promise.resolve(null),
         ]);
 
         if (cancelled) return;
@@ -102,6 +115,7 @@ export default function AdminDashboard() {
           totalPatients: patientsRes.total,
           dbSizeBytes: dbSize,
           lastBackup: sortedBackups[0] ?? null,
+          medications: meds,
         });
         setRecentLogs(auditRes.data);
       } catch (err) {
@@ -163,6 +177,31 @@ export default function AdminDashboard() {
               }
             />
           </div>
+
+          {/* Medications card — Pro only */}
+          {IS_PRO && stats.medications !== null && (
+            <div className="mb-8">
+              <div
+                className="bg-background border border-border rounded-lg p-4 flex items-center justify-between cursor-pointer hover:bg-muted/30 transition-colors"
+                onClick={() => navigate("/settings?tab=medications")}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-md bg-teal-50 flex items-center justify-center">
+                    <Pill className="w-5 h-5 text-teal-600" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Base médicaments AMM</p>
+                    <p className="text-xs text-muted-foreground">
+                      {stats.medications.count > 0
+                        ? `${stats.medications.count.toLocaleString("fr-TN")} médicaments — mis à jour le ${stats.medications.imported_at ? formatDate(stats.medications.imported_at) : "—"}`
+                        : "Base non chargée — configurez dans Paramètres"}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs text-primary hover:underline">Mettre à jour →</span>
+              </div>
+            </div>
+          )}
 
           {/* Quick actions */}
           <div className="flex gap-3 mb-8">
