@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user: null,
     token: null,
     mustChangePassword: false,
-    loading: true,
+    loading: false,
   });
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -64,10 +64,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [state.token, resetInactivityTimer]);
 
-  // Verify session on mount (token stored in memory only - no persistence)
-  useEffect(() => {
-    setState((s) => ({ ...s, loading: false }));
-  }, []);
 
   const login = useCallback(
     async (username: string, password: string) => {
@@ -136,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");

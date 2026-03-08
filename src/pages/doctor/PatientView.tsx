@@ -526,7 +526,7 @@ export default function PatientView() {
                       // Parse each non-empty line as a medication name
                       const lines = t.content.split("\n").map((l) => l.trim()).filter(Boolean);
                       setMedications(lines.length > 0
-                        ? lines.map((l) => ({ ...EMPTY_MED, name: l.replace(/^[•\-]\s*/, "") }))
+                        ? lines.map((l) => ({ ...EMPTY_MED, name: l.replace(/^[•-]\s*/, "") }))
                         : [{ ...EMPTY_MED }]
                       );
                     }

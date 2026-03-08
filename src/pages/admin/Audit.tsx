@@ -80,7 +80,7 @@ export default function AuditPage() {
     } finally {
       setLoading(false);
     }
-  }, [filters, page]);
+  }, [filters, page, token]);
 
   useEffect(() => {
     load();

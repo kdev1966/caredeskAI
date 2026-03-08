@@ -77,8 +77,9 @@ export function MainLayout() {
   }, [isServerMode]);
 
   useEffect(() => {
-    loadServerInfo();
     if (!isServerMode) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadServerInfo();
     const id = setInterval(loadServerInfo, 30_000);
     return () => clearInterval(id);
   }, [isServerMode, loadServerInfo]);

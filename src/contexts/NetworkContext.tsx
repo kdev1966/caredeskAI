@@ -29,7 +29,9 @@ export function NetworkProvider({ children }: { children: React.ReactNode }): Re
   }, []);
 
   useEffect(() => {
-    loadConfig();
+    // Load network config on mount — setState via loadConfig is intentional
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadConfig();
   }, [loadConfig]);
 
   const isClientMode = config?.mode === "client";
@@ -62,6 +64,7 @@ export function NetworkProvider({ children }: { children: React.ReactNode }): Re
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useNetwork(): NetworkContextType {
   const ctx = useContext(NetworkContext);
   if (!ctx) throw new Error("useNetwork must be used within NetworkProvider");

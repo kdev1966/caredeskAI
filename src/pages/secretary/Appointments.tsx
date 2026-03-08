@@ -73,7 +73,7 @@ export default function AppointmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, currentDate]);
+  }, [viewMode, currentDate, weekStart]);
 
   useEffect(() => {
     loadAppointments();
@@ -466,6 +466,7 @@ function AppointmentFormDialog({
         }
       })
       .catch((err) => { console.error(err); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selectPatient = (p: Patient) => {

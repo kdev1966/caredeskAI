@@ -126,7 +126,7 @@ export default function AdminDashboard() {
     }
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [token]);
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
