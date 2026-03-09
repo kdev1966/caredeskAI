@@ -1,5 +1,5 @@
 export type PaymentMethod = "cash" | "card" | "check" | "transfer";
-export type PaymentStatus = "paid" | "pending" | "cancelled";
+export type PaymentStatus = "paid" | "pending" | "cancelled" | "refunded";
 
 export interface Payment {
   id: number;

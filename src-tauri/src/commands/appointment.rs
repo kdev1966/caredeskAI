@@ -1,4 +1,4 @@
-use crate::commands::auth::validate_session_token;
+use crate::commands::auth::{validate_session_token, require_role};
 use crate::db::DbState;
 use crate::models::appointment::*;
 use crate::models::auth::SessionStore;
@@ -23,17 +23,19 @@ fn row_to_appointment(row: &rusqlite::Row) -> rusqlite::Result<Appointment> {
         appointment_type: row.get(6)?,
         status: row.get(7)?,
         fee: row.get(8)?,
-        notes: row.get(9)?,
-        created_at: row.get(10)?,
-        updated_at: row.get(11)?,
-        deleted_at: row.get(12)?,
-        patient_name: row.get(13)?,
-        insurance_type: row.get(14)?,
+        reason: row.get(9)?,
+        notes: row.get(10)?,
+        arrived_at: row.get(11)?,
+        created_at: row.get(12)?,
+        updated_at: row.get(13)?,
+        deleted_at: row.get(14)?,
+        patient_name: row.get(15)?,
+        insurance_type: row.get(16)?,
     })
 }
 
 const SELECT_APPOINTMENT: &str =
-    "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.notes, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name, p.insurance_type FROM appointment a LEFT JOIN patient p ON p.id = a.patient_id";
+    "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.reason, a.notes, a.arrived_at, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name, p.insurance_type FROM appointment a LEFT JOIN patient p ON p.id = a.patient_id";
 
 fn check_conflict(
     db: &rusqlite::Connection,
@@ -95,11 +97,11 @@ pub fn create_appointment(
     let fee = data.fee.unwrap_or_else(|| get_suggested_fee(&db, data.patient_id));
 
     db.execute(
-        "INSERT INTO appointment (patient_id, doctor_id, date, start_time, end_time, type, fee, notes)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO appointment (patient_id, doctor_id, date, start_time, end_time, type, fee, reason, notes)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         rusqlite::params![
             data.patient_id, data.doctor_id, data.date,
-            data.start_time, data.end_time, apt_type, fee, data.notes
+            data.start_time, data.end_time, apt_type, fee, data.reason, data.notes
         ],
     )
     .map_err(|e| e.to_string())?;
@@ -147,14 +149,15 @@ pub fn update_appointment(
     check_conflict(&db, doctor_id, date, start_time, end_time, Some(id))?;
 
     db.execute(
-        "UPDATE appointment SET patient_id = ?1, doctor_id = ?2, date = ?3, start_time = ?4, end_time = ?5, type = ?6, status = ?7, fee = ?8, notes = ?9, updated_at = datetime('now') WHERE id = ?10",
+        "UPDATE appointment SET patient_id = ?1, doctor_id = ?2, date = ?3, start_time = ?4, end_time = ?5, type = ?6, status = ?7, fee = ?8, reason = ?9, notes = ?10, updated_at = datetime('now') WHERE id = ?11",
         rusqlite::params![
             data.patient_id.unwrap_or(current.patient_id),
             doctor_id, date, start_time, end_time,
             data.appointment_type.as_deref().unwrap_or(&current.appointment_type),
             data.status.as_deref().unwrap_or(&current.status),
             data.fee.unwrap_or(current.fee),
-            data.notes.or(current.notes),
+            data.reason.as_deref().or(current.reason.as_deref()),
+            data.notes.as_deref().or(current.notes.as_deref()),
             id
         ],
     )
@@ -194,18 +197,26 @@ pub fn update_appointment_status(
 ) -> Result<Appointment, String> {
     let session = validate_session_token(&session_store, &token)?;
     let user_id = session.user_id;
-    let valid = ["pending", "confirmed", "cancelled", "completed", "no_show"];
+    let valid = ["pending", "confirmed", "arrived", "in_progress", "cancelled", "completed", "no_show"];
     if !valid.contains(&status.as_str()) {
         return Err(format!("Statut invalide : {}", status));
     }
 
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
-    db.execute(
-        "UPDATE appointment SET status = ?1, updated_at = datetime('now') WHERE id = ?2",
-        rusqlite::params![status, id],
-    )
-    .map_err(|e| e.to_string())?;
+    if status == "arrived" {
+        db.execute(
+            "UPDATE appointment SET status = ?1, arrived_at = datetime('now', 'localtime'), updated_at = datetime('now') WHERE id = ?2",
+            rusqlite::params![status, id],
+        )
+        .map_err(|e| e.to_string())?;
+    } else {
+        db.execute(
+            "UPDATE appointment SET status = ?1, updated_at = datetime('now') WHERE id = ?2",
+            rusqlite::params![status, id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
 
     log_audit(&db, user_id, "status_change", id, &format!("Statut → {}", status));
 
@@ -288,7 +299,7 @@ pub fn list_appointments(
     let offset_idx = params.len();
 
     let sql = format!(
-        "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.notes, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name, p.insurance_type
+        "SELECT a.id, a.patient_id, a.doctor_id, a.date, a.start_time, a.end_time, a.type, a.status, a.fee, a.reason, a.notes, a.arrived_at, a.created_at, a.updated_at, a.deleted_at, p.last_name || ' ' || p.first_name AS patient_name, p.insurance_type
          FROM {} WHERE {} ORDER BY a.date DESC, a.start_time ASC LIMIT ?{} OFFSET ?{}",
         from_clause, where_clause, limit_idx, offset_idx
     );
@@ -363,6 +374,237 @@ pub fn check_availability(
 ) -> Result<bool, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     Ok(check_conflict(&db, doctor_id, &date, &start_time, &end_time, exclude_id).is_ok())
+}
+
+// ── Appointment reasons ─────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn list_appointment_reasons(state: State<DbState>) -> Result<Vec<AppointmentReason>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = db
+        .prepare("SELECT id, label, sort_order FROM appointment_reason ORDER BY sort_order ASC, label ASC")
+        .map_err(|e| e.to_string())?;
+    let result = stmt
+        .query_map([], |row| {
+            Ok(AppointmentReason {
+                id: row.get(0)?,
+                label: row.get(1)?,
+                sort_order: row.get(2)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn save_appointment_reasons(
+    state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
+    reasons: Vec<String>,
+) -> Result<Vec<AppointmentReason>, String> {
+    require_role(&session_store, &token, &["admin"])?;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.execute("DELETE FROM appointment_reason", []).map_err(|e| e.to_string())?;
+    for (i, label) in reasons.iter().enumerate() {
+        let trimmed = label.trim();
+        if !trimmed.is_empty() {
+            db.execute(
+                "INSERT INTO appointment_reason (label, sort_order) VALUES (?1, ?2)",
+                rusqlite::params![trimmed, i as i64],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    drop(db);
+    list_appointment_reasons(state)
+}
+
+// ── Doctor schedule ─────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn get_doctor_schedule(
+    state: State<DbState>,
+    doctor_id: i64,
+) -> Result<Vec<DoctorSchedule>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = db
+        .prepare("SELECT id, doctor_id, day_of_week, start_time, end_time, is_working FROM doctor_schedule WHERE doctor_id = ?1 ORDER BY day_of_week")
+        .map_err(|e| e.to_string())?;
+    let result = stmt
+        .query_map(rusqlite::params![doctor_id], |row| {
+            Ok(DoctorSchedule {
+                id: row.get(0)?,
+                doctor_id: row.get(1)?,
+                day_of_week: row.get(2)?,
+                start_time: row.get(3)?,
+                end_time: row.get(4)?,
+                is_working: row.get(5)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn save_doctor_schedule(
+    state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
+    doctor_id: i64,
+    schedule: Vec<SaveDoctorSchedule>,
+) -> Result<Vec<DoctorSchedule>, String> {
+    require_role(&session_store, &token, &["admin"])?;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.execute("DELETE FROM doctor_schedule WHERE doctor_id = ?1", rusqlite::params![doctor_id])
+        .map_err(|e| e.to_string())?;
+    for s in &schedule {
+        db.execute(
+            "INSERT INTO doctor_schedule (doctor_id, day_of_week, start_time, end_time, is_working) VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![doctor_id, s.day_of_week, s.start_time, s.end_time, s.is_working],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    drop(db);
+    get_doctor_schedule(state, doctor_id)
+}
+
+// ── Doctor absences ─────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn list_doctor_absences(
+    state: State<DbState>,
+    doctor_id: i64,
+) -> Result<Vec<DoctorAbsence>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = db
+        .prepare("SELECT id, doctor_id, date_from, date_to, reason FROM doctor_absence WHERE doctor_id = ?1 ORDER BY date_from DESC")
+        .map_err(|e| e.to_string())?;
+    let result = stmt
+        .query_map(rusqlite::params![doctor_id], |row| {
+            Ok(DoctorAbsence {
+                id: row.get(0)?,
+                doctor_id: row.get(1)?,
+                date_from: row.get(2)?,
+                date_to: row.get(3)?,
+                reason: row.get(4)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn create_doctor_absence(
+    state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
+    doctor_id: i64,
+    date_from: String,
+    date_to: String,
+    reason: Option<String>,
+) -> Result<DoctorAbsence, String> {
+    require_role(&session_store, &token, &["admin"])?;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.execute(
+        "INSERT INTO doctor_absence (doctor_id, date_from, date_to, reason) VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![doctor_id, date_from, date_to, reason],
+    )
+    .map_err(|e| e.to_string())?;
+    let id = db.last_insert_rowid();
+    Ok(DoctorAbsence { id, doctor_id, date_from, date_to, reason })
+}
+
+#[tauri::command]
+pub fn delete_doctor_absence(
+    state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
+    id: i64,
+) -> Result<(), String> {
+    require_role(&session_store, &token, &["admin"])?;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.execute("DELETE FROM doctor_absence WHERE id = ?1", rusqlite::params![id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// ── Recurring appointments ──────────────────────────────────────────────────
+
+#[derive(Debug, serde::Serialize)]
+pub struct RecurringResult {
+    pub created: Vec<Appointment>,
+    pub conflicts: Vec<String>,
+}
+
+#[tauri::command]
+pub fn create_recurring_appointments(
+    state: State<DbState>,
+    session_store: State<SessionStore>,
+    token: String,
+    data: CreateAppointment,
+    frequency: String,
+    occurrences: i64,
+) -> Result<RecurringResult, String> {
+    let session = validate_session_token(&session_store, &token)?;
+    let user_id = session.user_id;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+
+    let apt_type = data.appointment_type.as_deref().unwrap_or("consultation");
+    let fee = data.fee.unwrap_or_else(|| get_suggested_fee(&db, data.patient_id));
+
+    let days_interval: i64 = match frequency.as_str() {
+        "weekly" => 7,
+        "biweekly" => 14,
+        "monthly" => 30,
+        _ => return Err("Fréquence invalide. Utilisez : weekly, biweekly, monthly.".into()),
+    };
+
+    let mut created = Vec::new();
+    let mut conflicts = Vec::new();
+
+    for i in 0..occurrences {
+        // Calculate date offset
+        let date_sql = format!("SELECT date('{}', '+{} days')", data.date, i * days_interval);
+        let apt_date: String = db
+            .query_row(&date_sql, [], |row| row.get(0))
+            .map_err(|e| e.to_string())?;
+
+        if check_conflict(&db, data.doctor_id, &apt_date, &data.start_time, &data.end_time, None).is_err() {
+            conflicts.push(format!("{} à {}", apt_date, data.start_time));
+            continue;
+        }
+
+        db.execute(
+            "INSERT INTO appointment (patient_id, doctor_id, date, start_time, end_time, type, fee, reason, notes)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            rusqlite::params![
+                data.patient_id, data.doctor_id, apt_date,
+                data.start_time, data.end_time, apt_type, fee, data.reason, data.notes
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+
+        let id = db.last_insert_rowid();
+        log_audit(&db, user_id, "create", id, &format!("RDV récurrent créé le {} à {}", apt_date, data.start_time));
+
+        let apt = db
+            .query_row(
+                &format!("{} WHERE a.id = ?1", SELECT_APPOINTMENT),
+                rusqlite::params![id],
+                row_to_appointment,
+            )
+            .map_err(|e| e.to_string())?;
+        created.push(apt);
+    }
+
+    Ok(RecurringResult { created, conflicts })
 }
 
 #[cfg(test)]

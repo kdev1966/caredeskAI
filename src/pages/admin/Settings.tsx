@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format";
 import { IS_PRO } from "@/lib/edition";
 import { CabinetTab } from "@/components/settings/CabinetTab";
 import { BackupsTab } from "@/components/settings/BackupsTab";
+import { ScheduleTab, ReasonsTab } from "@/components/settings/ScheduleTab";
 import type { User, CreateUser, UpdateUser } from "@/types/user";
 import type { NetworkConfig, ServerStatus } from "@/types/network";
 
@@ -759,7 +760,7 @@ function NetworkTab() {
 
 // ─── Main Settings page ───────────────────────────────────────────────────────
 
-type Tab = "cabinet" | "backups" | "users" | "network" | "medications";
+type Tab = "cabinet" | "backups" | "users" | "schedule" | "reasons" | "network" | "medications";
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("cabinet");
@@ -768,6 +769,8 @@ export default function SettingsPage() {
     { key: "cabinet", label: "Paramètres cabinet" },
     { key: "backups", label: "Sauvegardes" },
     { key: "users", label: "Utilisateurs" },
+    { key: "schedule", label: "Plages horaires" },
+    { key: "reasons", label: "Motifs RDV" },
     ...(IS_PRO ? [{ key: "network" as Tab, label: "Réseau" }] : []),
     ...(IS_PRO ? [{ key: "medications" as Tab, label: "Médicaments" }] : []),
   ];
@@ -796,6 +799,8 @@ export default function SettingsPage() {
       {tab === "cabinet" && <CabinetTab />}
       {tab === "backups" && <BackupsTab />}
       {tab === "users" && <UsersTab />}
+      {tab === "schedule" && <ScheduleTab />}
+      {tab === "reasons" && <ReasonsTab />}
       {tab === "network" && <NetworkTab />}
       {tab === "medications" && <MedicationsTab />}
     </div>

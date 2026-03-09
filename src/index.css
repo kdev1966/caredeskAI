@@ -23,3 +23,12 @@ body {
   background-color: var(--color-background);
   color: var(--color-foreground);
 }
+
+@media print {
+  body { background: white; }
+  .print\:hidden { display: none !important; }
+  .print\:p-0 { padding: 0 !important; }
+  .print\:overflow-visible { overflow: visible !important; }
+  .print\:max-w-none { max-width: none !important; }
+  .print\:mt-12 { margin-top: 3rem !important; }
+}

@@ -19,7 +19,7 @@ pub fn get_cnam_report(state: State<DbState>, month: String) -> Result<Vec<CnamR
          LEFT JOIN appointment a ON a.id = pay.appointment_id
          WHERE pay.is_cnam = 1
            AND strftime('%Y-%m', COALESCE(pay.paid_at, pay.created_at)) = ?1
-           AND pay.status != 'cancelled'
+           AND pay.status NOT IN ('cancelled', 'refunded')
          ORDER BY date ASC",
     ).map_err(|e| e.to_string())?;
 
@@ -303,6 +303,24 @@ pub fn mark_cnam_paid(state: State<DbState>, session_store: State<SessionStore>,
 pub fn update_payment(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64, data: UpdatePayment) -> Result<Payment, String> {
     validate_session_token(&session_store, &token)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
+
+    // Check current status — only 'pending' payments can be edited freely
+    let current_status: String = db
+        .query_row("SELECT status FROM payment WHERE id = ?1", rusqlite::params![id], |row| row.get(0))
+        .map_err(|_| "Paiement introuvable".to_string())?;
+
+    if current_status == "paid" || current_status == "refunded" || current_status == "cancelled" {
+        return Err(format!(
+            "Ce paiement est verrouillé (statut : {}). Seuls les paiements en attente peuvent être modifiés.",
+            match current_status.as_str() {
+                "paid" => "payé",
+                "refunded" => "remboursé",
+                "cancelled" => "annulé",
+                _ => &current_status,
+            }
+        ));
+    }
+
     let rows = db
         .execute(
             "UPDATE payment SET amount = ?1, method = ?2, status = ?3, is_cnam = ?4, cnam_amount = ?5, notes = ?6 WHERE id = ?7",
@@ -313,6 +331,54 @@ pub fn update_payment(state: State<DbState>, session_store: State<SessionStore>,
     if rows == 0 {
         return Err("Paiement introuvable".to_string());
     }
+
+    db.query_row(
+        &format!("{} WHERE py.id = ?1", SELECT_PAYMENT),
+        rusqlite::params![id],
+        row_to_payment,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn refund_payment(state: State<DbState>, session_store: State<SessionStore>, token: String, id: i64) -> Result<Payment, String> {
+    validate_session_token(&session_store, &token)?;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+
+    // 1. Verify payment exists and is 'paid'
+    let (current_status, appointment_id): (String, Option<i64>) = db
+        .query_row(
+            "SELECT status, appointment_id FROM payment WHERE id = ?1",
+            rusqlite::params![id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(|_| "Paiement introuvable".to_string())?;
+
+    if current_status != "paid" {
+        return Err("Seul un paiement avec le statut « payé » peut être remboursé.".to_string());
+    }
+
+    // 2. If linked to an appointment, verify the appointment is NOT completed/in_progress
+    if let Some(apt_id) = appointment_id {
+        let apt_status: String = db
+            .query_row(
+                "SELECT status FROM appointment WHERE id = ?1",
+                rusqlite::params![apt_id],
+                |row| row.get(0),
+            )
+            .unwrap_or_else(|_| "unknown".to_string());
+
+        if apt_status == "completed" || apt_status == "in_progress" {
+            return Err("Impossible de rembourser : la consultation est déjà en cours ou terminée.".to_string());
+        }
+    }
+
+    // 3. Set status to 'refunded'
+    db.execute(
+        "UPDATE payment SET status = 'refunded' WHERE id = ?1",
+        rusqlite::params![id],
+    )
+    .map_err(|e| e.to_string())?;
 
     db.query_row(
         &format!("{} WHERE py.id = ?1", SELECT_PAYMENT),

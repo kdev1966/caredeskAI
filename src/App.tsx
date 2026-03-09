@@ -12,6 +12,7 @@ import SecretaryDashboard from "@/pages/secretary/Dashboard";
 import PatientsPage from "@/pages/secretary/Patients";
 import AppointmentsPage from "@/pages/secretary/Appointments";
 import PaymentsPage from "@/pages/secretary/Payments";
+import WaitingRoomPage from "@/pages/secretary/WaitingRoom";
 
 // Pro-only pages (lazy loaded — tree-shaken in Lite build)
 const DoctorDashboard = IS_PRO ? lazy(() => import("@/pages/doctor/Dashboard")) : () => null;
@@ -80,6 +81,7 @@ function AppRoutes() {
           {/* Secretary routes */}
           <Route path="patients" element={isSecretary ? <PatientsPage /> : <Navigate to="/dashboard" replace />} />
           <Route path="appointments" element={isSecretary ? <AppointmentsPage /> : <Navigate to="/dashboard" replace />} />
+          <Route path="waiting-room" element={isSecretary ? <WaitingRoomPage /> : <Navigate to="/dashboard" replace />} />
           <Route path="payments" element={isSecretary ? <PaymentsPage /> : <Navigate to="/dashboard" replace />} />
 
           {/* Admin routes (both editions) */}

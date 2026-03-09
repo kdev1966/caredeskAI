@@ -129,6 +129,142 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
         ").expect("CNAM migration v0.3 failed");
     }
 
+    // v0.5 : motif de consultation + salle d'attente + plages horaires
+    let _ = conn.execute("ALTER TABLE appointment ADD COLUMN reason TEXT", []);
+    let _ = conn.execute("ALTER TABLE appointment ADD COLUMN arrived_at TEXT", []);
+
+    // Rebuild appointment table to update CHECK constraint (add arrived/in_progress statuses)
+    let needs_apt_rebuild: bool = conn
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='appointment'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .map(|sql| !sql.contains("'arrived'"))
+        .unwrap_or(false);
+
+    if needs_apt_rebuild {
+        conn.execute_batch("
+            PRAGMA foreign_keys = OFF;
+
+            CREATE TABLE appointment_v2 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id INTEGER NOT NULL REFERENCES patient(id),
+                doctor_id INTEGER NOT NULL REFERENCES user(id),
+                date TEXT NOT NULL,
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                type TEXT NOT NULL DEFAULT 'consultation' CHECK(type IN ('consultation', 'control', 'follow_up', 'emergency')),
+                status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'arrived', 'in_progress', 'cancelled', 'completed', 'no_show')),
+                fee REAL DEFAULT 0.0,
+                reason TEXT,
+                notes TEXT,
+                arrived_at TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                deleted_at TEXT
+            );
+
+            INSERT INTO appointment_v2
+                SELECT id, patient_id, doctor_id, date, start_time, end_time, type, status,
+                       fee, reason, notes, arrived_at, created_at, updated_at, deleted_at
+                FROM appointment;
+
+            DROP TABLE appointment;
+            ALTER TABLE appointment_v2 RENAME TO appointment;
+
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_appointment_conflict
+                ON appointment(doctor_id, date, start_time)
+                WHERE deleted_at IS NULL AND status != 'cancelled';
+
+            PRAGMA foreign_keys = ON;
+        ").expect("Appointment status migration v0.5 failed");
+    }
+
+    // Table des motifs prédéfinis
+    conn.execute_batch("
+        CREATE TABLE IF NOT EXISTS appointment_reason (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            label TEXT NOT NULL UNIQUE,
+            sort_order INTEGER NOT NULL DEFAULT 0
+        );
+
+        -- Seed default reasons if table is empty
+        INSERT OR IGNORE INTO appointment_reason (label, sort_order) VALUES
+            ('Première consultation', 1),
+            ('Consultation de suivi', 2),
+            ('Contrôle', 3),
+            ('Renouvellement ordonnance', 4),
+            ('Certificat médical', 5),
+            ('Urgence', 6);
+    ").expect("Failed to create appointment_reason table");
+
+    // Table des plages horaires par médecin
+    conn.execute_batch("
+        CREATE TABLE IF NOT EXISTS doctor_schedule (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doctor_id INTEGER NOT NULL REFERENCES user(id),
+            day_of_week INTEGER NOT NULL CHECK(day_of_week BETWEEN 0 AND 6),
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            is_working INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(doctor_id, day_of_week)
+        );
+
+        CREATE TABLE IF NOT EXISTS doctor_absence (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doctor_id INTEGER NOT NULL REFERENCES user(id),
+            date_from TEXT NOT NULL,
+            date_to TEXT NOT NULL,
+            reason TEXT
+        );
+    ").expect("Failed to create doctor_schedule tables");
+
+    // v0.6 : ajout statut 'refunded' aux paiements (remboursement patient)
+    let needs_payment_rebuild: bool = conn
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='payment'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .map(|sql| !sql.contains("'refunded'"))
+        .unwrap_or(false);
+
+    if needs_payment_rebuild {
+        conn.execute_batch("
+            PRAGMA foreign_keys = OFF;
+
+            DROP TABLE IF EXISTS payment_v2;
+
+            CREATE TABLE payment_v2 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id INTEGER NOT NULL REFERENCES patient(id),
+                consultation_id INTEGER REFERENCES consultation(id),
+                appointment_id INTEGER REFERENCES appointment(id),
+                amount REAL NOT NULL,
+                method TEXT NOT NULL DEFAULT 'cash' CHECK(method IN ('cash', 'card', 'check', 'transfer')),
+                is_cnam INTEGER NOT NULL DEFAULT 0,
+                cnam_amount REAL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'paid' CHECK(status IN ('paid', 'pending', 'cancelled', 'refunded')),
+                notes TEXT,
+                paid_at TEXT NOT NULL DEFAULT (datetime('now')),
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                cnam_paid_at TEXT
+            );
+
+            INSERT INTO payment_v2
+                SELECT id, patient_id, consultation_id, appointment_id, amount, method, is_cnam, cnam_amount, status, notes, paid_at, created_at, cnam_paid_at
+                FROM payment;
+
+            DROP TABLE payment;
+            ALTER TABLE payment_v2 RENAME TO payment;
+
+            CREATE INDEX IF NOT EXISTS idx_payment_paid_at ON payment(paid_at);
+
+            PRAGMA foreign_keys = ON;
+        ").expect("Payment status migration v0.6 failed");
+    }
+
     // ── Performance indexes ──────────────────────────────────────────────────────
     conn.execute_batch("
         CREATE INDEX IF NOT EXISTS idx_patient_deleted_at ON patient(deleted_at);

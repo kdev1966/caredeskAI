@@ -6,11 +6,14 @@ const statusStyles: Record<string, string> = {
   // Appointment statuses
   pending: "bg-yellow-100 text-yellow-800",
   confirmed: "bg-blue-100 text-blue-800",
+  arrived: "bg-orange-100 text-orange-800",
+  in_progress: "bg-purple-100 text-purple-800",
   completed: "bg-green-100 text-green-800",
   cancelled: "bg-red-100 text-red-800",
   no_show: "bg-gray-100 text-gray-600",
   // Payment statuses
   paid: "bg-green-100 text-green-800",
+  refunded: "bg-orange-100 text-orange-800",
   // Insurance
   private: "bg-gray-100 text-gray-700",
   cnam_public: "bg-blue-100 text-blue-700",
@@ -21,10 +24,13 @@ const statusStyles: Record<string, string> = {
 const statusLabels: Record<string, string> = {
   pending: "En attente",
   confirmed: "Confirmé",
+  arrived: "Arrivé",
+  in_progress: "En consultation",
   completed: "Terminé",
   cancelled: "Annulé",
   no_show: "Absent",
   paid: "Payé",
+  refunded: "Remboursé",
   private: "Privé",
   cnam_public: "Filière Publique",
   cnam_famille: "Médecin de Famille",

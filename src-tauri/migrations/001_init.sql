@@ -66,9 +66,11 @@ CREATE TABLE IF NOT EXISTS appointment (
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
     type TEXT NOT NULL DEFAULT 'consultation' CHECK(type IN ('consultation', 'control', 'follow_up', 'emergency')),
-    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'cancelled', 'completed', 'no_show')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'arrived', 'in_progress', 'cancelled', 'completed', 'no_show')),
     fee REAL DEFAULT 0.0,
+    reason TEXT,
     notes TEXT,
+    arrived_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     deleted_at TEXT
@@ -193,4 +195,39 @@ CREATE TABLE IF NOT EXISTS prescription_template (
     content TEXT NOT NULL,
     doctor_id INTEGER NOT NULL REFERENCES user(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Motifs de consultation prédéfinis
+CREATE TABLE IF NOT EXISTS appointment_reason (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL UNIQUE,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT OR IGNORE INTO appointment_reason (label, sort_order) VALUES
+    ('Première consultation', 1),
+    ('Consultation de suivi', 2),
+    ('Contrôle', 3),
+    ('Renouvellement ordonnance', 4),
+    ('Certificat médical', 5),
+    ('Urgence', 6);
+
+-- Plages horaires par médecin
+CREATE TABLE IF NOT EXISTS doctor_schedule (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doctor_id INTEGER NOT NULL REFERENCES user(id),
+    day_of_week INTEGER NOT NULL CHECK(day_of_week BETWEEN 0 AND 6),
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    is_working INTEGER NOT NULL DEFAULT 1,
+    UNIQUE(doctor_id, day_of_week)
+);
+
+-- Absences / congés médecin
+CREATE TABLE IF NOT EXISTS doctor_absence (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doctor_id INTEGER NOT NULL REFERENCES user(id),
+    date_from TEXT NOT NULL,
+    date_to TEXT NOT NULL,
+    reason TEXT
 );

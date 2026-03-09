@@ -130,6 +130,7 @@ export default function PaymentsPage() {
           <option value="paid">Payé</option>
           <option value="pending">En attente</option>
           <option value="cancelled">Annulé</option>
+          <option value="refunded">Remboursé</option>
         </select>
         {(filterDate || filterStatus) && (
           <button
@@ -243,6 +244,7 @@ const STATUS_LABELS_FR: Record<string, string> = {
   paid: "Payé",
   pending: "En attente",
   cancelled: "Annulé",
+  refunded: "Remboursé",
 };
 
 function RapportCnamModal({ onClose }: { onClose: () => void }) {
@@ -618,6 +620,13 @@ function PaymentEditDialog({
 }) {
   const { token } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [refunding, setRefunding] = useState(false);
+
+  // Locked = paid, refunded, or cancelled — only pending can be edited
+  const isLocked = payment.status === "paid" || payment.status === "refunded" || payment.status === "cancelled";
+  // Can refund = paid + appointment not yet completed
+  const canRefund = payment.status === "paid";
+
   const [form, setForm] = useState({
     amount: payment.amount.toString(),
     method: payment.method as PaymentMethod,
@@ -634,6 +643,7 @@ function PaymentEditDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLocked) return;
     setLoading(true);
     try {
       await invoke("update_payment", {
@@ -657,28 +667,56 @@ function PaymentEditDialog({
     }
   };
 
+  const handleRefund = async () => {
+    setRefunding(true);
+    try {
+      await invoke("refund_payment", { token, id: payment.id });
+      toast.success("Paiement remboursé.");
+      onSaved();
+    } catch (err) {
+      toast.error(String(err));
+    } finally {
+      setRefunding(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-background rounded-lg border border-border shadow-lg w-full max-w-md mx-4">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div>
-            <h2 className="font-semibold">Modifier le paiement</h2>
+            <h2 className="font-semibold">
+              {isLocked ? "Détails du paiement" : "Modifier le paiement"}
+            </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {payment.patient_name ?? `Patient #${payment.patient_id}`} — {formatDate(payment.paid_at.slice(0, 10))}
             </p>
           </div>
           <button onClick={onClose}><X className="w-4 h-4 text-muted-foreground" /></button>
         </div>
+
+        {isLocked && (
+          <div className={`mx-4 mt-4 px-3 py-2 rounded-md text-xs ${
+            payment.status === "paid" ? "bg-green-50 text-green-700 border border-green-200" :
+            payment.status === "refunded" ? "bg-orange-50 text-orange-700 border border-orange-200" :
+            "bg-red-50 text-red-700 border border-red-200"
+          }`}>
+            {payment.status === "paid" && "Ce paiement est encaissé et verrouillé. Seul un remboursement est possible si la consultation n'a pas eu lieu."}
+            {payment.status === "refunded" && "Ce paiement a été remboursé au patient."}
+            {payment.status === "cancelled" && "Ce paiement a été annulé."}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="p-4 space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Montant (TND) *</label>
-              <input type="number" step="0.001" className={inputClass} value={form.amount} onChange={set("amount")} required />
+              <input type="number" step="0.001" className={inputClass} value={form.amount} onChange={set("amount")} required disabled={isLocked} />
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Méthode</label>
-              <select className={inputClass} value={form.method} onChange={set("method")}>
+              <select className={inputClass} value={form.method} onChange={set("method")} disabled={isLocked}>
                 <option value="cash">Espèces</option>
                 <option value="card">Carte</option>
                 <option value="check">Chèque</option>
@@ -689,19 +727,34 @@ function PaymentEditDialog({
 
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">Statut</label>
-            <select className={inputClass} value={form.status} onChange={set("status")}>
-              <option value="paid">Payé</option>
-              <option value="pending">En attente</option>
-              <option value="cancelled">Annulé</option>
-            </select>
+            {isLocked ? (
+              <div className="px-3 py-1.5 border border-border rounded-md bg-muted/50 text-sm">
+                <StatusBadge status={payment.status} />
+              </div>
+            ) : (
+              <select className={inputClass} value={form.status} onChange={set("status")}>
+                <option value="paid">Payé</option>
+                <option value="pending">En attente</option>
+                <option value="cancelled">Annulé</option>
+              </select>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="edit_is_cnam" checked={form.is_cnam} onChange={set("is_cnam")} className="rounded" />
-            <label htmlFor="edit_is_cnam" className="text-sm">Prise en charge CNAM</label>
-          </div>
+          {!isLocked && (
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="edit_is_cnam" checked={form.is_cnam} onChange={set("is_cnam")} className="rounded" />
+              <label htmlFor="edit_is_cnam" className="text-sm">Prise en charge CNAM</label>
+            </div>
+          )}
 
-          {form.is_cnam && (
+          {isLocked && payment.is_cnam && (
+            <div className="flex items-center gap-2 text-sm text-blue-700">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Prise en charge CNAM — Part CNAM : {formatTND(payment.cnam_amount)}
+            </div>
+          )}
+
+          {!isLocked && form.is_cnam && (
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Part CNAM (TND)</label>
               <input type="number" step="0.001" className={inputClass} value={form.cnam_amount} onChange={set("cnam_amount")} placeholder="0.000" />
@@ -710,20 +763,36 @@ function PaymentEditDialog({
 
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
-            <input className={inputClass} value={form.notes} onChange={set("notes")} />
+            <input className={inputClass} value={form.notes} onChange={set("notes")} disabled={isLocked} />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm border border-border rounded-md hover:bg-muted">
-              Annuler
-            </button>
-            <button
-              type="submit"
-              disabled={loading || !form.amount}
-              className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
-            >
-              {loading ? "..." : "Enregistrer"}
-            </button>
+          <div className="flex justify-between gap-2 pt-2 border-t border-border">
+            <div>
+              {canRefund && (
+                <button
+                  type="button"
+                  onClick={handleRefund}
+                  disabled={refunding}
+                  className="px-4 py-2 text-sm text-orange-700 border border-orange-300 rounded-md hover:bg-orange-50 disabled:opacity-50"
+                >
+                  {refunding ? "..." : "Rembourser"}
+                </button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={onClose} className="px-4 py-2 text-sm border border-border rounded-md hover:bg-muted">
+                Fermer
+              </button>
+              {!isLocked && (
+                <button
+                  type="submit"
+                  disabled={loading || !form.amount}
+                  className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {loading ? "..." : "Enregistrer"}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </div>

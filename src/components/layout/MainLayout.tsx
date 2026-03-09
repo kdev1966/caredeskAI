@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Stethoscope,
   ClipboardList,
+  Armchair,
   FileText,
   Wifi,
   WifiOff,
@@ -30,6 +31,7 @@ const navItems: Record<string, NavItem[]> = {
     { to: "/dashboard", icon: Home, label: "Tableau de bord" },
     { to: "/patients", icon: Users, label: "Patients" },
     { to: "/appointments", icon: Calendar, label: "Rendez-vous" },
+    { to: "/waiting-room", icon: Armchair, label: "Salle d'attente" },
     { to: "/payments", icon: CreditCard, label: "Paiements" },
   ],
   admin: [
