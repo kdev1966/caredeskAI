@@ -21,6 +21,7 @@ pub struct MedicationsInfo {
     pub source: Option<String>,
 }
 
+#[cfg(feature = "pro")]
 #[derive(Debug, Serialize, Clone)]
 pub struct ImportResult {
     pub count: i64,
