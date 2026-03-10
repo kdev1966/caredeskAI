@@ -87,7 +87,7 @@ export function MainLayout() {
   }, [isServerMode, loadServerInfo]);
 
   const items = navItems[user?.role ?? "secretary"] ?? navItems.secretary;
-  const logoSrc = IS_PRO ? "/logo-pro.png" : "/logo-lite.png";
+  const logoSrc = IS_PRO ? "/logo-pro.png" : "/logo.png";
 
   return (
     <div className="flex h-screen bg-muted overflow-hidden">

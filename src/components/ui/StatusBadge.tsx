@@ -16,6 +16,7 @@ const statusStyles: Record<string, string> = {
   refunded: "bg-orange-100 text-orange-800",
   // Insurance
   private: "bg-gray-100 text-gray-700",
+  cnam_general: "bg-teal-100 text-teal-700",
   cnam_public: "bg-blue-100 text-blue-700",
   cnam_famille: "bg-yellow-100 text-yellow-800",
   cnam_remboursement: "bg-purple-100 text-purple-700",
@@ -32,6 +33,7 @@ const statusLabels: Record<string, string> = {
   paid: "Payé",
   refunded: "Remboursé",
   private: "Privé",
+  cnam_general: "Avec CNAM",
   cnam_public: "Filière Publique",
   cnam_famille: "Médecin de Famille",
   cnam_remboursement: "Remboursement",

@@ -111,7 +111,7 @@ export default function PatientsPage() {
       </div>
 
       <SearchInput
-        placeholder="Rechercher par nom, CIN, téléphone, ref..."
+        placeholder="Nom, CIN, tél, fiche… ou date naissance (1980 / 25/12 / 25/12/1980)"
         onSearch={handleSearch}
         className="mb-4 max-w-md"
       />
@@ -121,8 +121,7 @@ export default function PatientsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-muted-foreground text-xs border-b border-border bg-muted/50">
-                <th className="text-left px-4 py-2.5">Réf.</th>
-                <th className="text-left px-4 py-2.5">CIN</th>
+                <th className="text-left px-4 py-2.5">N° Fiche</th>
                 <th className="text-left px-4 py-2.5">Nom</th>
                 <th className="text-left px-4 py-2.5">Prénom</th>
                 <th className="text-left px-4 py-2.5">Téléphone</th>
@@ -134,21 +133,20 @@ export default function PatientsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-8 text-muted-foreground">
+                  <td colSpan={7} className="text-center py-8 text-muted-foreground">
                     Chargement...
                   </td>
                 </tr>
               ) : patients.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-8 text-muted-foreground">
+                  <td colSpan={7} className="text-center py-8 text-muted-foreground">
                     {searchQuery ? "Aucun résultat." : "Aucun patient enregistré."}
                   </td>
                 </tr>
               ) : (
                 patients.map((p) => (
                   <tr key={p.id} className="border-b border-border last:border-0 hover:bg-muted/30">
-                    <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{p.ref_number}</td>
-                    <td className="px-4 py-2.5">{p.cin ?? "—"}</td>
+                    <td className="px-4 py-2.5 font-mono text-sm font-bold">{p.file_number ?? "—"}</td>
                     <td className="px-4 py-2.5 font-medium">{p.last_name}</td>
                     <td className="px-4 py-2.5">{p.first_name}</td>
                     <td className="px-4 py-2.5">{p.phone ?? "—"}</td>
@@ -261,11 +259,10 @@ function PatientFormDialog({ patient, token, onClose, onSaved }: PatientFormDial
   const [dupChecked, setDupChecked] = useState(false);
 
   const [form, setForm] = useState({
+    file_number: patient?.file_number ?? "",
     cin: patient?.cin ?? "",
     first_name: patient?.first_name ?? "",
     last_name: patient?.last_name ?? "",
-    first_name_ar: patient?.first_name_ar ?? "",
-    last_name_ar: patient?.last_name_ar ?? "",
     birth_date: patient?.birth_date ?? "",
     gender: patient?.gender ?? "",
     phone: patient?.phone ?? "",
@@ -279,6 +276,31 @@ function PatientFormDialog({ patient, token, onClose, onSaved }: PatientFormDial
   const set = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
 
+  const [insuranceOpts, setInsuranceOpts] = useState<string[]>([
+    "private", "cnam_general", "cnam_public", "cnam_famille", "cnam_remboursement"
+  ]);
+
+  useEffect(() => {
+    invoke<import("@/types/cabinet").CabinetSettings>("get_cabinet_settings")
+      .then((s) => {
+        try {
+          setInsuranceOpts(JSON.parse(s.insurance_options));
+        } catch {
+          // keep defaults
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const formatFileNumber = () => {
+    const val = form.file_number.trim();
+    if (!val) return;
+    const match = val.match(/^(\d+)\/(\d{4})$/);
+    if (match) {
+      setForm((f) => ({ ...f, file_number: `${match[1].padStart(5, "0")}/${match[2]}` }));
+    }
+  };
+
   const checkDuplicate = async () => {
     if (!form.first_name || !form.last_name) return;
     const dups = await invoke<Patient[]>("check_duplicate", {
@@ -291,7 +313,7 @@ function PatientFormDialog({ patient, token, onClose, onSaved }: PatientFormDial
     setDupChecked(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!dupChecked && !isEdit) {
       await checkDuplicate();
@@ -299,18 +321,17 @@ function PatientFormDialog({ patient, token, onClose, onSaved }: PatientFormDial
     setLoading(true);
     try {
       const data: CreatePatient | UpdatePatient = {
+        file_number: form.file_number || undefined,
         cin: form.cin || undefined,
         first_name: form.first_name,
         last_name: form.last_name,
-        first_name_ar: form.first_name_ar || undefined,
-        last_name_ar: form.last_name_ar || undefined,
         birth_date: form.birth_date || undefined,
         gender: (form.gender as "M" | "F") || undefined,
         phone: form.phone || undefined,
         email: form.email || undefined,
         address: form.address || undefined,
         blood_type: form.blood_type || undefined,
-        insurance_type: form.insurance_type as "private" | "cnam_public" | "cnam_famille" | "cnam_remboursement",
+        insurance_type: form.insurance_type as "private" | "cnam_general" | "cnam_public" | "cnam_famille" | "cnam_remboursement",
         cnam_number: form.cnam_number || undefined,
       };
 
@@ -359,11 +380,15 @@ function PatientFormDialog({ patient, token, onClose, onSaved }: PatientFormDial
             <FormField label="Prénom *">
               <input className={inputClass} value={form.first_name} onChange={set("first_name")} required onBlur={() => setDupChecked(false)} />
             </FormField>
-            <FormField label="Nom (arabe)">
-              <input className={inputClass} value={form.last_name_ar} onChange={set("last_name_ar")} dir="rtl" />
-            </FormField>
-            <FormField label="Prénom (arabe)">
-              <input className={inputClass} value={form.first_name_ar} onChange={set("first_name_ar")} dir="rtl" />
+            <FormField label="N° Fiche Patient">
+              <input
+                className={inputClass}
+                value={form.file_number}
+                onChange={set("file_number")}
+                onBlur={formatFileNumber}
+                placeholder="1234/2026"
+                title="Format : 5 chiffres / année — ex: 1234/2026 → 01234/2026"
+              />
             </FormField>
             <FormField label="CIN (8 chiffres)">
               <input className={inputClass} value={form.cin} onChange={set("cin")} maxLength={8} pattern="\d{8}" />
@@ -394,10 +419,17 @@ function PatientFormDialog({ patient, token, onClose, onSaved }: PatientFormDial
             </FormField>
             <FormField label="Assurance">
               <select className={inputClass} value={form.insurance_type} onChange={set("insurance_type")}>
-                <option value="private">Privé (sans CNAM)</option>
-                <option value="cnam_public">Filière Publique (Carnet Bleu)</option>
-                <option value="cnam_famille">Médecin de Famille (Carnet Jaune)</option>
-                <option value="cnam_remboursement">Remboursement (Carnet Vert)</option>
+                {([
+                  ["private", "Sans CNAM"],
+                  ["cnam_general", "Avec CNAM"],
+                  ["cnam_public", "Filière Publique (Carnet Bleu)"],
+                  ["cnam_famille", "Médecin de Famille (Carnet Jaune)"],
+                  ["cnam_remboursement", "Remboursement (Carnet Vert)"],
+                ] as [string, string][])
+                  .filter(([type]) => insuranceOpts.includes(type))
+                  .map(([type, label]) => (
+                    <option key={type} value={type}>{label}</option>
+                  ))}
               </select>
             </FormField>
             {form.insurance_type !== "private" && (
@@ -443,6 +475,7 @@ function PatientDetailDialog({ detail, onClose }: { detail: PatientWithDetails; 
         </div>
         <div className="p-4 space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-2">
+            {patient.file_number && <Detail label="N° Fiche Patient" value={patient.file_number} />}
             <Detail label="CIN" value={patient.cin} />
             <Detail label="Date de naissance" value={formatDate(patient.birth_date)} />
             <Detail label="Sexe" value={patient.gender === "M" ? "Masculin" : patient.gender === "F" ? "Féminin" : "—"} />

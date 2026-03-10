@@ -39,6 +39,18 @@ export interface UpdatePayment {
   notes?: string | null;
 }
 
+export interface MonthlyReportLine {
+  date: string | null;
+  patient_name: string | null;
+  amount: number;
+  method: string;
+  is_cnam: boolean;
+  cnam_amount: number;
+  patient_share: number;
+  status: string;
+  notes: string | null;
+}
+
 export interface CnamReportLine {
   date: string | null;
   patient_name: string | null;

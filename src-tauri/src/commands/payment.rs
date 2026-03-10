@@ -6,6 +6,41 @@ use crate::models::patient::PaginatedResponse;
 use tauri::State;
 
 #[tauri::command]
+pub fn get_monthly_report(state: State<DbState>, month: String) -> Result<Vec<MonthlyReportLine>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = db.prepare(
+        "SELECT COALESCE(a.date, strftime('%Y-%m-%d', pay.paid_at)) AS date,
+                p.last_name || ' ' || p.first_name AS patient_name,
+                pay.amount, pay.method, pay.is_cnam, pay.cnam_amount,
+                CASE WHEN pay.is_cnam = 1 THEN pay.amount - pay.cnam_amount ELSE pay.amount END AS patient_share,
+                pay.status, pay.notes
+         FROM payment pay
+         LEFT JOIN patient p ON p.id = pay.patient_id
+         LEFT JOIN appointment a ON a.id = pay.appointment_id
+         WHERE strftime('%Y-%m', COALESCE(pay.paid_at, pay.created_at)) = ?1
+         ORDER BY date ASC, pay.created_at ASC",
+    ).map_err(|e| e.to_string())?;
+
+    let rows = stmt.query_map(rusqlite::params![month], |row| {
+        Ok(MonthlyReportLine {
+            date: row.get(0)?,
+            patient_name: row.get(1)?,
+            amount: row.get(2)?,
+            method: row.get(3)?,
+            is_cnam: row.get(4)?,
+            cnam_amount: row.get(5)?,
+            patient_share: row.get(6)?,
+            status: row.get(7)?,
+            notes: row.get(8)?,
+        })
+    }).map_err(|e| e.to_string())?
+    .collect::<Result<Vec<_>, _>>()
+    .map_err(|e| e.to_string())?;
+
+    Ok(rows)
+}
+
+#[tauri::command]
 pub fn get_cnam_report(state: State<DbState>, month: String) -> Result<Vec<CnamReportLine>, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let mut stmt = db.prepare(

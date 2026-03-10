@@ -5,7 +5,7 @@ use crate::models::cabinet::*;
 use tauri::{AppHandle, Manager, State};
 
 const SELECT_CABINET: &str =
-    "SELECT id, cabinet_name, address, phone, doctor_name, doctor_specialty, doctor_order_number, logo_path, consultation_fee, cnam_generaliste_fee, cnam_specialiste_fee, cnam_ticket_generaliste, cnam_ticket_specialiste, duration_consultation, duration_control, duration_follow_up, duration_emergency, created_at, updated_at FROM cabinet_settings WHERE id = 1";
+    "SELECT id, cabinet_name, address, phone, doctor_name, doctor_specialty, doctor_order_number, logo_path, consultation_fee, cnam_generaliste_fee, cnam_specialiste_fee, cnam_ticket_generaliste, cnam_ticket_specialiste, duration_consultation, duration_control, duration_follow_up, duration_emergency, created_at, updated_at, insurance_options FROM cabinet_settings WHERE id = 1";
 
 fn row_to_settings(row: &rusqlite::Row) -> rusqlite::Result<CabinetSettings> {
     Ok(CabinetSettings {
@@ -28,6 +28,7 @@ fn row_to_settings(row: &rusqlite::Row) -> rusqlite::Result<CabinetSettings> {
         duration_emergency: row.get(16)?,
         created_at: row.get(17)?,
         updated_at: row.get(18)?,
+        insurance_options: row.get::<_, Option<String>>(19)?.unwrap_or_else(|| "[\"private\",\"cnam_general\",\"cnam_public\",\"cnam_famille\",\"cnam_remboursement\"]".to_string()),
     })
 }
 
@@ -70,6 +71,7 @@ pub fn update_cabinet_settings(
             cnam_ticket_generaliste = ?11, cnam_ticket_specialiste = ?12,
             duration_consultation = ?13, duration_control = ?14,
             duration_follow_up = ?15, duration_emergency = ?16,
+            insurance_options = ?17,
             updated_at = datetime('now')
          WHERE id = 1",
         rusqlite::params![
@@ -89,6 +91,7 @@ pub fn update_cabinet_settings(
             data.duration_control.unwrap_or(current.duration_control),
             data.duration_follow_up.unwrap_or(current.duration_follow_up),
             data.duration_emergency.unwrap_or(current.duration_emergency),
+            data.insurance_options.unwrap_or(current.insurance_options),
         ],
     )
     .map_err(|e| e.to_string())?;

@@ -18,6 +18,7 @@ export interface CabinetSettings {
   duration_emergency: number;
   created_at: string;
   updated_at: string;
+  insurance_options: string;
 }
 
 export interface UpdateCabinetSettings {
@@ -37,4 +38,5 @@ export interface UpdateCabinetSettings {
   duration_control?: number;
   duration_follow_up?: number;
   duration_emergency?: number;
+  insurance_options?: string;
 }

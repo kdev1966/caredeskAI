@@ -1,9 +1,10 @@
-export type InsuranceType = "private" | "cnam_public" | "cnam_famille" | "cnam_remboursement";
+export type InsuranceType = "private" | "cnam_general" | "cnam_public" | "cnam_famille" | "cnam_remboursement";
 export type AllergySeverity = "low" | "medium" | "high";
 
 export interface Patient {
   id: number;
   ref_number: string;
+  file_number: string | null;
   cin: string | null;
   first_name: string;
   last_name: string;
@@ -29,6 +30,7 @@ export interface PatientWithDetails {
 }
 
 export interface CreatePatient {
+  file_number?: string;
   cin?: string;
   first_name: string;
   last_name: string;
@@ -45,6 +47,7 @@ export interface CreatePatient {
 }
 
 export interface UpdatePatient {
+  file_number?: string;
   cin?: string;
   first_name?: string;
   last_name?: string;

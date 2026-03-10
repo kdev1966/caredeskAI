@@ -42,6 +42,19 @@ pub struct CnamReportLine {
     pub method: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct MonthlyReportLine {
+    pub date: Option<String>,
+    pub patient_name: Option<String>,
+    pub amount: f64,
+    pub method: String,
+    pub is_cnam: bool,
+    pub cnam_amount: f64,
+    pub patient_share: f64,
+    pub status: String,
+    pub notes: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UpdatePayment {
     pub amount: f64,

@@ -8,8 +8,8 @@ import { formatDate, formatTND } from "@/lib/format";
 import type { Payment, PaymentMethod, PaymentStatus } from "@/types/payment";
 import type { Patient, PaginatedResponse } from "@/types/patient";
 import type { CabinetSettings } from "@/types/cabinet";
-import { Plus, X, ShieldCheck, FileText, Printer } from "lucide-react";
-import type { CnamReportLine } from "@/types/payment";
+import { Plus, X, ShieldCheck, FileText, Printer, BarChart3 } from "lucide-react";
+import type { CnamReportLine, MonthlyReportLine } from "@/types/payment";
 
 const PER_PAGE = 20;
 
@@ -28,6 +28,7 @@ export default function PaymentsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editPayment, setEditPayment] = useState<Payment | null>(null);
   const [rapportOpen, setRapportOpen] = useState(false);
+  const [rapportMensuelOpen, setRapportMensuelOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [todayTotal, setTodayTotal] = useState(0);
   const [todayCnam, setTodayCnam] = useState(0);
@@ -84,6 +85,13 @@ export default function PaymentsPage() {
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-bold">Paiements</h1>
         <div className="flex gap-2">
+          <button
+            onClick={() => setRapportMensuelOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
+          >
+            <BarChart3 className="w-4 h-4" />
+            Rapport mensuel
+          </button>
           <button
             onClick={() => setRapportOpen(true)}
             className="flex items-center gap-1.5 px-3 py-2 text-sm border border-border rounded-md hover:bg-muted"
@@ -235,7 +243,311 @@ export default function PaymentsPage() {
       {rapportOpen && (
         <RapportCnamModal onClose={() => setRapportOpen(false)} />
       )}
+
+      {rapportMensuelOpen && (
+        <RapportMensuelModal onClose={() => setRapportMensuelOpen(false)} />
+      )}
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+const STATUS_LABELS: Record<string, string> = {
+  paid: "Payé",
+  pending: "En attente",
+  cancelled: "Annulé",
+  refunded: "Remboursé",
+};
+
+const METHOD_LABELS_FR: Record<string, string> = {
+  cash: "Espèces",
+  card: "Carte",
+  check: "Chèque",
+  transfer: "Virement",
+};
+
+function RapportMensuelModal({ onClose }: { onClose: () => void }) {
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
+  const [lines, setLines] = useState<MonthlyReportLine[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [cabinetSettings, setCabinetSettings] = useState<CabinetSettings | null>(null);
+
+  useEffect(() => {
+    invoke<CabinetSettings>("get_cabinet_settings").then(setCabinetSettings).catch(console.error);
+  }, []);
+
+  const loadReport = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await invoke<MonthlyReportLine[]>("get_monthly_report", { month });
+      setLines(result);
+    } catch (err) {
+      toast.error(String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [month]);
+
+  useEffect(() => { loadReport(); }, [loadReport]);
+
+  // Computed stats
+  const paid = lines.filter((l) => l.status === "paid");
+  const totalEncaisse = paid.reduce((s, l) => s + l.patient_share, 0);
+  const totalCnamPart = paid.filter((l) => l.is_cnam).reduce((s, l) => s + l.cnam_amount, 0);
+  const totalBrut = paid.reduce((s, l) => s + l.amount, 0);
+  const totalPending = lines.filter((l) => l.status === "pending").reduce((s, l) => s + l.amount, 0);
+  const totalRefunded = lines.filter((l) => l.status === "refunded").reduce((s, l) => s + l.amount, 0);
+
+  const byMethod: Record<string, { count: number; total: number }> = {};
+  for (const l of paid) {
+    if (!byMethod[l.method]) byMethod[l.method] = { count: 0, total: 0 };
+    byMethod[l.method].count++;
+    byMethod[l.method].total += l.patient_share;
+  }
+
+  const monthLabel = new Date(month + "-01").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const generatedAt = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" });
+  const cabinetName = cabinetSettings?.cabinet_name ?? "Cabinet médical";
+  const doctorName = cabinetSettings?.doctor_name ?? "";
+
+  return (
+    <>
+      <style>{`
+        @media print {
+          body > * { visibility: hidden !important; }
+          #rapport-mensuel-print { visibility: visible !important; display: block !important; position: fixed; inset: 0; background: white; z-index: 99999; padding: 24px; font-family: Arial, sans-serif; }
+          #rapport-mensuel-print * { visibility: visible !important; }
+          .no-print { display: none !important; }
+        }
+        @media screen {
+          #rapport-mensuel-print { display: none; }
+        }
+      `}</style>
+
+      {/* Print-only content */}
+      <div id="rapport-mensuel-print">
+        <div style={{ marginBottom: 16 }}>
+          <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{cabinetName}</h1>
+          {doctorName && <p style={{ fontSize: 13, margin: "2px 0" }}>{doctorName}</p>}
+          <h2 style={{ fontSize: 15, fontWeight: 600, margin: "6px 0 2px" }}>Rapport mensuel des paiements — {monthLabel}</h2>
+          <p style={{ fontSize: 11, color: "#666", margin: 0 }}>Généré le {generatedAt}</p>
+        </div>
+
+        {/* Summary grid */}
+        <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16, fontSize: 12 }}>
+          <tbody>
+            <tr>
+              <td style={{ padding: "4px 12px 4px 0", fontWeight: 600 }}>Total encaissé (part patient)</td>
+              <td style={{ padding: "4px 0", fontWeight: 700 }}>{formatTND(totalEncaisse)}</td>
+              <td style={{ padding: "4px 12px", fontWeight: 600 }}>Part CNAM (tiers-payant)</td>
+              <td style={{ padding: "4px 0", fontWeight: 700 }}>{formatTND(totalCnamPart)}</td>
+            </tr>
+            <tr>
+              <td style={{ padding: "4px 12px 4px 0", fontWeight: 600 }}>Total brut (honoraires)</td>
+              <td style={{ padding: "4px 0" }}>{formatTND(totalBrut)}</td>
+              <td style={{ padding: "4px 12px", fontWeight: 600 }}>En attente</td>
+              <td style={{ padding: "4px 0" }}>{formatTND(totalPending)}</td>
+            </tr>
+            {totalRefunded > 0 && (
+              <tr>
+                <td style={{ padding: "4px 12px 4px 0", fontWeight: 600 }}>Remboursé</td>
+                <td style={{ padding: "4px 0" }}>{formatTND(totalRefunded)}</td>
+                <td></td><td></td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+
+        {/* By method */}
+        {Object.keys(byMethod).length > 0 && (
+          <div style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 12, fontWeight: 700, marginBottom: 4, borderBottom: "1px solid #000", paddingBottom: 2 }}>Répartition par mode de règlement (payé)</h3>
+            <table style={{ borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "left", padding: "2px 16px 2px 0" }}>Mode</th>
+                  <th style={{ textAlign: "right", padding: "2px 16px 2px 0" }}>Nb</th>
+                  <th style={{ textAlign: "right", padding: "2px 0" }}>Montant encaissé</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(byMethod).map(([method, stat]) => (
+                  <tr key={method}>
+                    <td style={{ padding: "2px 16px 2px 0" }}>{METHOD_LABELS_FR[method] ?? method}</td>
+                    <td style={{ textAlign: "right", padding: "2px 16px 2px 0" }}>{stat.count}</td>
+                    <td style={{ textAlign: "right", padding: "2px 0" }}>{formatTND(stat.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Detail table */}
+        <h3 style={{ fontSize: 12, fontWeight: 700, marginBottom: 4, borderBottom: "1px solid #000", paddingBottom: 2 }}>Détail des paiements ({lines.length} ligne{lines.length !== 1 ? "s" : ""})</h3>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+          <thead>
+            <tr style={{ borderBottom: "2px solid #000" }}>
+              <th style={{ textAlign: "left", padding: "3px 6px" }}>Date</th>
+              <th style={{ textAlign: "left", padding: "3px 6px" }}>Patient</th>
+              <th style={{ textAlign: "right", padding: "3px 6px" }}>Montant</th>
+              <th style={{ textAlign: "right", padding: "3px 6px" }}>Part patient</th>
+              <th style={{ textAlign: "left", padding: "3px 6px" }}>Mode</th>
+              <th style={{ textAlign: "left", padding: "3px 6px" }}>Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={i} style={{ borderBottom: "1px solid #eee" }}>
+                <td style={{ padding: "2px 6px" }}>{l.date ? formatDate(l.date) : "—"}</td>
+                <td style={{ padding: "2px 6px" }}>{l.patient_name ?? "—"}</td>
+                <td style={{ padding: "2px 6px", textAlign: "right" }}>{formatTND(l.amount)}</td>
+                <td style={{ padding: "2px 6px", textAlign: "right" }}>{formatTND(l.patient_share)}</td>
+                <td style={{ padding: "2px 6px" }}>{METHOD_LABELS_FR[l.method] ?? l.method}</td>
+                <td style={{ padding: "2px 6px" }}>{STATUS_LABELS[l.status] ?? l.status}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr style={{ borderTop: "2px solid #000", fontWeight: 700 }}>
+              <td colSpan={2} style={{ padding: "3px 6px" }}>Total ({paid.length} payé{paid.length !== 1 ? "s" : ""})</td>
+              <td style={{ padding: "3px 6px", textAlign: "right" }}>{formatTND(totalBrut)}</td>
+              <td style={{ padding: "3px 6px", textAlign: "right" }}>{formatTND(totalEncaisse + totalCnamPart)}</td>
+              <td colSpan={2}></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {/* Modal UI */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center no-print">
+        <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+        <div className="relative bg-background rounded-lg border border-border shadow-lg w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
+          {/* Header */}
+          <div className="p-4 border-b border-border flex items-center justify-between">
+            <h2 className="font-semibold">Rapport mensuel des paiements</h2>
+            <button onClick={onClose}><X className="w-4 h-4 text-muted-foreground" /></button>
+          </div>
+
+          {/* Month picker */}
+          <div className="p-4 border-b border-border flex items-center gap-3 flex-wrap">
+            <label className="text-sm font-medium">Mois :</label>
+            <input
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className={inputClass + " w-auto"}
+            />
+            <span className="text-sm text-muted-foreground ml-auto">
+              {lines.length} ligne{lines.length !== 1 ? "s" : ""}
+            </span>
+          </div>
+
+          {/* Summary cards */}
+          {!loading && lines.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-4 pt-3">
+              <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg p-3">
+                <p className="text-xs text-green-700 dark:text-green-400 font-medium">Encaissé (part patient)</p>
+                <p className="text-base font-bold text-green-700 dark:text-green-300">{formatTND(totalEncaisse)}</p>
+              </div>
+              <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                <p className="text-xs text-blue-700 dark:text-blue-400 font-medium">Part CNAM tiers-payant</p>
+                <p className="text-base font-bold text-blue-700 dark:text-blue-300">{formatTND(totalCnamPart)}</p>
+              </div>
+              <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
+                <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">En attente</p>
+                <p className="text-base font-bold text-amber-700 dark:text-amber-300">{formatTND(totalPending)}</p>
+              </div>
+              <div className="bg-muted border border-border rounded-lg p-3">
+                <p className="text-xs text-muted-foreground font-medium">Total brut (honoraires)</p>
+                <p className="text-base font-bold">{formatTND(totalBrut)}</p>
+              </div>
+            </div>
+          )}
+
+          {/* By method */}
+          {!loading && Object.keys(byMethod).length > 0 && (
+            <div className="px-4 pt-3">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Répartition par mode de règlement (paiements encaissés)</p>
+              <div className="flex gap-2 flex-wrap">
+                {Object.entries(byMethod).map(([method, stat]) => (
+                  <div key={method} className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-md text-sm">
+                    <span className="font-medium">{METHOD_LABELS_FR[method] ?? method}</span>
+                    <span className="text-muted-foreground">·</span>
+                    <span>{stat.count} acte{stat.count !== 1 ? "s" : ""}</span>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="font-semibold">{formatTND(stat.total)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Table */}
+          <div className="flex-1 overflow-auto mt-3">
+            {loading ? (
+              <p className="text-center py-8 text-muted-foreground text-sm">Chargement...</p>
+            ) : lines.length === 0 ? (
+              <p className="text-center py-8 text-muted-foreground text-sm">Aucun paiement pour ce mois.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-muted-foreground text-xs border-b border-border bg-muted/50 sticky top-0">
+                    <th className="text-left px-4 py-2.5">Date</th>
+                    <th className="text-left px-4 py-2.5">Patient</th>
+                    <th className="text-right px-4 py-2.5">Montant</th>
+                    <th className="text-right px-4 py-2.5">Part patient</th>
+                    <th className="text-right px-4 py-2.5">Part CNAM</th>
+                    <th className="text-left px-4 py-2.5">Mode</th>
+                    <th className="text-left px-4 py-2.5">Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l, i) => (
+                    <tr key={i} className="border-b border-border last:border-0 hover:bg-muted/30">
+                      <td className="px-4 py-2">{l.date ? formatDate(l.date) : "—"}</td>
+                      <td className="px-4 py-2">{l.patient_name ?? "—"}</td>
+                      <td className="px-4 py-2 text-right font-medium">{formatTND(l.amount)}</td>
+                      <td className="px-4 py-2 text-right">{formatTND(l.patient_share)}</td>
+                      <td className="px-4 py-2 text-right">
+                        {l.is_cnam ? <span className="text-blue-600">{formatTND(l.cnam_amount)}</span> : "—"}
+                      </td>
+                      <td className="px-4 py-2">{METHOD_LABELS_FR[l.method] ?? l.method}</td>
+                      <td className="px-4 py-2"><StatusBadge status={l.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-border font-semibold bg-muted/30">
+                    <td colSpan={2} className="px-4 py-2.5 text-sm">Total ({paid.length} payé{paid.length !== 1 ? "s" : ""})</td>
+                    <td className="px-4 py-2.5 text-right">{formatTND(totalBrut)}</td>
+                    <td className="px-4 py-2.5 text-right text-green-600">{formatTND(totalEncaisse)}</td>
+                    <td className="px-4 py-2.5 text-right text-blue-600">{formatTND(totalCnamPart)}</td>
+                    <td colSpan={2}></td>
+                  </tr>
+                </tfoot>
+              </table>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="p-4 border-t border-border flex justify-end gap-2">
+            <button onClick={onClose} className="px-4 py-2 text-sm border border-border rounded-md hover:bg-muted">
+              Fermer
+            </button>
+            <button
+              onClick={() => window.print()}
+              disabled={lines.length === 0}
+              className="flex items-center gap-1.5 px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
+            >
+              <Printer className="w-4 h-4" />
+              Imprimer / PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 

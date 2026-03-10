@@ -25,7 +25,7 @@ fn generate_ref_number(db: &rusqlite::Connection) -> Result<String, String> {
 
 fn get_patient_by_id(db: &rusqlite::Connection, id: i64) -> Result<Patient, String> {
     db.query_row(
-        "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at FROM patient WHERE id = ?1 AND deleted_at IS NULL",
+        "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at, file_number FROM patient WHERE id = ?1 AND deleted_at IS NULL",
         rusqlite::params![id],
         |row| {
             Ok(Patient {
@@ -47,6 +47,7 @@ fn get_patient_by_id(db: &rusqlite::Connection, id: i64) -> Result<Patient, Stri
                 created_at: row.get(15)?,
                 updated_at: row.get(16)?,
                 deleted_at: row.get(17)?,
+                file_number: row.get(18)?,
             })
         },
     )
@@ -102,13 +103,13 @@ pub fn create_patient(state: State<DbState>, session_store: State<SessionStore>,
     let insurance = data.insurance_type.as_deref().unwrap_or("private");
 
     db.execute(
-        "INSERT INTO patient (ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        "INSERT INTO patient (ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, file_number)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
         rusqlite::params![
             ref_number, data.cin, data.first_name, data.last_name,
             data.first_name_ar, data.last_name_ar, data.birth_date, data.gender,
             data.phone, data.email, data.address, data.blood_type,
-            insurance, data.cnam_number
+            insurance, data.cnam_number, data.file_number
         ],
     )
     .map_err(|e| e.to_string())?;
@@ -134,7 +135,7 @@ pub fn update_patient(state: State<DbState>, session_store: State<SessionStore>,
 
     let current = get_patient_by_id(&db, id)?;
     db.execute(
-        "UPDATE patient SET cin = ?1, first_name = ?2, last_name = ?3, first_name_ar = ?4, last_name_ar = ?5, birth_date = ?6, gender = ?7, phone = ?8, email = ?9, address = ?10, blood_type = ?11, insurance_type = ?12, cnam_number = ?13, updated_at = datetime('now') WHERE id = ?14",
+        "UPDATE patient SET cin = ?1, first_name = ?2, last_name = ?3, first_name_ar = ?4, last_name_ar = ?5, birth_date = ?6, gender = ?7, phone = ?8, email = ?9, address = ?10, blood_type = ?11, insurance_type = ?12, cnam_number = ?13, file_number = ?14, updated_at = datetime('now') WHERE id = ?15",
         rusqlite::params![
             data.cin.or(current.cin),
             data.first_name.unwrap_or(current.first_name),
@@ -149,6 +150,7 @@ pub fn update_patient(state: State<DbState>, session_store: State<SessionStore>,
             data.blood_type.or(current.blood_type),
             data.insurance_type.unwrap_or(current.insurance_type),
             data.cnam_number.or(current.cnam_number),
+            data.file_number.or(current.file_number),
             id
         ],
     )
@@ -198,7 +200,7 @@ pub fn list_patients(state: State<DbState>, page: i64, per_page: i64, include_de
 
     let mut stmt = db
         .prepare(&format!(
-            "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at FROM patient {} ORDER BY last_name, first_name LIMIT ?1 OFFSET ?2",
+            "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at, file_number FROM patient {} ORDER BY last_name, first_name LIMIT ?1 OFFSET ?2",
             where_clause
         ))
         .map_err(|e| e.to_string())?;
@@ -213,6 +215,7 @@ pub fn list_patients(state: State<DbState>, page: i64, per_page: i64, include_de
                 email: row.get(10)?, address: row.get(11)?, blood_type: row.get(12)?,
                 insurance_type: row.get(13)?, cnam_number: row.get(14)?,
                 created_at: row.get(15)?, updated_at: row.get(16)?, deleted_at: row.get(17)?,
+                file_number: row.get(18)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -222,46 +225,146 @@ pub fn list_patients(state: State<DbState>, page: i64, per_page: i64, include_de
     Ok(PaginatedResponse { data: patients, total, page, per_page })
 }
 
+/// Détecte si la requête est une date et retourne un pattern LIKE pour birth_date (YYYY-MM-DD).
+/// - "1980"         → "1980-%"       (année)
+/// - "25/12/1980"   → "1980-12-25"   (date exacte, LIKE sans wildcard = égalité)
+/// - "25/12"        → "%-12-25"      (jour/mois toutes années)
+fn date_like_pattern(query: &str) -> Option<String> {
+    let q = query.trim();
+    let parts: Vec<&str> = q.split('/').collect();
+    match parts.len() {
+        1 => {
+            // Année seule : 4 chiffres
+            if q.len() == 4 && q.chars().all(|c| c.is_ascii_digit()) {
+                Some(format!("{}-%", q))
+            } else {
+                None
+            }
+        }
+        2 => {
+            // JJ/MM
+            let d = parts[0].parse::<u32>().ok()?;
+            let m = parts[1].parse::<u32>().ok()?;
+            if d >= 1 && d <= 31 && m >= 1 && m <= 12 {
+                Some(format!("%-{:02}-{:02}", m, d))
+            } else {
+                None
+            }
+        }
+        3 => {
+            // JJ/MM/AAAA
+            let d = parts[0].parse::<u32>().ok()?;
+            let m = parts[1].parse::<u32>().ok()?;
+            let y = parts[2].parse::<u32>().ok()?;
+            if d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1900 && y <= 2100 {
+                Some(format!("{:04}-{:02}-{:02}", y, m, d))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
 #[tauri::command]
 pub fn search_patients(state: State<DbState>, query: String, page: i64, per_page: i64) -> Result<PaginatedResponse<Patient>, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let offset = (page - 1) * per_page;
-    let fts_query = format!("{}*", query.replace('"', ""));
 
-    let total: i64 = db
-        .query_row(
-            "SELECT COUNT(*) FROM patient_fts f JOIN patient p ON p.id = f.rowid WHERE patient_fts MATCH ?1 AND p.deleted_at IS NULL",
-            rusqlite::params![fts_query],
-            |row| row.get(0),
-        )
-        .unwrap_or(0);
+    // Détermine le mode de recherche
+    let date_pattern = date_like_pattern(&query);
+    let has_slash = query.contains('/');
 
-    let mut stmt = db
-        .prepare(
-            "SELECT p.id, p.ref_number, p.cin, p.first_name, p.last_name, p.first_name_ar, p.last_name_ar, p.birth_date, p.gender, p.phone, p.email, p.address, p.blood_type, p.insurance_type, p.cnam_number, p.created_at, p.updated_at, p.deleted_at
-             FROM patient p
-             JOIN patient_fts ON patient_fts.rowid = p.id
-             WHERE patient_fts MATCH ?1 AND p.deleted_at IS NULL
-             ORDER BY rank
-             LIMIT ?2 OFFSET ?3"
-        )
-        .map_err(|e| e.to_string())?;
+    let (sql_where, like_val, use_fts) = if let Some(ref pattern) = date_pattern {
+        // Date de naissance (1980 / 25/12 / 25/12/1980)
+        (Some("birth_date"), Some(pattern.as_str()), false)
+    } else if has_slash {
+        // N° Fiche (ex: 01479/2024) — le slash invalide FTS5
+        (Some("file_number"), Some(query.trim()), false)
+    } else {
+        (None, None, true)
+    };
 
-    let patients = stmt
-        .query_map(rusqlite::params![fts_query, per_page, offset], |row| {
-            Ok(Patient {
-                id: row.get(0)?, ref_number: row.get(1)?, cin: row.get(2)?,
-                first_name: row.get(3)?, last_name: row.get(4)?,
-                first_name_ar: row.get(5)?, last_name_ar: row.get(6)?,
-                birth_date: row.get(7)?, gender: row.get(8)?, phone: row.get(9)?,
-                email: row.get(10)?, address: row.get(11)?, blood_type: row.get(12)?,
-                insurance_type: row.get(13)?, cnam_number: row.get(14)?,
-                created_at: row.get(15)?, updated_at: row.get(16)?, deleted_at: row.get(17)?,
-            })
+    let patient_row = |row: &rusqlite::Row| -> rusqlite::Result<Patient> {
+        Ok(Patient {
+            id: row.get(0)?, ref_number: row.get(1)?, cin: row.get(2)?,
+            first_name: row.get(3)?, last_name: row.get(4)?,
+            first_name_ar: row.get(5)?, last_name_ar: row.get(6)?,
+            birth_date: row.get(7)?, gender: row.get(8)?, phone: row.get(9)?,
+            email: row.get(10)?, address: row.get(11)?, blood_type: row.get(12)?,
+            insurance_type: row.get(13)?, cnam_number: row.get(14)?,
+            created_at: row.get(15)?, updated_at: row.get(16)?, deleted_at: row.get(17)?,
+            file_number: row.get(18)?,
         })
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
+    };
+
+    let (total, patients) = if !use_fts {
+        let col = sql_where.unwrap();
+        // file_number: recherche exacte ou LIKE avec wildcards selon le champ
+        let pattern = if col == "file_number" {
+            format!("%{}%", like_val.unwrap())
+        } else {
+            like_val.unwrap().to_string()
+        };
+
+        let total: i64 = db
+            .query_row(
+                &format!("SELECT COUNT(*) FROM patient WHERE {} LIKE ?1 AND deleted_at IS NULL", col),
+                rusqlite::params![pattern],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
+
+        let mut stmt = db
+            .prepare(&format!(
+                "SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at, file_number
+                 FROM patient WHERE {} LIKE ?1 AND deleted_at IS NULL
+                 ORDER BY last_name, first_name LIMIT ?2 OFFSET ?3",
+                col
+            ))
+            .map_err(|e| e.to_string())?;
+
+        let patients = stmt
+            .query_map(rusqlite::params![pattern, per_page, offset], patient_row)
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+
+        (total, patients)
+    } else {
+        // FTS5 — on supprime les caractères spéciaux FTS5 pour éviter les erreurs de syntaxe
+        let safe: String = query.chars()
+            .filter(|c| !matches!(c, '/' | '"' | '*' | '(' | ')' | ':' | '^'))
+            .collect();
+        let fts_query = format!("{}*", safe.trim());
+
+        let total: i64 = db
+            .query_row(
+                "SELECT COUNT(*) FROM patient_fts f JOIN patient p ON p.id = f.rowid WHERE patient_fts MATCH ?1 AND p.deleted_at IS NULL",
+                rusqlite::params![fts_query],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
+
+        let mut stmt = db
+            .prepare(
+                "SELECT p.id, p.ref_number, p.cin, p.first_name, p.last_name, p.first_name_ar, p.last_name_ar, p.birth_date, p.gender, p.phone, p.email, p.address, p.blood_type, p.insurance_type, p.cnam_number, p.created_at, p.updated_at, p.deleted_at, p.file_number
+                 FROM patient p
+                 JOIN patient_fts ON patient_fts.rowid = p.id
+                 WHERE patient_fts MATCH ?1 AND p.deleted_at IS NULL
+                 ORDER BY rank
+                 LIMIT ?2 OFFSET ?3"
+            )
+            .map_err(|e| e.to_string())?;
+
+        let patients = stmt
+            .query_map(rusqlite::params![fts_query, per_page, offset], patient_row)
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+
+        (total, patients)
+    };
 
     Ok(PaginatedResponse { data: patients, total, page, per_page })
 }
@@ -274,7 +377,7 @@ pub fn check_duplicate(state: State<DbState>, first_name: String, last_name: Str
     if let Some(ref cin_val) = cin {
         if !cin_val.is_empty() {
             let mut stmt = db
-                .prepare("SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at FROM patient WHERE cin = ?1 AND deleted_at IS NULL")
+                .prepare("SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at, file_number FROM patient WHERE cin = ?1 AND deleted_at IS NULL")
                 .map_err(|e| e.to_string())?;
             let patients = stmt
                 .query_map(rusqlite::params![cin_val], |row| {
@@ -286,6 +389,7 @@ pub fn check_duplicate(state: State<DbState>, first_name: String, last_name: Str
                         email: row.get(10)?, address: row.get(11)?, blood_type: row.get(12)?,
                         insurance_type: row.get(13)?, cnam_number: row.get(14)?,
                         created_at: row.get(15)?, updated_at: row.get(16)?, deleted_at: row.get(17)?,
+                        file_number: row.get(18)?,
                     })
                 })
                 .map_err(|e| e.to_string())?
@@ -296,7 +400,7 @@ pub fn check_duplicate(state: State<DbState>, first_name: String, last_name: Str
     }
 
     let mut stmt = db
-        .prepare("SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at FROM patient WHERE first_name = ?1 AND last_name = ?2 AND (?3 IS NULL OR birth_date = ?3) AND deleted_at IS NULL")
+        .prepare("SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, created_at, updated_at, deleted_at, file_number FROM patient WHERE first_name = ?1 AND last_name = ?2 AND (?3 IS NULL OR birth_date = ?3) AND deleted_at IS NULL")
         .map_err(|e| e.to_string())?;
     let patients = stmt
         .query_map(rusqlite::params![first_name, last_name, birth_date], |row| {
@@ -308,6 +412,7 @@ pub fn check_duplicate(state: State<DbState>, first_name: String, last_name: Str
                 email: row.get(10)?, address: row.get(11)?, blood_type: row.get(12)?,
                 insurance_type: row.get(13)?, cnam_number: row.get(14)?,
                 created_at: row.get(15)?, updated_at: row.get(16)?, deleted_at: row.get(17)?,
+                file_number: row.get(18)?,
             })
         })
         .map_err(|e| e.to_string())?

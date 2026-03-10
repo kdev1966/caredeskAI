@@ -42,6 +42,89 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
     let _ = conn.execute("ALTER TABLE consultation ADD COLUMN weight REAL", []);
     let _ = conn.execute("ALTER TABLE consultation ADD COLUMN temperature REAL", []);
     let _ = conn.execute("ALTER TABLE consultation ADD COLUMN heart_rate INTEGER", []);
+    // v0.5 : numéro de fiche patient (correspondance fiche carton)
+    let _ = conn.execute("ALTER TABLE patient ADD COLUMN file_number TEXT", []);
+
+    // v0.6 : type assurance cnam_general + options assurance configurables
+    let _ = conn.execute(
+        "ALTER TABLE cabinet_settings ADD COLUMN insurance_options TEXT DEFAULT '[\"private\",\"cnam_general\",\"cnam_public\",\"cnam_famille\",\"cnam_remboursement\"]'",
+        [],
+    );
+
+    // Rebuild patient table to add cnam_general to CHECK constraint
+    let needs_insurance_migration: bool = conn
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='patient'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .map(|sql| !sql.contains("cnam_general"))
+        .unwrap_or(false);
+
+    if needs_insurance_migration {
+        conn.execute_batch("
+            PRAGMA foreign_keys = OFF;
+
+            DROP TRIGGER IF EXISTS patient_fts_insert;
+            DROP TRIGGER IF EXISTS patient_fts_update;
+            DROP TRIGGER IF EXISTS patient_fts_delete;
+            DROP TABLE IF EXISTS patient_fts;
+
+            CREATE TABLE patient_v3 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ref_number TEXT NOT NULL UNIQUE,
+                cin TEXT UNIQUE,
+                first_name TEXT NOT NULL,
+                last_name TEXT NOT NULL,
+                first_name_ar TEXT,
+                last_name_ar TEXT,
+                birth_date TEXT,
+                gender TEXT CHECK(gender IN ('M', 'F')),
+                phone TEXT,
+                email TEXT,
+                address TEXT,
+                blood_type TEXT,
+                insurance_type TEXT NOT NULL DEFAULT 'private' CHECK(insurance_type IN ('private', 'cnam_general', 'cnam_public', 'cnam_famille', 'cnam_remboursement')),
+                cnam_number TEXT,
+                file_number TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                deleted_at TEXT
+            );
+
+            INSERT INTO patient_v3 SELECT id, ref_number, cin, first_name, last_name, first_name_ar, last_name_ar, birth_date, gender, phone, email, address, blood_type, insurance_type, cnam_number, file_number, created_at, updated_at, deleted_at FROM patient;
+
+            DROP TABLE patient;
+            ALTER TABLE patient_v3 RENAME TO patient;
+
+            CREATE VIRTUAL TABLE IF NOT EXISTS patient_fts USING fts5(
+                first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin,
+                content='patient', content_rowid='id', tokenize='unicode61'
+            );
+
+            INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+            SELECT id, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin FROM patient;
+
+            CREATE TRIGGER IF NOT EXISTS patient_fts_insert AFTER INSERT ON patient BEGIN
+                INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES (NEW.id, NEW.first_name, NEW.last_name, NEW.first_name_ar, NEW.last_name_ar, NEW.phone, NEW.ref_number, NEW.cin);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS patient_fts_update AFTER UPDATE ON patient BEGIN
+                INSERT INTO patient_fts(patient_fts, rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES ('delete', OLD.id, OLD.first_name, OLD.last_name, OLD.first_name_ar, OLD.last_name_ar, OLD.phone, OLD.ref_number, OLD.cin);
+                INSERT INTO patient_fts(rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES (NEW.id, NEW.first_name, NEW.last_name, NEW.first_name_ar, NEW.last_name_ar, NEW.phone, NEW.ref_number, NEW.cin);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS patient_fts_delete AFTER DELETE ON patient BEGIN
+                INSERT INTO patient_fts(patient_fts, rowid, first_name, last_name, first_name_ar, last_name_ar, phone, ref_number, cin)
+                VALUES ('delete', OLD.id, OLD.first_name, OLD.last_name, OLD.first_name_ar, OLD.last_name_ar, OLD.phone, OLD.ref_number, OLD.cin);
+            END;
+
+            PRAGMA foreign_keys = ON;
+        ").expect("v0.6 migration failed");
+    }
 
     // v0.2 → v0.3 : refonte CNAM (régimes officiels Tunisie)
     let needs_cnam_migration: bool = conn

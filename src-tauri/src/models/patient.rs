@@ -20,6 +20,7 @@ pub struct Patient {
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
+    pub file_number: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -37,6 +38,7 @@ pub struct CreatePatient {
     pub blood_type: Option<String>,
     pub insurance_type: Option<String>,
     pub cnam_number: Option<String>,
+    pub file_number: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +56,7 @@ pub struct UpdatePatient {
     pub blood_type: Option<String>,
     pub insurance_type: Option<String>,
     pub cnam_number: Option<String>,
+    pub file_number: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

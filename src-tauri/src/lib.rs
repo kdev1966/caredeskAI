@@ -176,6 +176,7 @@ pub fn run() {
                     commands::payment::list_doctor_payments,
                     commands::payment::get_secretary_stats,
                     commands::payment::get_cnam_report,
+                    commands::payment::get_monthly_report,
                     // Cabinet
                     commands::cabinet::get_cabinet_settings,
                     commands::cabinet::update_cabinet_settings,
@@ -264,6 +265,7 @@ pub fn run() {
                     commands::payment::list_payments,
                     commands::payment::get_secretary_stats,
                     commands::payment::get_cnam_report,
+                    commands::payment::get_monthly_report,
                     // Cabinet
                     commands::cabinet::get_cabinet_settings,
                     commands::cabinet::update_cabinet_settings,

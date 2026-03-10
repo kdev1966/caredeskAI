@@ -10,6 +10,9 @@ export function CabinetTab() {
   const [form, setForm] = useState<UpdateCabinetSettings>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [insuranceOpts, setInsuranceOpts] = useState<string[]>([
+    "private", "cnam_general", "cnam_public", "cnam_famille", "cnam_remboursement"
+  ]);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -32,11 +35,21 @@ export function CabinetTab() {
           duration_control: s.duration_control,
           duration_follow_up: s.duration_follow_up,
           duration_emergency: s.duration_emergency,
+          insurance_options: s.insurance_options,
         });
+        setInsuranceOpts(JSON.parse(s.insurance_options || '["private","cnam_general","cnam_public","cnam_famille","cnam_remboursement"]'));
       })
       .catch((err) => { console.error(err); });
     return () => { if (savedTimer.current) clearTimeout(savedTimer.current); };
   }, []);
+
+  const toggleInsurance = (type: string) => {
+    setInsuranceOpts((prev) => {
+      const next = prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type];
+      setForm((f) => ({ ...f, insurance_options: JSON.stringify(next) }));
+      return next;
+    });
+  };
 
   const save = async () => {
     setSaving(true);
@@ -100,6 +113,28 @@ export function CabinetTab() {
         <p className="text-xs text-muted-foreground mt-2">
           Part CNAM = Tarif conventionnel − Ticket modérateur (patient paie le ticket modérateur au cabinet)
         </p>
+      </div>
+      <div className="border-t border-border pt-4">
+        <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Types d'assurance affichés</p>
+        <div className="space-y-2">
+          {([
+            ["private", "Sans CNAM"],
+            ["cnam_general", "Avec CNAM"],
+            ["cnam_public", "Filière Publique (Carnet Bleu)"],
+            ["cnam_famille", "Médecin de Famille (Carnet Jaune)"],
+            ["cnam_remboursement", "Remboursement (Carnet Vert)"],
+          ] as [string, string][]).map(([type, label]) => (
+            <label key={type} className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={insuranceOpts.includes(type)}
+                onChange={() => toggleInsurance(type)}
+                className="w-4 h-4 accent-primary"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
       </div>
       <div className="border-t border-border pt-4">
         <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Durées des consultations (minutes)</p>

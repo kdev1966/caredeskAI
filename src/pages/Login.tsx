@@ -47,7 +47,7 @@ export default function Login() {
     <div className="flex items-center justify-center min-h-screen bg-muted">
       <div className="w-full max-w-md p-8 bg-background rounded-lg border border-border shadow-sm">
         <div className="text-center mb-8">
-          <img src={IS_PRO ? "/logo-pro.png" : "/logo-lite.png"} alt={EDITION_NAME} className="h-36 mx-auto mb-3 object-contain" />
+          <img src={IS_PRO ? "/logo-pro.png" : "/logo.png"} alt={EDITION_NAME} className="h-36 mx-auto mb-3 object-contain" />
           <p className="text-muted-foreground mt-1">Gestion de Cabinet Médical</p>
         </div>
 

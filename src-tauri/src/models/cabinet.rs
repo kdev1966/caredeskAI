@@ -22,6 +22,7 @@ pub struct CabinetSettings {
     pub duration_emergency: i64,
     pub created_at: String,
     pub updated_at: String,
+    pub insurance_options: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -42,4 +43,5 @@ pub struct UpdateCabinetSettings {
     pub duration_control: Option<i64>,
     pub duration_follow_up: Option<i64>,
     pub duration_emergency: Option<i64>,
+    pub insurance_options: Option<String>,
 }
