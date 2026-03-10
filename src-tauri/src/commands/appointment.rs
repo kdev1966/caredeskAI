@@ -431,7 +431,7 @@ pub fn get_doctor_schedule(
 ) -> Result<Vec<DoctorSchedule>, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let mut stmt = db
-        .prepare("SELECT id, doctor_id, day_of_week, start_time, end_time, is_working FROM doctor_schedule WHERE doctor_id = ?1 ORDER BY day_of_week")
+        .prepare("SELECT id, doctor_id, day_of_week, start_time, end_time, is_working, is_afternoon, start_time2, end_time2 FROM doctor_schedule WHERE doctor_id = ?1 ORDER BY day_of_week")
         .map_err(|e| e.to_string())?;
     let result = stmt
         .query_map(rusqlite::params![doctor_id], |row| {
@@ -442,6 +442,9 @@ pub fn get_doctor_schedule(
                 start_time: row.get(3)?,
                 end_time: row.get(4)?,
                 is_working: row.get(5)?,
+                is_afternoon: row.get(6)?,
+                start_time2: row.get(7)?,
+                end_time2: row.get(8)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -464,8 +467,8 @@ pub fn save_doctor_schedule(
         .map_err(|e| e.to_string())?;
     for s in &schedule {
         db.execute(
-            "INSERT INTO doctor_schedule (doctor_id, day_of_week, start_time, end_time, is_working) VALUES (?1, ?2, ?3, ?4, ?5)",
-            rusqlite::params![doctor_id, s.day_of_week, s.start_time, s.end_time, s.is_working],
+            "INSERT INTO doctor_schedule (doctor_id, day_of_week, start_time, end_time, is_working, is_afternoon, start_time2, end_time2) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            rusqlite::params![doctor_id, s.day_of_week, s.start_time, s.end_time, s.is_working, s.is_afternoon, s.start_time2, s.end_time2],
         )
         .map_err(|e| e.to_string())?;
     }

@@ -10,6 +10,7 @@ import type { Patient } from "@/types/patient";
 import type { User } from "@/types/user";
 import type { CabinetSettings } from "@/types/cabinet";
 import { ChevronLeft, ChevronRight, Plus, X, Printer } from "lucide-react";
+import { DailyPrintView } from "@/components/DailyPrintView";
 
 type ViewMode = "day" | "week" | "month";
 const HOURS = Array.from({ length: 11 }, (_, i) => i + 8); // 8h → 18h
@@ -302,7 +303,24 @@ function isOutsideSchedule(schedule: DoctorSchedule[], date: Date, hour: number)
   if (!daySchedule || !daySchedule.is_working) return true;
   const startH = parseInt(daySchedule.start_time.split(":")[0], 10);
   const endH = parseInt(daySchedule.end_time.split(":")[0], 10);
+  if (daySchedule.is_afternoon && daySchedule.start_time2 && daySchedule.end_time2) {
+    const start2H = parseInt(daySchedule.start_time2.split(":")[0], 10);
+    const end2H = parseInt(daySchedule.end_time2.split(":")[0], 10);
+    // Outside if before morning, during break, or after afternoon
+    return hour < startH || (hour >= endH && hour < start2H) || hour >= end2H;
+  }
   return hour < startH || hour >= endH;
+}
+
+/** Check if a slot falls in the break between morning and afternoon sessions */
+function isBreak(schedule: DoctorSchedule[], date: Date, hour: number): boolean {
+  const jsDay = date.getDay();
+  const dayOfWeek = jsDay === 0 ? 6 : jsDay - 1;
+  const daySchedule = schedule.find((s) => s.day_of_week === dayOfWeek);
+  if (!daySchedule?.is_working || !daySchedule.is_afternoon || !daySchedule.start_time2 || !daySchedule.end_time2) return false;
+  const endH = parseInt(daySchedule.end_time.split(":")[0], 10);
+  const start2H = parseInt(daySchedule.start_time2.split(":")[0], 10);
+  return hour >= endH && hour < start2H;
 }
 
 // ─── Custom mouse-based drag (HTML5 DnD doesn't work in WebView2) ────────────
@@ -401,11 +419,13 @@ function DayView({ date, appointments, onSlotClick, onAptClick, onDrop, schedule
               data-drop-slot
               data-date={dateStr}
               data-time={timeSlot}
-              className={`flex-1 border-l border-border relative cursor-pointer p-1 ${outside ? "bg-muted/40" : "hover:bg-muted/20"}`}
-              onClick={() => onSlotClick(timeSlot)}
+              className={`flex-1 border-l border-border relative p-1 ${outside ? "bg-muted/40 cursor-not-allowed" : "hover:bg-muted/20 cursor-pointer"}`}
+              onClick={() => !outside && onSlotClick(timeSlot)}
             >
               {outside && slotApts.length === 0 && (
-                <span className="text-[10px] text-muted-foreground/50 italic">Hors plage</span>
+                <span className="text-[10px] text-muted-foreground/50 italic">
+                  {isBreak(schedule, date, h) ? "Pause" : "Hors plage"}
+                </span>
               )}
               {slotApts.map((a) => (
                 <AptBlock key={a.id} apt={a} onClick={onAptClick} />
@@ -466,8 +486,8 @@ function WeekView({ days, appointments, onSlotClick, onAptClick, onDrop, schedul
                   data-drop-slot
                   data-date={dateStr}
                   data-time={timeSlot}
-                  className={`flex-1 border-l border-border relative cursor-pointer p-0.5 ${outside ? "bg-muted/40" : "hover:bg-muted/20"}`}
-                  onClick={() => onSlotClick(dateStr, timeSlot)}
+                  className={`flex-1 border-l border-border relative p-0.5 ${outside ? "bg-muted/40 cursor-not-allowed" : "hover:bg-muted/20 cursor-pointer"}`}
+                  onClick={() => !outside && onSlotClick(dateStr, timeSlot)}
                 >
                   {slotApts.map((a) => (
                     <AptBlock key={a.id} apt={a} onClick={onAptClick} compact />
@@ -544,127 +564,6 @@ function MonthView({ date, appointments, onDayClick }: {
   );
 }
 
-// ─── Daily print view ─────────────────────────────────────────────────────────
-
-const STATUS_LABEL: Record<string, string> = {
-  pending: "En attente",
-  confirmed: "Confirmé",
-  arrived: "Arrivé",
-  in_progress: "En consultation",
-  completed: "Terminé",
-  cancelled: "Annulé",
-  no_show: "Absent",
-};
-
-const TYPE_LABEL: Record<string, string> = {
-  consultation: "Consultation",
-  control: "Contrôle",
-  follow_up: "Suivi",
-  emergency: "Urgence",
-};
-
-function DailyPrintView({ date, appointments, onClose }: {
-  date: Date;
-  appointments: Appointment[];
-  onClose: () => void;
-}) {
-  const sorted = [...appointments]
-    .filter((a) => a.status !== "cancelled")
-    .sort((a, b) => a.start_time.localeCompare(b.start_time));
-
-  const handlePrint = () => {
-    window.print();
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
-      {/* Screen-only toolbar */}
-      <div className="flex items-center justify-between p-3 border-b border-gray-200 print:hidden">
-        <h2 className="font-semibold text-sm">Aperçu impression</h2>
-        <div className="flex gap-2">
-          <button
-            onClick={onClose}
-            className="px-3 py-1.5 text-xs border border-gray-300 rounded-md hover:bg-gray-100"
-          >
-            Fermer
-          </button>
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-1 px-3 py-1.5 text-xs bg-primary text-white rounded-md hover:bg-primary/90"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Imprimer
-          </button>
-        </div>
-      </div>
-
-      {/* Printable content */}
-      <div className="flex-1 overflow-auto p-8 print:p-0 print:overflow-visible">
-        <div className="max-w-3xl mx-auto print:max-w-none">
-          <h1 className="text-lg font-bold mb-1">
-            Planning du {date.toLocaleDateString("fr-TN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-          </h1>
-          <p className="text-xs text-gray-500 mb-4">{sorted.length} rendez-vous</p>
-
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="border-b-2 border-gray-800 text-left text-xs uppercase text-gray-600">
-                <th className="py-2 pr-3 w-16">Heure</th>
-                <th className="py-2 pr-3">Patient</th>
-                <th className="py-2 pr-3 w-28">Type</th>
-                <th className="py-2 pr-3">Motif</th>
-                <th className="py-2 pr-3 w-24">Statut</th>
-                <th className="py-2 w-20 text-right">Honoraires</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((a) => (
-                <tr key={a.id} className="border-b border-gray-200">
-                  <td className="py-2 pr-3 font-mono text-xs whitespace-nowrap">
-                    {formatTime(a.start_time)} – {formatTime(a.end_time)}
-                  </td>
-                  <td className="py-2 pr-3 font-medium">
-                    {a.patient_name ?? `Patient #${a.patient_id}`}
-                  </td>
-                  <td className="py-2 pr-3 text-xs">{TYPE_LABEL[a.type] ?? a.type}</td>
-                  <td className="py-2 pr-3 text-xs text-gray-600">{a.reason ?? "—"}</td>
-                  <td className="py-2 pr-3 text-xs">{STATUS_LABEL[a.status] ?? a.status}</td>
-                  <td className="py-2 text-right text-xs font-mono">
-                    {a.fee > 0 ? `${a.fee.toFixed(3)} TND` : "—"}
-                  </td>
-                </tr>
-              ))}
-              {sorted.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="py-6 text-center text-gray-400">
-                    Aucun rendez-vous pour cette journée
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          {sorted.length > 0 && (
-            <div className="mt-4 pt-3 border-t border-gray-300 flex justify-between text-xs text-gray-600">
-              <span>{sorted.filter((a) => a.status === "completed").length} terminé(s)</span>
-              <span>
-                Total honoraires :{" "}
-                <strong className="text-gray-900">
-                  {sorted.reduce((sum, a) => sum + (a.status !== "no_show" ? a.fee : 0), 0).toFixed(3)} TND
-                </strong>
-              </span>
-            </div>
-          )}
-
-          <p className="mt-8 text-[10px] text-gray-400 print:mt-12">
-            Imprimé le {new Date().toLocaleDateString("fr-TN")} à {new Date().toLocaleTimeString("fr-TN", { hour: "2-digit", minute: "2-digit" })}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 function AptBlock({ apt, onClick, compact = false }: {
@@ -707,7 +606,7 @@ interface AppointmentFormDialogProps {
   onCollect?: (apt: Appointment) => void;
 }
 
-const APT_DURATIONS: Record<string, number> = {
+const DEFAULT_APT_DURATIONS: Record<string, number> = {
   consultation: 30,
   control: 15,
   follow_up: 20,
@@ -729,6 +628,8 @@ function AppointmentFormDialog({
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<User[]>([]);
   const [reasons, setReasons] = useState<{ id: number; label: string }[]>([]);
+  const [formSchedule, setFormSchedule] = useState<DoctorSchedule[]>([]);
+  const [aptDurations, setAptDurations] = useState<Record<string, number>>(DEFAULT_APT_DURATIONS);
   const [patientSearch, setPatientSearch] = useState("");
   const [selectedPatientName, setSelectedPatientName] = useState(appointment?.patient_name ?? "");
   const [showQuickCreate, setShowQuickCreate] = useState(false);
@@ -749,12 +650,17 @@ function AppointmentFormDialog({
     notes: appointment?.notes ?? "",
   });
 
-  // Pre-fill fee from cabinet settings for new appointments
+  // Pre-fill fee and load durations from cabinet settings
   useEffect(() => {
-    if (isEdit) return;
     invoke<CabinetSettings>("get_cabinet_settings")
       .then((s) => {
-        if (s.consultation_fee > 0) {
+        setAptDurations({
+          consultation: s.duration_consultation,
+          control: s.duration_control,
+          follow_up: s.duration_follow_up,
+          emergency: s.duration_emergency,
+        });
+        if (!isEdit && s.consultation_fee > 0) {
           setForm((f) => ({ ...f, fee: f.fee || s.consultation_fee.toFixed(3) }));
         }
       })
@@ -787,6 +693,14 @@ function AppointmentFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Load schedule when doctor changes
+  useEffect(() => {
+    if (!form.doctor_id) { setFormSchedule([]); return; }
+    invoke<DoctorSchedule[]>("get_doctor_schedule", { doctorId: Number(form.doctor_id) })
+      .then(setFormSchedule)
+      .catch((err) => { console.error(err); });
+  }, [form.doctor_id]);
+
   const selectPatient = (p: Patient) => {
     setForm((f) => ({ ...f, patient_id: p.id.toString() }));
     setSelectedPatientName(`${p.last_name} ${p.first_name}`);
@@ -800,7 +714,7 @@ function AppointmentFormDialog({
       const next = { ...f, [field]: value };
       // Auto-calculate end time when type or start_time changes
       if ((field === "appointment_type" || field === "start_time") && next.start_time) {
-        const dur = APT_DURATIONS[next.appointment_type] ?? 30;
+        const dur = aptDurations[next.appointment_type] ?? 30;
         next.end_time = addMinutes(next.start_time, dur);
       }
       return next;
@@ -880,6 +794,25 @@ function AppointmentFormDialog({
       setLoading(false);
     }
   };
+
+  // Check if start_time is within the doctor's working hours for the selected date
+  const scheduleError = (() => {
+    if (formSchedule.length === 0 || !form.start_time || !form.date) return null;
+    const date = new Date(form.date + "T12:00:00"); // noon to avoid TZ issues
+    const jsDay = date.getDay();
+    const dayOfWeek = jsDay === 0 ? 6 : jsDay - 1;
+    const daySched = formSchedule.find((s) => s.day_of_week === dayOfWeek);
+    if (!daySched || !daySched.is_working) return "Le médecin ne travaille pas ce jour.";
+    const t = form.start_time;
+    const inMorning = t >= daySched.start_time && t < daySched.end_time;
+    if (inMorning) return null;
+    if (daySched.is_afternoon && daySched.start_time2 && daySched.end_time2) {
+      const inAfternoon = t >= daySched.start_time2 && t < daySched.end_time2;
+      if (inAfternoon) return null;
+      return `Hors plage. Séances : ${daySched.start_time}–${daySched.end_time} et ${daySched.start_time2}–${daySched.end_time2}.`;
+    }
+    return `Hors plage. Séance : ${daySched.start_time}–${daySched.end_time}.`;
+  })();
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -969,20 +902,31 @@ function AppointmentFormDialog({
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
               <select className={inputClass} value={form.appointment_type} onChange={set("appointment_type")}>
-                <option value="consultation">Consultation (30 min)</option>
-                <option value="control">Contrôle (15 min)</option>
-                <option value="follow_up">Suivi (20 min)</option>
-                <option value="emergency">Urgence (30 min)</option>
+                <option value="consultation">Consultation ({aptDurations.consultation} min)</option>
+                <option value="control">Contrôle ({aptDurations.control} min)</option>
+                <option value="follow_up">Suivi ({aptDurations.follow_up} min)</option>
+                <option value="emergency">Urgence ({aptDurations.emergency} min)</option>
               </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Heure début *</label>
-              <input type="time" className={inputClass} value={form.start_time} onChange={set("start_time")} required />
+              <input
+                type="time"
+                className={inputClass + (scheduleError ? " border-destructive" : "")}
+                value={form.start_time}
+                onChange={set("start_time")}
+                required
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Heure fin *</label>
               <input type="time" className={inputClass} value={form.end_time} onChange={set("end_time")} required />
             </div>
+            {scheduleError && (
+              <div className="col-span-2 text-xs text-destructive bg-red-50 border border-red-200 rounded-md px-3 py-1.5">
+                {scheduleError}
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Honoraires (TND)</label>
               <input type="number" step="0.001" className={inputClass} value={form.fee} onChange={set("fee")} placeholder="0.000" />
@@ -1103,7 +1047,7 @@ function AppointmentFormDialog({
               )}
               <button
                 type="submit"
-                disabled={loading || !form.patient_id || !form.doctor_id}
+                disabled={loading || !form.patient_id || !form.doctor_id || !!scheduleError}
                 className="px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
               >
                 {loading ? "..." : isEdit ? "Modifier" : "Créer"}

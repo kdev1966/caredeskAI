@@ -265,6 +265,41 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
         ").expect("Payment status migration v0.6 failed");
     }
 
+    // v0.7 : double séance (matin/après-midi) dans doctor_schedule
+    let has_is_afternoon: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('doctor_schedule') WHERE name='is_afternoon'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0)
+        > 0;
+    if !has_is_afternoon {
+        conn.execute_batch("
+            ALTER TABLE doctor_schedule ADD COLUMN is_afternoon INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE doctor_schedule ADD COLUMN start_time2 TEXT;
+            ALTER TABLE doctor_schedule ADD COLUMN end_time2 TEXT;
+        ").expect("Double session migration v0.7 failed");
+    }
+
+    // v0.7a : durées configurables par type de RDV dans cabinet_settings
+    let has_duration_col: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('cabinet_settings') WHERE name='duration_consultation'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0)
+        > 0;
+    if !has_duration_col {
+        conn.execute_batch("
+            ALTER TABLE cabinet_settings ADD COLUMN duration_consultation INTEGER NOT NULL DEFAULT 30;
+            ALTER TABLE cabinet_settings ADD COLUMN duration_control INTEGER NOT NULL DEFAULT 15;
+            ALTER TABLE cabinet_settings ADD COLUMN duration_follow_up INTEGER NOT NULL DEFAULT 20;
+            ALTER TABLE cabinet_settings ADD COLUMN duration_emergency INTEGER NOT NULL DEFAULT 30;
+        ").expect("Duration migration v0.7a failed");
+    }
+
     // ── Performance indexes ──────────────────────────────────────────────────────
     conn.execute_batch("
         CREATE INDEX IF NOT EXISTS idx_patient_deleted_at ON patient(deleted_at);

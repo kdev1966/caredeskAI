@@ -28,6 +28,10 @@ export function CabinetTab() {
           cnam_specialiste_fee: s.cnam_specialiste_fee,
           cnam_ticket_generaliste: s.cnam_ticket_generaliste,
           cnam_ticket_specialiste: s.cnam_ticket_specialiste,
+          duration_consultation: s.duration_consultation,
+          duration_control: s.duration_control,
+          duration_follow_up: s.duration_follow_up,
+          duration_emergency: s.duration_emergency,
         });
       })
       .catch((err) => { console.error(err); });
@@ -96,6 +100,15 @@ export function CabinetTab() {
         <p className="text-xs text-muted-foreground mt-2">
           Part CNAM = Tarif conventionnel − Ticket modérateur (patient paie le ticket modérateur au cabinet)
         </p>
+      </div>
+      <div className="border-t border-border pt-4">
+        <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Durées des consultations (minutes)</p>
+        <div className="grid grid-cols-2 gap-3">
+          {field("Consultation", "duration_consultation", "number")}
+          {field("Contrôle", "duration_control", "number")}
+          {field("Suivi", "duration_follow_up", "number")}
+          {field("Urgence", "duration_emergency", "number")}
+        </div>
       </div>
       <button
         onClick={save}

@@ -72,6 +72,9 @@ pub struct DoctorSchedule {
     pub start_time: String,
     pub end_time: String,
     pub is_working: bool,
+    pub is_afternoon: bool,
+    pub start_time2: Option<String>,
+    pub end_time2: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -80,6 +83,9 @@ pub struct SaveDoctorSchedule {
     pub start_time: String,
     pub end_time: String,
     pub is_working: bool,
+    pub is_afternoon: bool,
+    pub start_time2: Option<String>,
+    pub end_time2: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

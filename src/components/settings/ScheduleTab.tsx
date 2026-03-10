@@ -55,8 +55,11 @@ export function ScheduleTab() {
     return {
       day_of_week: i,
       start_time: existing?.start_time ?? "08:00",
-      end_time: existing?.end_time ?? "18:00",
-      is_working: existing?.is_working ?? (i < 5), // Default: Mon-Fri working
+      end_time: existing?.end_time ?? "12:00",
+      is_working: existing?.is_working ?? (i < 5),
+      is_afternoon: existing?.is_afternoon ?? false,
+      start_time2: existing?.start_time2 ?? "14:00",
+      end_time2: existing?.end_time2 ?? "18:00",
     };
   });
 
@@ -85,11 +88,14 @@ export function ScheduleTab() {
       await invoke("save_doctor_schedule", {
         token,
         doctorId: selectedDoctor,
-        schedules: localSchedule.map((d) => ({
+        schedule: localSchedule.map((d) => ({
           day_of_week: d.day_of_week,
           start_time: d.start_time,
           end_time: d.end_time,
           is_working: d.is_working,
+          is_afternoon: d.is_afternoon,
+          start_time2: d.is_afternoon ? d.start_time2 : null,
+          end_time2: d.is_afternoon ? d.end_time2 : null,
         })),
       });
       flash("Plages horaires enregistrées.");
@@ -160,38 +166,78 @@ export function ScheduleTab() {
           {/* Weekly schedule */}
           <div className="bg-background border border-border rounded-lg p-5">
             <h3 className="font-semibold text-sm mb-4">Plages horaires hebdomadaires</h3>
-            <div className="space-y-2">
+            <div className="space-y-3">
               {localSchedule.map((day) => (
-                <div key={day.day_of_week} className="flex items-center gap-3">
-                  <label className="flex items-center gap-2 w-28 shrink-0">
+                <div key={day.day_of_week} className="flex gap-3">
+                  {/* Day name + working toggle */}
+                  <label className="flex items-start gap-2 w-28 shrink-0 pt-1.5">
                     <input
                       type="checkbox"
                       checked={day.is_working}
                       onChange={(e) => updateDay(day.day_of_week, "is_working", e.target.checked)}
-                      className="rounded"
+                      className="rounded mt-0.5"
                     />
                     <span className={`text-sm ${day.is_working ? "font-medium" : "text-muted-foreground"}`}>
                       {DAY_NAMES[day.day_of_week]}
                     </span>
                   </label>
+
                   {day.is_working ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="time"
-                        value={day.start_time}
-                        onChange={(e) => updateDay(day.day_of_week, "start_time", e.target.value)}
-                        className="border border-border rounded-md px-2 py-1 text-sm bg-background"
-                      />
-                      <span className="text-muted-foreground text-xs">à</span>
-                      <input
-                        type="time"
-                        value={day.end_time}
-                        onChange={(e) => updateDay(day.day_of_week, "end_time", e.target.value)}
-                        className="border border-border rounded-md px-2 py-1 text-sm bg-background"
-                      />
+                    <div className="flex-1 space-y-1.5">
+                      {/* Morning session */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground w-14 shrink-0">Matin</span>
+                        <input
+                          type="time"
+                          value={day.start_time}
+                          onChange={(e) => updateDay(day.day_of_week, "start_time", e.target.value)}
+                          className="border border-border rounded-md px-2 py-1 text-sm bg-background"
+                        />
+                        <span className="text-muted-foreground text-xs">à</span>
+                        <input
+                          type="time"
+                          value={day.end_time}
+                          onChange={(e) => updateDay(day.day_of_week, "end_time", e.target.value)}
+                          className="border border-border rounded-md px-2 py-1 text-sm bg-background"
+                        />
+                      </div>
+
+                      {/* Afternoon session toggle + inputs */}
+                      {day.is_afternoon ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground w-14 shrink-0">Après-midi</span>
+                          <input
+                            type="time"
+                            value={day.start_time2 ?? "14:00"}
+                            onChange={(e) => updateDay(day.day_of_week, "start_time2", e.target.value)}
+                            className="border border-border rounded-md px-2 py-1 text-sm bg-background"
+                          />
+                          <span className="text-muted-foreground text-xs">à</span>
+                          <input
+                            type="time"
+                            value={day.end_time2 ?? "18:00"}
+                            onChange={(e) => updateDay(day.day_of_week, "end_time2", e.target.value)}
+                            className="border border-border rounded-md px-2 py-1 text-sm bg-background"
+                          />
+                          <button
+                            onClick={() => updateDay(day.day_of_week, "is_afternoon", false)}
+                            className="text-xs text-muted-foreground hover:text-destructive ml-1"
+                            title="Supprimer la séance après-midi"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => updateDay(day.day_of_week, "is_afternoon", true)}
+                          className="text-xs text-primary hover:underline"
+                        >
+                          + Ajouter séance après-midi
+                        </button>
+                      )}
                     </div>
                   ) : (
-                    <span className="text-xs text-muted-foreground italic">Jour de repos</span>
+                    <span className="text-xs text-muted-foreground italic pt-1.5">Jour de repos</span>
                   )}
                 </div>
               ))}

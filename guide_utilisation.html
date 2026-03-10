@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CareDesk — Guide d'utilisation</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #0d5f58;
+    --accent: #14b8a6;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --bg-light: #f8fafc;
+    --bg-note: #f0fdf9;
+    --bg-warn: #fffbeb;
+    --bg-pro: #f5f3ff;
+    --lite-badge: #0f766e;
+    --pro-badge: #7c3aed;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 10.5pt;
+    color: var(--text);
+    line-height: 1.6;
+    background: white;
+  }
+
+  /* ── Cover page ── */
+  .cover {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background: linear-gradient(135deg, #0f766e 0%, #134e4a 100%);
+    color: white;
+    padding: 60px 40px;
+    page-break-after: always;
+  }
+  .cover-logo {
+    font-size: 56pt;
+    font-weight: 900;
+    letter-spacing: -2px;
+    margin-bottom: 8px;
+  }
+  .cover-logo span { color: var(--accent); }
+  .cover-tagline {
+    font-size: 13pt;
+    opacity: 0.85;
+    margin-bottom: 48px;
+    font-style: italic;
+  }
+  .cover-title {
+    font-size: 22pt;
+    font-weight: 700;
+    margin-bottom: 10px;
+    border-top: 2px solid rgba(255,255,255,0.3);
+    border-bottom: 2px solid rgba(255,255,255,0.3);
+    padding: 12px 32px;
+  }
+  .cover-subtitle { font-size: 11pt; opacity: 0.75; margin-top: 8px; }
+  .cover-badges { display: flex; gap: 16px; margin-top: 40px; justify-content: center; }
+  .cover-badge {
+    padding: 6px 20px;
+    border-radius: 20px;
+    font-size: 10pt;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .badge-lite { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); }
+  .badge-pro { background: #7c3aed; }
+  .cover-footer { margin-top: 60px; font-size: 9pt; opacity: 0.55; }
+
+  /* ── Table of contents ── */
+  .toc-page {
+    padding: 60px 80px;
+    page-break-after: always;
+    min-height: 100vh;
+  }
+  .toc-page h2 { font-size: 18pt; color: var(--primary); margin-bottom: 32px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; }
+  .toc-section { margin-bottom: 6px; }
+  .toc-section a { color: var(--text); text-decoration: none; display: flex; justify-content: space-between; align-items: baseline; }
+  .toc-section a:hover { color: var(--primary); }
+  .toc-h1 { font-size: 11pt; font-weight: 700; padding: 4px 0; border-bottom: 1px dotted var(--border); }
+  .toc-h2 { font-size: 10pt; font-weight: 400; padding: 2px 0 2px 20px; color: var(--muted); }
+  .toc-dots { flex: 1; border-bottom: 1px dotted #cbd5e1; margin: 0 8px 3px; }
+  .toc-page-num { font-size: 9pt; color: var(--muted); white-space: nowrap; }
+
+  /* ── Content layout ── */
+  .content { padding: 50px 80px; max-width: 900px; margin: 0 auto; }
+
+  /* ── Headings ── */
+  h1.chapter {
+    font-size: 20pt;
+    color: white;
+    background: var(--primary);
+    padding: 20px 32px;
+    margin: 0 -80px 32px;
+    page-break-before: always;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  h1.chapter .num {
+    background: rgba(255,255,255,0.2);
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14pt;
+    flex-shrink: 0;
+  }
+  h2 {
+    font-size: 13pt;
+    color: var(--primary-dark);
+    margin: 28px 0 12px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 11pt;
+    color: var(--text);
+    margin: 20px 0 8px;
+    font-weight: 700;
+  }
+  h4 {
+    font-size: 10pt;
+    color: var(--muted);
+    margin: 14px 0 6px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  p { margin-bottom: 10px; }
+  ul, ol { padding-left: 22px; margin-bottom: 12px; }
+  li { margin-bottom: 4px; }
+
+  /* ── Badges ── */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    vertical-align: middle;
+    margin-left: 6px;
+  }
+  .badge-lite-inline { background: #dcfce7; color: #166534; }
+  .badge-pro-inline { background: #ede9fe; color: #5b21b6; }
+  .badge-both { background: #dbeafe; color: #1d4ed8; }
+
+  /* ── Notes / callouts ── */
+  .note, .warning, .pro-note, .tip {
+    border-left: 4px solid;
+    padding: 10px 16px;
+    margin: 16px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 9.5pt;
+  }
+  .note { border-color: var(--accent); background: var(--bg-note); }
+  .warning { border-color: #f59e0b; background: var(--bg-warn); }
+  .pro-note { border-color: #7c3aed; background: var(--bg-pro); }
+  .tip { border-color: #3b82f6; background: #eff6ff; }
+  .note strong, .warning strong, .pro-note strong, .tip strong { display: block; margin-bottom: 3px; }
+
+  /* ── Tables ── */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 9.5pt; }
+  th { background: var(--primary); color: white; padding: 8px 12px; text-align: left; font-weight: 600; }
+  td { padding: 7px 12px; border-bottom: 1px solid var(--border); }
+  tr:nth-child(even) td { background: var(--bg-light); }
+
+  /* ── Steps ── */
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 12px 0; }
+  .steps li {
+    counter-increment: step;
+    display: flex;
+    gap: 12px;
+    margin-bottom: 10px;
+    align-items: flex-start;
+  }
+  .steps li::before {
+    content: counter(step);
+    background: var(--primary);
+    color: white;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8.5pt;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* ── Keyboard / UI labels ── */
+  kbd {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: monospace;
+    font-size: 9pt;
+  }
+  .ui-label {
+    background: var(--bg-light);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 9pt;
+    font-weight: 600;
+    color: var(--primary-dark);
+  }
+
+  /* ── Status chips ── */
+  .status-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .chip {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 8.5pt;
+    font-weight: 600;
+  }
+  .chip-pending { background: #fef9c3; color: #854d0e; }
+  .chip-confirmed { background: #dbeafe; color: #1e40af; }
+  .chip-arrived { background: #fed7aa; color: #9a3412; }
+  .chip-progress { background: #ede9fe; color: #5b21b6; }
+  .chip-completed { background: #dcfce7; color: #166534; }
+  .chip-cancelled { background: #f1f5f9; color: #475569; }
+  .chip-noshow { background: #fee2e2; color: #991b1b; }
+
+  /* ── Divider ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+  /* ── Print ── */
+  @media print {
+    body { font-size: 10pt; }
+    .cover { min-height: 100vh; page-break-after: always; }
+    h1.chapter { page-break-before: always; margin: 0 -80px 32px; }
+    .no-break { page-break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+    @page { margin: 15mm 20mm; size: A4; }
+    @page :first { margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     COVER
+══════════════════════════════════════════ -->
+<div class="cover">
+  <div class="cover-logo">Care<span>Desk</span></div>
+  <div class="cover-tagline">Gestion de cabinet médical — Tunisie</div>
+  <div class="cover-title">Guide d'utilisation complet</div>
+  <div class="cover-subtitle">Versions Lite &amp; Pro — Édition 2026</div>
+  <div class="cover-badges">
+    <div class="cover-badge badge-lite">LITE — Monoposte</div>
+    <div class="cover-badge badge-pro">PRO — Multi-poste LAN</div>
+  </div>
+  <div class="cover-footer">
+    Document confidentiel — Usage interne<br>
+    CareDesk v1.0 · Marché tunisien · Dinar Tunisien (TND)
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     TABLE OF CONTENTS
+══════════════════════════════════════════ -->
+<div class="toc-page">
+  <h2>Table des matières</h2>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch1">1. Présentation générale<span class="toc-dots"></span><span class="toc-page-num">3</span></a></div>
+    <div class="toc-h2"><a href="#ch1-editions">Éditions Lite et Pro<span class="toc-dots"></span><span class="toc-page-num">3</span></a></div>
+    <div class="toc-h2"><a href="#ch1-roles">Rôles utilisateurs<span class="toc-dots"></span><span class="toc-page-num">3</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch2">2. Installation et premier lancement<span class="toc-dots"></span><span class="toc-page-num">4</span></a></div>
+    <div class="toc-h2"><a href="#ch2-install">Installation<span class="toc-dots"></span><span class="toc-page-num">4</span></a></div>
+    <div class="toc-h2"><a href="#ch2-login">Première connexion<span class="toc-dots"></span><span class="toc-page-num">4</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch3">3. Module Secrétaire<span class="toc-dots"></span><span class="toc-page-num">5</span></a></div>
+    <div class="toc-h2"><a href="#ch3-dashboard">Tableau de bord<span class="toc-dots"></span><span class="toc-page-num">5</span></a></div>
+    <div class="toc-h2"><a href="#ch3-patients">Gestion des patients<span class="toc-dots"></span><span class="toc-page-num">5</span></a></div>
+    <div class="toc-h2"><a href="#ch3-appointments">Rendez-vous<span class="toc-dots"></span><span class="toc-page-num">7</span></a></div>
+    <div class="toc-h2"><a href="#ch3-waiting">Salle d'attente<span class="toc-dots"></span><span class="toc-page-num">9</span></a></div>
+    <div class="toc-h2"><a href="#ch3-payments">Paiements<span class="toc-dots"></span><span class="toc-page-num">10</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch4">4. Module Médecin (Pro)<span class="toc-dots"></span><span class="toc-page-num">11</span></a></div>
+    <div class="toc-h2"><a href="#ch4-today">Patients du jour<span class="toc-dots"></span><span class="toc-page-num">11</span></a></div>
+    <div class="toc-h2"><a href="#ch4-consult">Consultations<span class="toc-dots"></span><span class="toc-page-num">11</span></a></div>
+    <div class="toc-h2"><a href="#ch4-documents">Documents<span class="toc-dots"></span><span class="toc-page-num">12</span></a></div>
+    <div class="toc-h2"><a href="#ch4-prescriptions">Ordonnances<span class="toc-dots"></span><span class="toc-page-num">12</span></a></div>
+    <div class="toc-h2"><a href="#ch4-vidal">Base médicaments (Vidal)<span class="toc-dots"></span><span class="toc-page-num">13</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch5">5. Module Administrateur<span class="toc-dots"></span><span class="toc-page-num">14</span></a></div>
+    <div class="toc-h2"><a href="#ch5-cabinet">Paramètres du cabinet<span class="toc-dots"></span><span class="toc-page-num">14</span></a></div>
+    <div class="toc-h2"><a href="#ch5-schedule">Plages horaires<span class="toc-dots"></span><span class="toc-page-num">15</span></a></div>
+    <div class="toc-h2"><a href="#ch5-users">Gestion des utilisateurs<span class="toc-dots"></span><span class="toc-page-num">15</span></a></div>
+    <div class="toc-h2"><a href="#ch5-audit">Journal d'audit<span class="toc-dots"></span><span class="toc-page-num">15</span></a></div>
+    <div class="toc-h2"><a href="#ch5-backup">Sauvegardes<span class="toc-dots"></span><span class="toc-page-num">16</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch6">6. Configuration réseau LAN (Pro)<span class="toc-dots"></span><span class="toc-page-num">17</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch7">7. CNAM — Tiers-payant<span class="toc-dots"></span><span class="toc-page-num">18</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch8">8. Raccourcis et astuces<span class="toc-dots"></span><span class="toc-page-num">19</span></a></div>
+  </div>
+
+  <div class="toc-section">
+    <div class="toc-h1"><a href="#ch9">9. Résolution des problèmes<span class="toc-dots"></span><span class="toc-page-num">19</span></a></div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 1 — PRÉSENTATION
+══════════════════════════════════════════ -->
+<div class="content">
+<h1 class="chapter" id="ch1"><span class="num">1</span> Présentation générale</h1>
+
+<p>CareDesk est une application de gestion de cabinet médical conçue pour le marché tunisien. Elle fonctionne entièrement hors ligne sur votre ordinateur (pas de cloud, pas d'abonnement internet requis) et stocke toutes les données localement dans une base de données sécurisée.</p>
+
+<h2 id="ch1-editions">Éditions disponibles</h2>
+
+<table>
+  <tr>
+    <th>Fonctionnalité</th>
+    <th>Lite <span class="badge badge-lite-inline">LITE</span></th>
+    <th>Pro <span class="badge badge-pro-inline">PRO</span></th>
+  </tr>
+  <tr><td>Gestion patients</td><td>✅</td><td>✅</td></tr>
+  <tr><td>Rendez-vous &amp; agenda</td><td>✅</td><td>✅</td></tr>
+  <tr><td>Salle d'attente</td><td>✅</td><td>✅</td></tr>
+  <tr><td>Paiements &amp; CNAM</td><td>✅</td><td>✅</td></tr>
+  <tr><td>Sauvegarde automatique</td><td>✅</td><td>✅</td></tr>
+  <tr><td>Consultations médicales</td><td>—</td><td>✅</td></tr>
+  <tr><td>Ordonnances imprimables</td><td>—</td><td>✅</td></tr>
+  <tr><td>Documents patients</td><td>—</td><td>✅</td></tr>
+  <tr><td>Base médicaments AMM</td><td>—</td><td>✅</td></tr>
+  <tr><td>Multi-poste LAN</td><td>—</td><td>✅</td></tr>
+  <tr><td>Rôle Médecin</td><td>—</td><td>✅</td></tr>
+  <tr><td>Journal d'audit</td><td>✅</td><td>✅</td></tr>
+</table>
+
+<div class="note">
+  <strong>Lite</strong> — Idéal pour un cabinet avec une secrétaire sur un seul poste. Le médecin n'a pas accès à l'application.
+</div>
+<div class="pro-note">
+  <strong>Pro</strong> — Conçu pour les cabinets avec plusieurs postes (accueil + bureau médecin). La secrétaire et le médecin travaillent simultanément via le réseau local du cabinet.
+</div>
+
+<h2 id="ch1-roles">Rôles utilisateurs</h2>
+
+<table>
+  <tr>
+    <th>Rôle</th>
+    <th>Accès</th>
+    <th>Édition</th>
+  </tr>
+  <tr>
+    <td><strong>Administrateur</strong></td>
+    <td>Accès complet : patients, rendez-vous, paiements, paramètres, audit, gestion des utilisateurs</td>
+    <td><span class="badge badge-both">Les deux</span></td>
+  </tr>
+  <tr>
+    <td><strong>Secrétaire</strong></td>
+    <td>Patients, rendez-vous, salle d'attente, paiements</td>
+    <td><span class="badge badge-both">Les deux</span></td>
+  </tr>
+  <tr>
+    <td><strong>Médecin</strong></td>
+    <td>Patients du jour, consultations, documents, ordonnances, facturation (lecture)</td>
+    <td><span class="badge badge-pro-inline">PRO</span></td>
+  </tr>
+</table>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 2 — INSTALLATION
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch2"><span class="num">2</span> Installation et premier lancement</h1>
+
+<h2 id="ch2-install">Installation</h2>
+
+<ol class="steps">
+  <li>Téléchargez le fichier d'installation <kbd>CareDesk-Setup.exe</kbd> (Lite) ou <kbd>CareDesk-Pro-Setup.exe</kbd>.</li>
+  <li>Double-cliquez sur le fichier et suivez l'assistant d'installation (accepter les termes, choisir le dossier).</li>
+  <li>Au premier lancement, CareDesk crée automatiquement la base de données dans <kbd>%APPDATA%\caredesk\</kbd>.</li>
+  <li>Un raccourci est créé sur le bureau et dans le menu Démarrer.</li>
+</ol>
+
+<div class="warning">
+  <strong>Prérequis Windows</strong> — CareDesk nécessite Windows 10 (64 bits) ou supérieur. Aucune installation de base de données externe n'est requise.
+</div>
+
+<h2 id="ch2-login">Première connexion</h2>
+
+<p>Au premier lancement, un compte administrateur par défaut est créé :</p>
+
+<table>
+  <tr><th>Champ</th><th>Valeur par défaut</th></tr>
+  <tr><td>Nom d'utilisateur</td><td><kbd>admin</kbd></td></tr>
+  <tr><td>Mot de passe</td><td><kbd>CareDesk2026!</kbd></td></tr>
+</table>
+
+<div class="warning">
+  <strong>Important</strong> — Changez immédiatement le mot de passe administrateur après la première connexion. Allez dans <span class="ui-label">Paramètres → Sécurité → Changer le mot de passe</span>.
+</div>
+
+<h3>Création des comptes utilisateurs</h3>
+<ol class="steps">
+  <li>Connectez-vous avec le compte <kbd>admin</kbd>.</li>
+  <li>Allez dans <span class="ui-label">Paramètres → Utilisateurs</span>.</li>
+  <li>Cliquez sur <span class="ui-label">Nouvel utilisateur</span> et renseignez le nom, le nom d'utilisateur, le mot de passe et le rôle.</li>
+  <li>Activez le compte avec le bouton <span class="ui-label">Actif</span>.</li>
+</ol>
+
+<div class="note">
+  <strong>Version Lite</strong> — En Lite, un compte secrétaire et un compte médecin sont créés automatiquement avec le mot de passe par défaut. Le médecin n'a pas accès à l'interface dans cette édition.
+</div>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 3 — MODULE SECRÉTAIRE
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch3"><span class="num">3</span> Module Secrétaire</h1>
+
+<h2 id="ch3-dashboard">Tableau de bord</h2>
+
+<p>Le tableau de bord affiche un résumé quotidien et mensuel de l'activité du cabinet :</p>
+
+<ul>
+  <li><strong>Honoraires collectés aujourd'hui</strong> — total des paiements reçus ce jour</li>
+  <li><strong>Honoraires du mois</strong> — cumul mensuel en cours</li>
+  <li><strong>Consultations du mois</strong> — nombre total de consultations</li>
+  <li><strong>Rendez-vous du jour</strong> — liste avec statut (en attente, arrivé, en cours, terminé)</li>
+</ul>
+
+<div class="tip">
+  <strong>Astuce</strong> — Le tableau de bord se met à jour automatiquement. Cliquez sur un rendez-vous pour accéder rapidement à la fiche patient.
+</div>
+
+<h2 id="ch3-patients">Gestion des patients</h2>
+
+<h3>Créer un nouveau patient</h3>
+<ol class="steps">
+  <li>Cliquez sur <span class="ui-label">Patients</span> dans le menu latéral.</li>
+  <li>Cliquez sur <span class="ui-label">Nouveau patient</span> (bouton en haut à droite).</li>
+  <li>Remplissez le formulaire :
+    <ul>
+      <li><strong>Prénom / Nom</strong> (obligatoires)</li>
+      <li><strong>CIN</strong> — numéro de carte d'identité nationale</li>
+      <li><strong>Date de naissance / Sexe</strong></li>
+      <li><strong>Téléphone / Email / Adresse</strong></li>
+      <li><strong>Groupe sanguin</strong></li>
+      <li><strong>Type d'assurance</strong> (voir tableau ci-dessous)</li>
+    </ul>
+  </li>
+  <li>Cliquez sur <span class="ui-label">Enregistrer</span>.</li>
+</ol>
+
+<h3>Types d'assurance CNAM</h3>
+<table>
+  <tr><th>Type</th><th>Description</th><th>Tarification</th></tr>
+  <tr><td>Privé</td><td>Patient sans couverture CNAM</td><td>Tarif libre du cabinet</td></tr>
+  <tr><td>CNAM Public</td><td>Régime des employés du secteur public</td><td>Tarif conventionnel</td></tr>
+  <tr><td>CNAM Famille</td><td>Régime famille (secteur privé)</td><td>Tarif conventionnel</td></tr>
+  <tr><td>CNAM Remboursement</td><td>Patient avance les frais puis se fait rembourser</td><td>Tarif libre</td></tr>
+</table>
+
+<h3>Rechercher un patient</h3>
+<p>La barre de recherche en haut de la liste permet de chercher par :</p>
+<ul>
+  <li>Prénom ou nom (français ou arabe)</li>
+  <li>Numéro de téléphone</li>
+  <li>Numéro de dossier (généré automatiquement)</li>
+  <li>Numéro CIN</li>
+</ul>
+
+<div class="tip">
+  <strong>Recherche arabe</strong> — CareDesk supporte la recherche en caractères arabes grâce au moteur FTS5 avec tokenisation unicode.
+</div>
+
+<h3>Fiche patient</h3>
+<p>Cliquez sur un patient pour accéder à sa fiche complète :</p>
+
+<table>
+  <tr><th>Onglet</th><th>Contenu</th><th>Édition</th></tr>
+  <tr><td>Informations</td><td>Données personnelles, assurance, contact</td><td>Lite + Pro</td></tr>
+  <tr><td>Antécédents</td><td>Maladies chroniques, chirurgies, antécédents familiaux</td><td>Lite + Pro</td></tr>
+  <tr><td>Allergies</td><td>Liste des allergies médicamenteuses et autres</td><td>Lite + Pro</td></tr>
+  <tr><td>Consultations</td><td>Historique des consultations médicales</td><td>Pro</td></tr>
+  <tr><td>Documents</td><td>Ordonnances, certificats, comptes-rendus</td><td>Pro</td></tr>
+  <tr><td>Rendez-vous</td><td>Historique et rendez-vous à venir</td><td>Pro</td></tr>
+</table>
+
+<h3>Supprimer un patient</h3>
+<p>La suppression est <strong>logique</strong> (le dossier n'est pas réellement effacé de la base). Le patient disparaît de la liste et des recherches mais ses données restent pour l'audit. Pour supprimer, cliquez sur les trois points <span class="ui-label">⋮</span> en face du patient puis <span class="ui-label">Supprimer</span>.</p>
+
+<div class="warning">
+  <strong>Attention</strong> — Un patient ayant des rendez-vous ou des paiements actifs ne peut pas être supprimé.
+</div>
+
+<h2 id="ch3-appointments">Rendez-vous</h2>
+
+<h3>Vues disponibles</h3>
+<p>Le calendrier propose deux vues accessibles par les boutons en haut à droite :</p>
+<ul>
+  <li><strong>Vue Jour</strong> — affiche les créneaux horaires d'une journée avec les rendez-vous positionnés visuellement</li>
+  <li><strong>Vue Semaine</strong> — affiche les 7 jours avec les créneaux de la semaine</li>
+</ul>
+
+<h3>Créer un rendez-vous</h3>
+<ol class="steps">
+  <li>Dans la vue Jour ou Semaine, cliquez sur un créneau horaire libre pour prépré-remplir l'heure.</li>
+  <li>Ou cliquez sur le bouton <span class="ui-label">+ Nouveau rendez-vous</span>.</li>
+  <li>Remplissez le formulaire :
+    <ul>
+      <li><strong>Patient</strong> — tapez au moins 2 caractères pour chercher (ou créer un nouveau patient)</li>
+      <li><strong>Médecin</strong> — sélectionnez le médecin dans la liste</li>
+      <li><strong>Date</strong> — choisissez via le sélecteur de date</li>
+      <li><strong>Type</strong> — Consultation / Contrôle / Suivi / Urgence (la durée est calculée automatiquement)</li>
+      <li><strong>Heure début / Heure fin</strong> — l'heure de fin est calculée automatiquement selon le type</li>
+      <li><strong>Honoraires</strong> — prérempli selon la tarification du cabinet et l'assurance du patient</li>
+      <li><strong>Motif</strong> — sélectionnez dans la liste ou saisissez librement</li>
+      <li><strong>Notes</strong> — champ libre pour informations complémentaires</li>
+    </ul>
+  </li>
+  <li>Cochez <span class="ui-label">Encaissement immédiat</span> si le patient paye à la prise de rendez-vous.</li>
+  <li>Cochez <span class="ui-label">Rendez-vous récurrent</span> pour créer plusieurs rendez-vous en série.</li>
+  <li>Cliquez sur <span class="ui-label">Créer</span>.</li>
+</ol>
+
+<div class="note">
+  <strong>Plages horaires</strong> — Les créneaux en dehors des heures de travail configurées par l'administrateur apparaissent grisés et ne sont pas cliquables. Le formulaire affiche également un avertissement si vous saisissez une heure hors plage.
+</div>
+
+<h3>Statuts des rendez-vous</h3>
+<div class="status-chips">
+  <div class="chip chip-pending">En attente</div>
+  <div class="chip chip-confirmed">Confirmé</div>
+  <div class="chip chip-arrived">Arrivé</div>
+  <div class="chip chip-progress">En consultation</div>
+  <div class="chip chip-completed">Terminé</div>
+  <div class="chip chip-cancelled">Annulé</div>
+  <div class="chip chip-noshow">Absent</div>
+</div>
+
+<table>
+  <tr><th>Statut</th><th>Signification</th><th>Transition suivante</th></tr>
+  <tr><td>En attente</td><td>RDV créé, non confirmé</td><td>Confirmé ou Annulé</td></tr>
+  <tr><td>Confirmé</td><td>RDV confirmé par téléphone</td><td>Arrivé ou Annulé</td></tr>
+  <tr><td>Arrivé</td><td>Patient présent en salle d'attente</td><td>En consultation</td></tr>
+  <tr><td>En consultation</td><td>Patient avec le médecin</td><td>Terminé</td></tr>
+  <tr><td>Terminé</td><td>Consultation achevée</td><td>—</td></tr>
+  <tr><td>Annulé</td><td>RDV annulé</td><td>—</td></tr>
+  <tr><td>Absent</td><td>Patient ne s'est pas présenté</td><td>—</td></tr>
+</table>
+
+<h3>Rendez-vous récurrents</h3>
+<p>Cochez <span class="ui-label">Rendez-vous récurrent</span> pour créer une série de rendez-vous automatiquement :</p>
+<ul>
+  <li><strong>Fréquence</strong> : hebdomadaire, bimensuelle, mensuelle</li>
+  <li><strong>Nombre</strong> : de 2 à 12 répétitions</li>
+</ul>
+<p>CareDesk crée tous les rendez-vous en une seule opération au même jour de la semaine et à la même heure.</p>
+
+<h3>Modifier ou annuler un rendez-vous</h3>
+<p>Cliquez sur un rendez-vous dans le calendrier pour ouvrir sa fiche. Vous pouvez :</p>
+<ul>
+  <li>Modifier tous les champs (patient, heure, type, honoraires, notes)</li>
+  <li>Changer le statut</li>
+  <li>Annuler le rendez-vous</li>
+  <li>Encaisser directement depuis la fiche</li>
+</ul>
+
+<h3>Impression du planning journalier</h3>
+<p>Cliquez sur le bouton <span class="ui-label">Imprimer</span> (icône imprimante) en haut du calendrier ou de la salle d'attente pour générer un tableau du planning du jour prêt à imprimer, incluant heure, patient, type, motif, statut et honoraires.</p>
+
+<h2 id="ch3-waiting">Salle d'attente</h2>
+
+<p>La salle d'attente est le panneau de contrôle en temps réel pour la secrétaire. Elle se trouve dans le menu <span class="ui-label">Salle d'attente</span>.</p>
+
+<h3>Sections affichées</h3>
+<table>
+  <tr><th>Section</th><th>Couleur</th><th>Description</th></tr>
+  <tr><td>En consultation</td><td>Violet</td><td>Patient actuellement avec le médecin</td></tr>
+  <tr><td>En attente</td><td>Orange</td><td>Patients arrivés, dans la salle</td></tr>
+  <tr><td>À venir</td><td>Bleu</td><td>RDV non encore arrivés (statut Pending/Confirmé)</td></tr>
+  <tr><td>Terminés</td><td>Vert</td><td>Consultations achevées (section pliable)</td></tr>
+</table>
+
+<h3>Actions disponibles</h3>
+<ul>
+  <li><span class="ui-label">Marquer arrivé</span> — passe le RDV en statut "Arrivé" et démarre le chronomètre d'attente</li>
+  <li><span class="ui-label">Démarrer consultation</span> — le patient passe en salle de consultation</li>
+  <li><span class="ui-label">Terminer</span> — la consultation est terminée</li>
+</ul>
+
+<div class="tip">
+  <strong>Chronomètre d'attente</strong> — Pour chaque patient en attente, CareDesk affiche le temps écoulé depuis son arrivée. Le badge passe en rouge au-delà de 30 minutes.
+</div>
+
+<p>La page se rafraîchit automatiquement toutes les 30 secondes. Vous pouvez aussi cliquer sur <span class="ui-label">Actualiser</span> manuellement.</p>
+
+<h2 id="ch3-payments">Paiements</h2>
+
+<h3>Encaisser un paiement</h3>
+<p>Il existe deux façons d'enregistrer un paiement :</p>
+
+<ol>
+  <li><strong>Depuis la fiche rendez-vous</strong> — cliquez sur <span class="ui-label">Encaisser</span> dans la fiche d'un RDV terminé</li>
+  <li><strong>Depuis la page Paiements</strong> — cliquez sur <span class="ui-label">Nouveau paiement</span></li>
+</ol>
+
+<h3>Formulaire de paiement</h3>
+<table>
+  <tr><th>Champ</th><th>Description</th></tr>
+  <tr><td>Montant</td><td>Montant encaissé (TND, 3 décimales)</td></tr>
+  <tr><td>Mode de paiement</td><td>Espèces / Carte / Chèque / Virement</td></tr>
+  <tr><td>Paiement CNAM</td><td>Cocher si tiers-payant (la part CNAM est calculée automatiquement)</td></tr>
+  <tr><td>Notes</td><td>Remarques libres (numéro de chèque, etc.)</td></tr>
+</table>
+
+<h3>Rapport CNAM mensuel</h3>
+<p>La page Paiements permet de générer un rapport CNAM mensuel imprimable. Cliquez sur <span class="ui-label">Rapport CNAM</span> puis sélectionnez le mois. Le rapport liste tous les paiements CNAM avec les montants parts caisse et patient.</p>
+
+<h3>Filtres et historique</h3>
+<p>Filtrez les paiements par date, mois ou statut. Les statuts possibles sont : <strong>Payé</strong>, <strong>En attente</strong>, <strong>Annulé</strong>, <strong>Remboursé</strong>.</p>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 4 — MODULE MÉDECIN
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch4"><span class="num">4</span> Module Médecin <span class="badge badge-pro-inline">PRO uniquement</span></h1>
+
+<p>Le module médecin est accessible uniquement sur les postes connectés via le réseau LAN (en version Pro). Le médecin se connecte avec son compte depuis son propre ordinateur.</p>
+
+<h2 id="ch4-today">Patients du jour</h2>
+
+<p>La page <span class="ui-label">Patients du jour</span> liste tous les rendez-vous du médecin pour la journée en cours, avec leur statut en temps réel. Pour chaque patient en consultation (statut "En consultation"), le médecin peut :</p>
+<ul>
+  <li>Ouvrir la fiche complète du patient</li>
+  <li>Créer ou modifier une consultation</li>
+  <li>Accéder à l'historique des consultations précédentes</li>
+</ul>
+
+<h2 id="ch4-consult">Consultations médicales</h2>
+
+<h3>Créer une consultation</h3>
+<ol class="steps">
+  <li>Ouvrez la fiche du patient (depuis <span class="ui-label">Patients du jour</span> ou <span class="ui-label">Consultations</span>).</li>
+  <li>Cliquez sur <span class="ui-label">Nouvelle consultation</span>.</li>
+  <li>Renseignez les éléments cliniques :
+    <ul>
+      <li><strong>Motif de consultation</strong></li>
+      <li><strong>Symptômes</strong> — description libre</li>
+      <li><strong>Diagnostic</strong></li>
+      <li><strong>Traitement prescrit</strong></li>
+      <li><strong>Constantes vitales</strong> : pression artérielle, poids, température, fréquence cardiaque</li>
+      <li><strong>Notes</strong> internes</li>
+    </ul>
+  </li>
+  <li>Cliquez sur <span class="ui-label">Enregistrer</span>.</li>
+</ol>
+
+<div class="note">
+  <strong>Liaison automatique</strong> — Si le patient a un rendez-vous en cours (statut "En consultation"), la consultation lui est automatiquement associée et le rendez-vous passe au statut "Terminé".
+</div>
+
+<h3>Historique des consultations</h3>
+<p>La page <span class="ui-label">Consultations</span> dans le menu médecin liste toutes les consultations passées avec pagination. Cliquez sur une consultation pour la consulter ou la modifier.</p>
+
+<h2 id="ch4-documents">Documents</h2>
+
+<p>CareDesk permet d'associer des documents à chaque patient :</p>
+<ul>
+  <li>Comptes-rendus de consultation</li>
+  <li>Résultats d'examens</li>
+  <li>Lettres de référence</li>
+  <li>Tout fichier PDF ou image</li>
+</ul>
+
+<p>Pour ajouter un document : ouvrez la fiche patient → onglet <span class="ui-label">Documents</span> → <span class="ui-label">Ajouter un document</span>. Sélectionnez le fichier et renseignez le titre et le type.</p>
+
+<h2 id="ch4-prescriptions">Ordonnances</h2>
+
+<h3>Créer une ordonnance</h3>
+<ol class="steps">
+  <li>Depuis la fiche patient, cliquez sur <span class="ui-label">Nouvelle ordonnance</span>.</li>
+  <li>Ajoutez les médicaments ligne par ligne :
+    <ul>
+      <li><strong>Nom du médicament</strong> — avec autocomplétion depuis la base AMM (6 059 médicaments)</li>
+      <li><strong>Posologie</strong> — ex. "1 comprimé matin et soir"</li>
+      <li><strong>Voie d'administration</strong></li>
+      <li><strong>Durée</strong> — ex. "7 jours"</li>
+    </ul>
+  </li>
+  <li>Ajoutez autant de lignes que nécessaire avec <span class="ui-label">+ Ajouter médicament</span>.</li>
+  <li>Cliquez sur <span class="ui-label">Imprimer l'ordonnance</span> pour ouvrir l'aperçu d'impression.</li>
+</ol>
+
+<h3>Format d'impression</h3>
+<p>L'ordonnance imprimée comporte :</p>
+<ul>
+  <li>En-tête avec nom du médecin, spécialité, n° d'ordre et coordonnées du cabinet</li>
+  <li>Informations patient (nom, prénom, date de naissance)</li>
+  <li>Liste numérotée des médicaments avec posologie</li>
+  <li>Date et signature</li>
+</ul>
+
+<h3>Modèles d'ordonnances</h3>
+<p>Vous pouvez enregistrer des ordonnances types réutilisables (ex. traitement standard d'une angine). Accédez aux modèles depuis la section <span class="ui-label">Modèles</span> dans le formulaire d'ordonnance.</p>
+
+<h2 id="ch4-vidal">Base médicaments — Vidal AMM <span class="badge badge-pro-inline">PRO</span></h2>
+
+<p>CareDesk intègre la liste officielle des médicaments autorisés en Tunisie (source : DPM — Direction de la Pharmacie et du Médicament), soit <strong>6 059 médicaments</strong>.</p>
+
+<h3>Rechercher un médicament</h3>
+<ol class="steps">
+  <li>Cliquez sur <span class="ui-label">Vidal</span> dans le menu latéral.</li>
+  <li>Tapez le nom commercial ou la DCI dans la barre de recherche.</li>
+  <li>Les résultats s'affichent avec : nom, DCI, dosage, forme, laboratoire.</li>
+  <li>Cliquez sur <span class="ui-label">ℹ</span> pour afficher la fiche complète du médicament.</li>
+</ol>
+
+<h3>Fiche médicament</h3>
+<p>La fiche complète affiche :</p>
+<ul>
+  <li>Nom commercial et DCI</li>
+  <li>Dosage, forme galénique, présentation</li>
+  <li>Classe thérapeutique</li>
+  <li>Laboratoire fabricant</li>
+  <li>Numéro AMM</li>
+  <li>Tableau (A = sur ordonnance, B = stupéfiant/psychotrope, C = sans ordonnance, O = homéopathique)</li>
+  <li>Statut générique</li>
+  <li>Indications principales</li>
+  <li>Conditions de conservation</li>
+</ul>
+
+<div class="tip">
+  <strong>Dans les ordonnances</strong> — L'icône ℹ à côté de chaque médicament dans le formulaire d'ordonnance ouvre directement la fiche complète.
+</div>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 5 — MODULE ADMINISTRATEUR
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch5"><span class="num">5</span> Module Administrateur</h1>
+
+<p>L'administrateur a accès à tous les modules de la secrétaire, plus la page <span class="ui-label">Paramètres</span> qui regroupe la configuration du cabinet.</p>
+
+<h2 id="ch5-cabinet">Paramètres du cabinet</h2>
+
+<h3>Informations générales</h3>
+<table>
+  <tr><th>Champ</th><th>Utilisation</th></tr>
+  <tr><td>Nom du cabinet</td><td>Apparaît sur les ordonnances et documents imprimés</td></tr>
+  <tr><td>Adresse</td><td>Apparaît sur les impressions</td></tr>
+  <tr><td>Téléphone</td><td>Apparaît sur les impressions</td></tr>
+  <tr><td>Nom du médecin</td><td>Apparaît sur les ordonnances</td></tr>
+  <tr><td>Spécialité</td><td>Détermine les tarifs CNAM (généraliste ou spécialiste)</td></tr>
+  <tr><td>N° d'ordre</td><td>Numéro d'inscription au conseil de l'ordre</td></tr>
+</table>
+
+<h3>Tarification</h3>
+<table>
+  <tr><th>Paramètre</th><th>Description</th><th>Valeur par défaut</th></tr>
+  <tr><td>Tarif consultation privé</td><td>Honoraires pour patients sans CNAM</td><td>À définir</td></tr>
+  <tr><td>Tarif conventionnel généraliste</td><td>Tarif CNAM pour médecin généraliste</td><td>30,000 TND</td></tr>
+  <tr><td>Ticket modérateur généraliste</td><td>Part patient (généraliste)</td><td>9,000 TND</td></tr>
+  <tr><td>Tarif conventionnel spécialiste</td><td>Tarif CNAM pour médecin spécialiste</td><td>45,000 TND</td></tr>
+  <tr><td>Ticket modérateur spécialiste</td><td>Part patient (spécialiste)</td><td>13,500 TND</td></tr>
+</table>
+
+<h3>Durées des consultations</h3>
+<p>Ces durées sont utilisées pour calculer automatiquement l'heure de fin dans le formulaire de rendez-vous :</p>
+<table>
+  <tr><th>Type</th><th>Durée par défaut</th></tr>
+  <tr><td>Consultation</td><td>30 minutes</td></tr>
+  <tr><td>Contrôle</td><td>15 minutes</td></tr>
+  <tr><td>Suivi</td><td>20 minutes</td></tr>
+  <tr><td>Urgence</td><td>30 minutes</td></tr>
+</table>
+
+<div class="tip">
+  <strong>Personnalisation</strong> — Adaptez ces durées à votre pratique. Un ORL peut mettre Consultation = 20 min, un généraliste peut préférer 30 min.
+</div>
+
+<h2 id="ch5-schedule">Plages horaires de travail</h2>
+
+<p>Définissez les horaires de travail du médecin pour chaque jour de la semaine. CareDesk bloque les créneaux hors plage dans le calendrier et avertit lors de la prise de rendez-vous.</p>
+
+<h3>Configuration simple (séance unique)</h3>
+<ol class="steps">
+  <li>Allez dans <span class="ui-label">Paramètres → Planning</span>.</li>
+  <li>Pour chaque jour, activez le bouton <span class="ui-label">Travaillé</span>.</li>
+  <li>Définissez l'heure de début et l'heure de fin.</li>
+  <li>Cliquez sur <span class="ui-label">Enregistrer</span>.</li>
+</ol>
+
+<h3>Double séance (matin + après-midi)</h3>
+<ol class="steps">
+  <li>Après avoir configuré la séance du matin, cliquez sur <span class="ui-label">+ Ajouter séance après-midi</span>.</li>
+  <li>Définissez les horaires de la séance de l'après-midi.</li>
+  <li>La pause entre les deux séances sera automatiquement bloquée dans le calendrier.</li>
+</ol>
+
+<div class="note">
+  <strong>Exemple typique ORL</strong> — Matin : 08h00–12h00 / Après-midi : 14h00–18h00. La plage 12h00–14h00 sera grisée et non sélectionnable.
+</div>
+
+<h2 id="ch5-users">Gestion des utilisateurs</h2>
+
+<p>Accessible depuis <span class="ui-label">Paramètres → Utilisateurs</span> :</p>
+<ul>
+  <li><strong>Créer un utilisateur</strong> — renseignez nom complet, identifiant, mot de passe et rôle</li>
+  <li><strong>Modifier un utilisateur</strong> — changer le nom, le mot de passe, le rôle ou l'état actif/inactif</li>
+  <li><strong>Désactiver un utilisateur</strong> — l'utilisateur ne peut plus se connecter mais ses données sont conservées</li>
+</ul>
+
+<div class="warning">
+  <strong>Sécurité</strong> — Il ne peut pas y avoir moins d'un administrateur actif. La suppression du dernier administrateur est bloquée.
+</div>
+
+<h2 id="ch5-audit">Journal d'audit</h2>
+
+<p>CareDesk enregistre toutes les actions importantes réalisées par les utilisateurs. Accessible depuis <span class="ui-label">Audit</span> dans le menu (admin uniquement).</p>
+
+<p>Chaque entrée d'audit contient :</p>
+<ul>
+  <li>Date et heure de l'action</li>
+  <li>Utilisateur qui a effectué l'action</li>
+  <li>Type d'action (création, modification, suppression, connexion...)</li>
+  <li>Ressource concernée (patient, rendez-vous, paiement...)</li>
+  <li>Détails de la modification</li>
+</ul>
+
+<div class="note">
+  <strong>Conformité</strong> — Le journal d'audit est non modifiable. Il permet de retracer l'ensemble des opérations réalisées sur les données médicales conformément aux exigences de traçabilité.
+</div>
+
+<h2 id="ch5-backup">Sauvegardes</h2>
+
+<h3>Sauvegarde automatique</h3>
+<p>CareDesk effectue automatiquement une sauvegarde de la base de données à chaque démarrage de l'application. Les sauvegardes sont stockées dans :</p>
+<p><kbd>%APPDATA%\caredesk\backups\</kbd></p>
+
+<h3>Sauvegarde manuelle</h3>
+<ol class="steps">
+  <li>Allez dans <span class="ui-label">Paramètres → Sauvegardes</span>.</li>
+  <li>Cliquez sur <span class="ui-label">Créer une sauvegarde maintenant</span>.</li>
+  <li>La sauvegarde est créée avec la date et l'heure dans le nom du fichier.</li>
+</ol>
+
+<h3>Restaurer une sauvegarde</h3>
+<ol class="steps">
+  <li>Dans la liste des sauvegardes, cliquez sur <span class="ui-label">Restaurer</span> en face de la sauvegarde souhaitée.</li>
+  <li>Confirmez l'opération (les données actuelles seront remplacées).</li>
+  <li>L'application redémarre automatiquement après la restauration.</li>
+</ol>
+
+<div class="warning">
+  <strong>Important</strong> — Faites une sauvegarde manuelle avant toute restauration. La restauration est irréversible.
+</div>
+
+<h3>Recommandations</h3>
+<ul>
+  <li>Copiez régulièrement le dossier <kbd>backups</kbd> sur une clé USB ou un disque externe</li>
+  <li>Conservez au minimum les 30 dernières sauvegardes</li>
+  <li>Testez la restauration sur un poste de test avant une mise en production</li>
+</ul>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 6 — RÉSEAU LAN
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch6"><span class="num">6</span> Configuration réseau LAN <span class="badge badge-pro-inline">PRO uniquement</span></h1>
+
+<p>La version Pro permet à plusieurs postes de travailler simultanément via le réseau local du cabinet (Wi-Fi ou câble Ethernet).</p>
+
+<h3>Architecture</h3>
+<ul>
+  <li><strong>Poste serveur</strong> — le PC principal (généralement à l'accueil) héberge la base de données et le serveur CareDesk</li>
+  <li><strong>Postes clients</strong> — les autres PCs (bureau médecin) se connectent au serveur</li>
+</ul>
+
+<h3>Configuration du poste serveur</h3>
+<ol class="steps">
+  <li>Sur le PC principal, connectez-vous avec le compte admin.</li>
+  <li>Allez dans <span class="ui-label">Paramètres → Réseau</span>.</li>
+  <li>Notez l'adresse IP locale affichée (ex. <kbd>192.168.1.10</kbd>).</li>
+  <li>Cliquez sur <span class="ui-label">Démarrer le serveur LAN</span>. Le serveur écoute sur le port <kbd>9876</kbd>.</li>
+  <li>Vérifiez que le statut affiche <span class="ui-label">Serveur actif</span>.</li>
+</ol>
+
+<h3>Configuration des postes clients</h3>
+<ol class="steps">
+  <li>Sur le PC du médecin, ouvrez CareDesk Pro.</li>
+  <li>À l'écran de connexion, cliquez sur <span class="ui-label">Mode client</span>.</li>
+  <li>Entrez l'adresse IP du poste serveur (ex. <kbd>192.168.1.10</kbd>) et le port <kbd>9876</kbd>.</li>
+  <li>Cliquez sur <span class="ui-label">Tester la connexion</span> pour vérifier la connectivité.</li>
+  <li>Connectez-vous avec les identifiants habituels.</li>
+</ol>
+
+<div class="warning">
+  <strong>Pare-feu Windows</strong> — Si la connexion échoue, vérifiez que le pare-feu Windows autorise CareDesk sur le port 9876. Allez dans Pare-feu Windows → Autoriser une application → Ajouter CareDesk.
+</div>
+
+<div class="note">
+  <strong>Remarque</strong> — En mode client, les fonctions qui nécessitent l'accès au système de fichiers local (génération PDF, ouverture de fichiers) sont désactivées. Les ordonnances doivent être imprimées depuis le poste serveur ou un poste avec accès direct à l'imprimante.
+</div>
+
+<h3>Vérification de la connectivité</h3>
+<p>Depuis le poste client, allez dans <span class="ui-label">Paramètres → Réseau → Tester la connexion</span>. Un message de succès confirme que le poste client communique correctement avec le serveur.</p>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 7 — CNAM
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch7"><span class="num">7</span> CNAM — Tiers-payant</h1>
+
+<p>CareDesk intègre le système de tiers-payant CNAM (Caisse Nationale d'Assurance Maladie) selon les conventions officielles tunisiennes 2025.</p>
+
+<h2>Types de patients CNAM</h2>
+
+<table>
+  <tr><th>Régime</th><th>Patient paie au cabinet</th><th>CNAM rembourse au cabinet</th></tr>
+  <tr>
+    <td>CNAM Public (tiers-payant direct)</td>
+    <td>Ticket modérateur uniquement</td>
+    <td>Tarif conventionnel − ticket modérateur</td>
+  </tr>
+  <tr>
+    <td>CNAM Famille (tiers-payant direct)</td>
+    <td>Ticket modérateur uniquement</td>
+    <td>Tarif conventionnel − ticket modérateur</td>
+  </tr>
+  <tr>
+    <td>CNAM Remboursement</td>
+    <td>Totalité du tarif libre</td>
+    <td>Remboursement au patient (hors cabinet)</td>
+  </tr>
+</table>
+
+<h2>Tarifs conventionnels 2025</h2>
+<table>
+  <tr><th></th><th>Généraliste</th><th>Spécialiste</th></tr>
+  <tr><td>Tarif conventionnel</td><td>30,000 TND</td><td>45,000 TND</td></tr>
+  <tr><td>Ticket modérateur (patient)</td><td>9,000 TND</td><td>13,500 TND</td></tr>
+  <tr><td>Part CNAM (cabinet)</td><td>21,000 TND</td><td>31,500 TND</td></tr>
+</table>
+
+<p>Ces tarifs sont configurables dans <span class="ui-label">Paramètres → Tarifs CNAM</span> si les conventions sont mises à jour.</p>
+
+<h2>Suivi des remboursements CNAM</h2>
+<p>Pour chaque paiement CNAM, vous pouvez enregistrer la date de remboursement reçu de la CNAM. Dans la liste des paiements, cliquez sur un paiement CNAM et renseignez <span class="ui-label">Date remboursement CNAM</span>. Les paiements en attente de remboursement sont identifiables dans la liste par l'absence de cette date.</p>
+
+<h2>Rapport CNAM mensuel</h2>
+<p>Le rapport CNAM mensuel récapitule :</p>
+<ul>
+  <li>Nombre de consultations CNAM dans le mois</li>
+  <li>Montant total des tickets modérateurs encaissés</li>
+  <li>Montant total dû par la CNAM</li>
+  <li>Montant déjà remboursé</li>
+  <li>Solde restant à recouvrer</li>
+</ul>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 8 — RACCOURCIS
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch8"><span class="num">8</span> Raccourcis et astuces</h1>
+
+<table>
+  <tr><th>Action</th><th>Raccourci / Méthode</th></tr>
+  <tr><td>Nouveau patient</td><td>Bouton <span class="ui-label">+ Nouveau patient</span> en haut de la liste patients</td></tr>
+  <tr><td>Nouveau rendez-vous rapide</td><td>Cliquer sur un créneau libre dans le calendrier</td></tr>
+  <tr><td>Rechercher un patient</td><td>Taper dans la barre de recherche (min. 2 caractères)</td></tr>
+  <tr><td>Imprimer le planning du jour</td><td>Icône imprimante en haut du calendrier ou de la salle d'attente</td></tr>
+  <tr><td>Actualiser la salle d'attente</td><td>Bouton <span class="ui-label">Actualiser</span> ou attendre 30 secondes (auto)</td></tr>
+  <tr><td>Fermer une fenêtre modale</td><td>Touche <kbd>Échap</kbd> ou clic sur la croix ou le fond grisé</td></tr>
+  <tr><td>Naviguer entre semaines</td><td>Flèches ← → en haut du calendrier</td></tr>
+  <tr><td>Revenir à aujourd'hui</td><td>Bouton <span class="ui-label">Aujourd'hui</span> dans le calendrier</td></tr>
+  <tr><td>Changer le mot de passe</td><td>Menu utilisateur en haut à droite → <span class="ui-label">Changer le mot de passe</span></td></tr>
+  <tr><td>Se déconnecter</td><td>Menu utilisateur en haut à droite → <span class="ui-label">Déconnexion</span></td></tr>
+</table>
+
+<div class="tip">
+  <strong>Session automatique</strong> — La session expire après 30 minutes d'inactivité pour des raisons de sécurité. Un avertissement apparaît 5 minutes avant l'expiration.
+</div>
+
+<hr class="divider">
+
+<!-- ══════════════════════════════════════════
+     CHAPITRE 9 — RÉSOLUTION DES PROBLÈMES
+══════════════════════════════════════════ -->
+<h1 class="chapter" id="ch9"><span class="num">9</span> Résolution des problèmes courants</h1>
+
+<table>
+  <tr><th>Problème</th><th>Cause probable</th><th>Solution</th></tr>
+  <tr>
+    <td>Impossible de se connecter</td>
+    <td>Mot de passe incorrect ou compte inactif</td>
+    <td>Vérifiez l'identifiant. Si oublié, connectez-vous avec admin et réinitialisez le mot de passe dans Paramètres → Utilisateurs</td>
+  </tr>
+  <tr>
+    <td>Erreur lors de la création d'un RDV</td>
+    <td>Conflit horaire : un autre RDV existe déjà pour ce médecin à cette heure</td>
+    <td>Choisissez un autre créneau ou vérifiez le calendrier</td>
+  </tr>
+  <tr>
+    <td>Le calendrier montre des créneaux grisés</td>
+    <td>Plages horaires non configurées ou jour non travaillé</td>
+    <td>Vérifiez la configuration dans Paramètres → Planning</td>
+  </tr>
+  <tr>
+    <td>Le poste client ne se connecte pas au serveur (Pro)</td>
+    <td>Adresse IP incorrecte, serveur non démarré, pare-feu</td>
+    <td>Vérifiez l'IP dans Paramètres → Réseau sur le serveur. Autorisez CareDesk dans le pare-feu Windows</td>
+  </tr>
+  <tr>
+    <td>Les honoraires ne se calculent pas automatiquement</td>
+    <td>Tarification non configurée</td>
+    <td>Allez dans Paramètres → Paramètres du cabinet et renseignez les tarifs</td>
+  </tr>
+  <tr>
+    <td>L'impression ne fonctionne pas</td>
+    <td>Aucune imprimante configurée sous Windows</td>
+    <td>Ajoutez une imprimante dans les paramètres Windows avant d'imprimer depuis CareDesk</td>
+  </tr>
+  <tr>
+    <td>La base de données est corrompue</td>
+    <td>Coupure de courant pendant une écriture</td>
+    <td>Restaurez la dernière sauvegarde depuis Paramètres → Sauvegardes</td>
+  </tr>
+  <tr>
+    <td>L'application est lente</td>
+    <td>Base de données volumineuse sans index</td>
+    <td>Les index sont optimisés automatiquement. Redémarrez l'application.</td>
+  </tr>
+</table>
+
+<div class="note">
+  <strong>Support</strong> — En cas de problème non résolu, contactez votre administrateur système ou le support CareDesk en fournissant une description précise de l'erreur et les étapes pour la reproduire.
+</div>
+
+<hr class="divider">
+
+<p style="text-align:center; color: #94a3b8; font-size: 9pt; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border);">
+  CareDesk — Guide d'utilisation v1.0 · Édition 2026 · Marché tunisien<br>
+  Document généré automatiquement · Confidentiel
+</p>
+
+</div>
+</body>
+</html>

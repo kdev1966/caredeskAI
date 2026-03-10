@@ -4,14 +4,16 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatTime, toISODate } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { DailyPrintView } from "@/components/DailyPrintView";
 import type { Appointment, AppointmentStatus } from "@/types/appointment";
-import { Clock, UserCheck, Stethoscope, RefreshCw } from "lucide-react";
+import { Clock, UserCheck, Stethoscope, RefreshCw, Printer } from "lucide-react";
 
 export default function WaitingRoom() {
   const { token } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(new Date());
+  const [showPrint, setShowPrint] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -74,7 +76,9 @@ export default function WaitingRoom() {
 
   const getWaitMinutes = (arrivedAt: string | null): number => {
     if (!arrivedAt) return 0;
-    const arrived = new Date(`${toISODate(new Date())}T${arrivedAt.includes("T") ? arrivedAt.split("T")[1] : arrivedAt}`);
+    const timePart = arrivedAt.includes("T") ? arrivedAt.split("T")[1] : arrivedAt;
+    const arrived = new Date(`${toISODate(new Date())}T${timePart}`);
+    if (isNaN(arrived.getTime())) return 0;
     return Math.max(0, Math.floor((now.getTime() - arrived.getTime()) / 60_000));
   };
 
@@ -97,13 +101,22 @@ export default function WaitingRoom() {
             {new Date().toLocaleDateString("fr-TN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
           </p>
         </div>
-        <button
-          onClick={() => { setLoading(true); load(); }}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-md hover:bg-muted"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Actualiser
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setShowPrint(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-md hover:bg-muted"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Imprimer
+          </button>
+          <button
+            onClick={() => { setLoading(true); load(); }}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-md hover:bg-muted"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Actualiser
+          </button>
+        </div>
       </div>
 
       {/* Stats cards */}
@@ -173,6 +186,14 @@ export default function WaitingRoom() {
             <PatientRow key={a.id} apt={a} now={now} getWaitMinutes={getWaitMinutes} formatWait={formatWait} />
           ))}
         </Section>
+      )}
+
+      {showPrint && (
+        <DailyPrintView
+          date={new Date()}
+          appointments={appointments}
+          onClose={() => setShowPrint(false)}
+        />
       )}
     </div>
   );

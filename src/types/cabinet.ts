@@ -12,6 +12,10 @@ export interface CabinetSettings {
   cnam_specialiste_fee: number;
   cnam_ticket_generaliste: number;
   cnam_ticket_specialiste: number;
+  duration_consultation: number;
+  duration_control: number;
+  duration_follow_up: number;
+  duration_emergency: number;
   created_at: string;
   updated_at: string;
 }
@@ -29,4 +33,8 @@ export interface UpdateCabinetSettings {
   cnam_specialiste_fee?: number;
   cnam_ticket_generaliste?: number;
   cnam_ticket_specialiste?: number;
+  duration_consultation?: number;
+  duration_control?: number;
+  duration_follow_up?: number;
+  duration_emergency?: number;
 }

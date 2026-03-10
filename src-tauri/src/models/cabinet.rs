@@ -16,6 +16,10 @@ pub struct CabinetSettings {
     pub cnam_specialiste_fee: f64,
     pub cnam_ticket_generaliste: f64,
     pub cnam_ticket_specialiste: f64,
+    pub duration_consultation: i64,
+    pub duration_control: i64,
+    pub duration_follow_up: i64,
+    pub duration_emergency: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -34,4 +38,8 @@ pub struct UpdateCabinetSettings {
     pub cnam_specialiste_fee: Option<f64>,
     pub cnam_ticket_generaliste: Option<f64>,
     pub cnam_ticket_specialiste: Option<f64>,
+    pub duration_consultation: Option<i64>,
+    pub duration_control: Option<i64>,
+    pub duration_follow_up: Option<i64>,
+    pub duration_emergency: Option<i64>,
 }

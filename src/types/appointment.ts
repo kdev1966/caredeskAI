@@ -55,6 +55,9 @@ export interface DoctorSchedule {
   start_time: string;
   end_time: string;
   is_working: boolean;
+  is_afternoon: boolean;
+  start_time2: string | null;
+  end_time2: string | null;
 }
 
 export interface DoctorAbsence {
