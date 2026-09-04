@@ -10,6 +10,7 @@
 //!    Si CareDesk meurt brutalement, le tube se ferme et le moteur ne survit
 //!    pas en orphelin sur le poste.
 
+mod bench;
 mod constrain;
 mod generate;
 mod model;
@@ -57,6 +58,14 @@ fn main() {
     //   caredesk-infer --pick <modele> <tokenizer> "<question>" "val1|val2|val3"
     if args.len() == 6 && args[1] == "--pick" {
         std::process::exit(pick_and_report(&args[2], &args[3], &args[4], &args[5]));
+    }
+    // Banc de mesure du jalon 0.6. Lance de preference via scripts/bench-infer.sh,
+    // qui l'enveloppe dans l'outil de mesure memoire du systeme.
+    if args.len() == 4 && args[1] == "--bench" {
+        std::process::exit(bench::executer(
+            std::path::Path::new(&args[2]),
+            std::path::Path::new(&args[3]),
+        ));
     }
     if args.len() == 3 && args[1] == "--template" {
         match model::inspect(std::path::Path::new(&args[2])) {
