@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
 import { Pagination } from "@/components/ui/Pagination";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { formatDate } from "@/lib/format";
 import type { Consultation } from "@/types/consultation";
 import type { PaginatedResponse } from "@/types/patient";
@@ -17,22 +18,41 @@ export default function ConsultationsPage() {
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     try {
-      const result: PaginatedResponse<Consultation> = isClientMode
-        ? await apiFetch(
-            `/api/consultations/doctor?doctor_id=${user.id}&page=${page}&per_page=${PER_PAGE}`,
-            token
-          )
-        : await invoke("list_doctor_consultations", {
-            doctorId: user.id,
-            page,
-            perPage: PER_PAGE,
-          });
+      const trimmed = query.trim();
+      let result: PaginatedResponse<Consultation>;
+
+      if (trimmed) {
+        result = isClientMode
+          ? await apiFetch(
+              `/api/consultations/search?doctor_id=${user.id}&q=${encodeURIComponent(trimmed)}&page=${page}&per_page=${PER_PAGE}`,
+              token
+            )
+          : await invoke("search_consultations", {
+              doctorId: user.id,
+              query: trimmed,
+              page,
+              perPage: PER_PAGE,
+            });
+      } else {
+        result = isClientMode
+          ? await apiFetch(
+              `/api/consultations/doctor?doctor_id=${user.id}&page=${page}&per_page=${PER_PAGE}`,
+              token
+            )
+          : await invoke("list_doctor_consultations", {
+              doctorId: user.id,
+              page,
+              perPage: PER_PAGE,
+            });
+      }
+
       setConsultations(result.data);
       setTotal(result.total);
     } catch (err) {
@@ -40,15 +60,27 @@ export default function ConsultationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, token, page, isClientMode, apiFetch]);
+  }, [user, token, page, query, isClientMode, apiFetch]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  // Une nouvelle recherche repart de la première page
+  const handleSearch = useCallback((value: string) => {
+    setQuery(value);
+    setPage(1);
+  }, []);
+
   return (
     <div className="p-6">
       <h1 className="text-xl font-bold mb-4">Historique des consultations</h1>
+
+      <SearchInput
+        placeholder="Rechercher dans les diagnostics et les notes..."
+        onSearch={handleSearch}
+        className="mb-4 max-w-md"
+      />
 
       <div className="bg-background border border-border rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
@@ -71,7 +103,9 @@ export default function ConsultationsPage() {
               ) : consultations.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="text-center py-8 text-muted-foreground">
-                    Aucune consultation.
+                    {query.trim()
+                      ? "Aucune consultation ne correspond à cette recherche."
+                      : "Aucune consultation."}
                   </td>
                 </tr>
               ) : (

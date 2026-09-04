@@ -188,6 +188,33 @@ CREATE TRIGGER IF NOT EXISTS patient_fts_delete AFTER DELETE ON patient BEGIN
     VALUES ('delete', OLD.id, OLD.first_name, OLD.last_name, OLD.first_name_ar, OLD.last_name_ar, OLD.phone, OLD.ref_number, OLD.cin);
 END;
 
+-- FTS5 pour recherche full-text dans l'historique des consultations.
+-- diagnosis et notes sont les deux seuls champs en texte libre de la table.
+CREATE VIRTUAL TABLE IF NOT EXISTS consultation_fts USING fts5(
+    diagnosis,
+    notes,
+    content='consultation',
+    content_rowid='id',
+    tokenize='unicode61'
+);
+
+CREATE TRIGGER IF NOT EXISTS consultation_fts_insert AFTER INSERT ON consultation BEGIN
+    INSERT INTO consultation_fts(rowid, diagnosis, notes)
+    VALUES (NEW.id, NEW.diagnosis, NEW.notes);
+END;
+
+CREATE TRIGGER IF NOT EXISTS consultation_fts_update AFTER UPDATE ON consultation BEGIN
+    INSERT INTO consultation_fts(consultation_fts, rowid, diagnosis, notes)
+    VALUES ('delete', OLD.id, OLD.diagnosis, OLD.notes);
+    INSERT INTO consultation_fts(rowid, diagnosis, notes)
+    VALUES (NEW.id, NEW.diagnosis, NEW.notes);
+END;
+
+CREATE TRIGGER IF NOT EXISTS consultation_fts_delete AFTER DELETE ON consultation BEGIN
+    INSERT INTO consultation_fts(consultation_fts, rowid, diagnosis, notes)
+    VALUES ('delete', OLD.id, OLD.diagnosis, OLD.notes);
+END;
+
 -- Modèles de prescription
 CREATE TABLE IF NOT EXISTS prescription_template (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

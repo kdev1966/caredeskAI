@@ -714,6 +714,96 @@ async fn get_consultations_doctor(
     }))
 }
 
+/// Recherche full-text (FTS5) dans les diagnostics et notes d'un médecin.
+async fn get_consultations_search(
+    req: HttpRequest,
+    data: web::Data<LanAppData>,
+    query: web::Query<HashMap<String, String>>,
+) -> HttpResponse {
+    let (token, _) = match require_auth(&req, &data) {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
+    touch(&token, &data);
+
+    let doctor_id: i64 = match query.get("doctor_id").and_then(|v| v.parse().ok()) {
+        Some(id) => id,
+        None => return HttpResponse::BadRequest().body("doctor_id requis"),
+    };
+    let page: i64 = query.get("page").and_then(|v| v.parse().ok()).unwrap_or(1);
+    let per_page: i64 = query
+        .get("per_page")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(20);
+    let offset = (page - 1) * per_page;
+
+    // Mêmes garde-fous que la commande locale : on retire les caractères
+    // spéciaux FTS5 et on renvoie une page vide si la requête est vide.
+    let raw = query.get("q").map(|s| s.as_str()).unwrap_or("");
+    let safe: String = raw
+        .chars()
+        .filter(|c| !matches!(c, '/' | '"' | '*' | '(' | ')' | ':' | '^'))
+        .collect();
+    let safe = safe.trim();
+    if safe.is_empty() {
+        return HttpResponse::Ok().json(serde_json::json!({
+            "data": [], "total": 0, "page": page, "per_page": per_page
+        }));
+    }
+    let fts_query = format!("{}*", safe);
+
+    let conn = match open_db(&data.db_path) {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+
+    let total: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM consultation_fts \
+             JOIN consultation c ON c.id = consultation_fts.rowid \
+             WHERE consultation_fts MATCH ?1 AND c.doctor_id = ?2",
+            rusqlite::params![fts_query, doctor_id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+
+    let mut stmt = try_db!(conn.prepare(
+        "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, \
+         c.prescription, c.notes, c.created_at, c.updated_at, \
+         p.last_name || ' ' || p.first_name AS patient_name \
+         FROM consultation c \
+         JOIN consultation_fts ON consultation_fts.rowid = c.id \
+         LEFT JOIN patient p ON p.id = c.patient_id \
+         WHERE consultation_fts MATCH ?1 AND c.doctor_id = ?2 \
+         ORDER BY rank LIMIT ?3 OFFSET ?4",
+    ));
+
+    let items: Vec<serde_json::Value> = try_db!(stmt
+        .query_map(
+            rusqlite::params![fts_query, doctor_id, per_page, offset],
+            |row| {
+                Ok(serde_json::json!({
+                    "id": row.get::<_, i64>(0)?,
+                    "patient_id": row.get::<_, i64>(1)?,
+                    "doctor_id": row.get::<_, i64>(2)?,
+                    "appointment_id": row.get::<_, Option<i64>>(3)?,
+                    "diagnosis": row.get::<_, Option<String>>(4)?,
+                    "prescription": row.get::<_, Option<String>>(5)?,
+                    "notes": row.get::<_, Option<String>>(6)?,
+                    "created_at": row.get::<_, String>(7)?,
+                    "updated_at": row.get::<_, String>(8)?,
+                    "patient_name": row.get::<_, Option<String>>(9)?,
+                }))
+            }
+        ))
+    .filter_map(|r| r.ok())
+    .collect();
+
+    HttpResponse::Ok().json(serde_json::json!({
+        "data": items, "total": total, "page": page, "per_page": per_page
+    }))
+}
+
 async fn get_consultations_patient(
     req: HttpRequest,
     data: web::Data<LanAppData>,
@@ -1289,6 +1379,10 @@ pub async fn start_server(
             .route(
                 "/api/consultations/doctor",
                 web::get().to(get_consultations_doctor),
+            )
+            .route(
+                "/api/consultations/search",
+                web::get().to(get_consultations_search),
             )
             .route(
                 "/api/consultations/patient/{id}",

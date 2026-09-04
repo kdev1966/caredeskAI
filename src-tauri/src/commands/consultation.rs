@@ -152,6 +152,82 @@ pub fn list_doctor_consultations(
     Ok(PaginatedResponse { data: consultations, total, page, per_page })
 }
 
+/// Recherche full-text dans l'historique des consultations d'un médecin
+/// (diagnostic + notes), via l'index FTS5 `consultation_fts`.
+#[tauri::command]
+pub fn search_consultations(
+    state: State<DbState>,
+    doctor_id: i64,
+    query: String,
+    page: i64,
+    per_page: i64,
+) -> Result<PaginatedResponse<Consultation>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let offset = (page - 1) * per_page;
+
+    // On retire les caractères spéciaux FTS5 pour éviter les erreurs de syntaxe
+    let safe: String = query
+        .chars()
+        .filter(|c| !matches!(c, '/' | '"' | '*' | '(' | ')' | ':' | '^'))
+        .collect();
+    let safe = safe.trim();
+
+    // Une requête vide donnerait un MATCH invalide : on renvoie une page vide
+    if safe.is_empty() {
+        return Ok(PaginatedResponse { data: Vec::new(), total: 0, page, per_page });
+    }
+    let fts_query = format!("{}*", safe);
+
+    let total: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM consultation_fts
+             JOIN consultation c ON c.id = consultation_fts.rowid
+             WHERE consultation_fts MATCH ?1 AND c.doctor_id = ?2",
+            rusqlite::params![fts_query, doctor_id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+
+    let mut stmt = db
+        .prepare(
+            "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.prescription, c.notes, c.created_at, c.updated_at,
+                    c.blood_pressure, c.weight, c.temperature, c.heart_rate,
+                    p.last_name || ' ' || p.first_name AS patient_name
+             FROM consultation c
+             JOIN consultation_fts ON consultation_fts.rowid = c.id
+             LEFT JOIN patient p ON p.id = c.patient_id
+             WHERE consultation_fts MATCH ?1 AND c.doctor_id = ?2
+             ORDER BY rank
+             LIMIT ?3 OFFSET ?4",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let consultations = stmt
+        .query_map(rusqlite::params![fts_query, doctor_id, per_page, offset], |row| {
+            Ok(Consultation {
+                id: row.get(0)?,
+                patient_id: row.get(1)?,
+                doctor_id: row.get(2)?,
+                appointment_id: row.get(3)?,
+                diagnosis: row.get(4)?,
+                prescription: row.get(5)?,
+                notes: row.get(6)?,
+                created_at: row.get(7)?,
+                updated_at: row.get(8)?,
+                blood_pressure: row.get(9)?,
+                weight: row.get(10)?,
+                temperature: row.get(11)?,
+                heart_rate: row.get(12)?,
+                patient_name: row.get(13)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(PaginatedResponse { data: consultations, total, page, per_page })
+}
+
 #[cfg(test)]
 mod tests {
     use crate::db::make_test_db;
@@ -208,5 +284,79 @@ mod tests {
         let mut stmt = conn.prepare("SELECT id FROM consultation WHERE patient_id = ?1 ORDER BY created_at DESC LIMIT 2 OFFSET 0").unwrap();
         let page1: Vec<i64> = stmt.query_map(rusqlite::params![pat_id], |r| r.get(0)).unwrap().filter_map(|r| r.ok()).collect();
         assert_eq!(page1.len(), 2);
+    }
+
+    /// Recherche FTS5 sur diagnostic et notes, restreinte au médecin.
+    #[test]
+    fn test_consultation_fts_search() {
+        let conn = make_test_db();
+        let (doc_id, pat_id, _) = seed(&conn);
+        conn.execute(
+            "INSERT INTO consultation (patient_id, doctor_id, diagnosis, notes) VALUES (?1, ?2, 'Rhinite allergique', 'Traitement saisonnier')",
+            rusqlite::params![pat_id, doc_id],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO consultation (patient_id, doctor_id, diagnosis, notes) VALUES (?1, ?2, 'Angine bactérienne', 'Fièvre à 39')",
+            rusqlite::params![pat_id, doc_id],
+        ).unwrap();
+
+        let search = |q: &str| -> Vec<String> {
+            let mut stmt = conn.prepare(
+                "SELECT c.diagnosis FROM consultation c
+                 JOIN consultation_fts ON consultation_fts.rowid = c.id
+                 WHERE consultation_fts MATCH ?1 AND c.doctor_id = ?2
+                 ORDER BY rank",
+            ).unwrap();
+            let rows: Vec<String> = stmt
+                .query_map(rusqlite::params![q, doc_id], |r| r.get::<_, Option<String>>(0))
+                .unwrap()
+                .filter_map(|r| r.ok().flatten())
+                .collect();
+            rows
+        };
+
+        // Trouve par diagnostic
+        assert_eq!(search("rhinite*"), vec!["Rhinite allergique".to_string()]);
+        // Trouve par notes
+        assert_eq!(search("saisonnier*"), vec!["Rhinite allergique".to_string()]);
+        // Insensible à la casse et aux accents non gérés par unicode61 : préfixe simple
+        assert_eq!(search("angine*"), vec!["Angine bactérienne".to_string()]);
+        // Aucun résultat parasite
+        assert!(search("pneumonie*").is_empty());
+    }
+
+    /// L'index doit rester synchronisé après modification et suppression.
+    #[test]
+    fn test_consultation_fts_stays_in_sync() {
+        let conn = make_test_db();
+        let (doc_id, pat_id, _) = seed(&conn);
+        conn.execute(
+            "INSERT INTO consultation (patient_id, doctor_id, diagnosis) VALUES (?1, ?2, 'Rhinite allergique')",
+            rusqlite::params![pat_id, doc_id],
+        ).unwrap();
+        let id = conn.last_insert_rowid();
+
+        let count = |q: &str| -> i64 {
+            conn.query_row(
+                "SELECT COUNT(*) FROM consultation_fts JOIN consultation c ON c.id = consultation_fts.rowid
+                 WHERE consultation_fts MATCH ?1",
+                rusqlite::params![q],
+                |r| r.get(0),
+            ).unwrap()
+        };
+
+        assert_eq!(count("rhinite*"), 1);
+
+        // Après update : l'ancien terme disparaît, le nouveau apparaît
+        conn.execute(
+            "UPDATE consultation SET diagnosis = 'Sinusite chronique' WHERE id = ?1",
+            rusqlite::params![id],
+        ).unwrap();
+        assert_eq!(count("rhinite*"), 0);
+        assert_eq!(count("sinusite*"), 1);
+
+        // Après delete : plus rien
+        conn.execute("DELETE FROM consultation WHERE id = ?1", rusqlite::params![id]).unwrap();
+        assert_eq!(count("sinusite*"), 0);
     }
 }
