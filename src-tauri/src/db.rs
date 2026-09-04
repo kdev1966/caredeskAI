@@ -27,6 +27,18 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
         .collect::<Vec<&str>>()
         .join("\n");
 
+    // v0.8 : l'index FTS5 des consultations est créé par 001_init.sql (IF NOT EXISTS).
+    // On note ici s'il était absent avant : dans ce cas la base est antérieure à
+    // l'index et son contenu existant doit être réindexé plus bas.
+    let consultation_fts_missing: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='consultation_fts'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0)
+        == 0;
+
     conn.execute_batch(&filtered)
         .expect("Failed to run migrations");
 
@@ -381,6 +393,14 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
             ALTER TABLE cabinet_settings ADD COLUMN duration_follow_up INTEGER NOT NULL DEFAULT 20;
             ALTER TABLE cabinet_settings ADD COLUMN duration_emergency INTEGER NOT NULL DEFAULT 30;
         ").expect("Duration migration v0.7a failed");
+    }
+
+    // v0.8 : peupler l'index FTS5 des consultations pour les bases existantes.
+    // 'rebuild' reconstruit l'index depuis la table de contenu ; sur une base neuve
+    // (consultation vide) c'est un no-op.
+    if consultation_fts_missing {
+        conn.execute_batch("INSERT INTO consultation_fts(consultation_fts) VALUES('rebuild');")
+            .expect("Consultation FTS5 rebuild v0.8 failed");
     }
 
     // ── Performance indexes ──────────────────────────────────────────────────────

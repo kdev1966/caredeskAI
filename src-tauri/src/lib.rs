@@ -162,6 +162,7 @@ pub fn run() {
                     commands::consultation::create_consultation,
                     commands::consultation::get_patient_consultations,
                     commands::consultation::list_doctor_consultations,
+                    commands::consultation::search_consultations,
                     // Document (Pro)
                     commands::document::create_document,
                     commands::document::list_patient_documents,
