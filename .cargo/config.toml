@@ -1,0 +1,22 @@
+# Compilation croisee vers Windows depuis macOS ou Linux.
+#
+# Sert deux buts : eprouver le moteur sur sa plateforme cible reelle, et
+# preparer l'empaquetage de la tache B.3 — `bundle.externalBin` attend un
+# binaire nomme avec le triplet cible.
+#
+# La chaine GNU est preferee a MSVC : elle se croise depuis macOS avec
+# mingw-w64, la, ou MSVC exigerait une machine Windows. Tout le moteur est en
+# Rust pur, ce qui rend ce croisement possible — c'est un dividende concret de
+# la regle « pas de dependance C++ » posee dans la revue d'architecture.
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+ar = "x86_64-w64-mingw32-ar"
+
+# NOTE — les drapeaux de jeu d'instructions ne sont volontairement PAS ici.
+#
+# `-C target-feature=+avx2,+fma,+f16c` multiplie le debit par 4 (mesure du
+# 2026-09-04), mais fixe un plancher materiel Haswell 2013. Or une entree
+# [target.*] s'applique a TOUT ce qui est compile pour ce triplet, moteur ET
+# application : CareDesk Lite se mettrait a exiger un processeur recent sans
+# aucune raison. Ces drapeaux doivent rester dans la commande qui compile le
+# sidecar, pas dans la configuration du depot.

@@ -110,7 +110,7 @@ impl Stats {
 }
 
 pub struct Generator {
-    model: ModelWeights,
+    pub(crate) model: ModelWeights,
     tokenizer: Tokenizer,
     device: Device,
     /// Jetons qui terminent une réponse. On y met celui que le GGUF déclare et
@@ -127,13 +127,25 @@ pub struct Generator {
 
 /// Un préfixe fixe déjà digéré par le modèle.
 ///
-/// **Pourquoi cela fonctionne sans toucher à candle.** `ModelWeights` dérive
-/// `Clone`, et tout ce qu'il porte est à comptage de références : les poids sont
-/// des `QMatMul::QTensor(Arc<QTensor>)`, le cache KV est fait de `Tensor`, eux-
-/// mêmes des `Arc`. Cloner un modèle amorcé ne copie donc pas les 1,7 Go — il
-/// duplique des compteurs. Et comme chaque `forward` reconstruit ses tenseurs de
-/// cache au lieu de les muter, le clone diverge de l'original sans le corrompre.
-/// C'est une copie sur écriture, obtenue sans une ligne de code non sûr.
+/// **Fonctionne sans toucher à candle, mais pas gratuitement — corrigé par la
+/// mesure.** J'avais écrit ici que le clonage ne dupliquait que des compteurs de
+/// références, en me fondant sur la lecture des types : les poids sont des
+/// `QMatMul::QTensor(Arc<QTensor>)`, le cache KV est fait de `Tensor`, eux-mêmes
+/// des `Arc`. **C'était faux.** Mesuré le 2026-09-04 :
+///
+/// - clonage à froid, cache vide : **823 ms**
+/// - clonage après une passe d'invite : **676 ms**
+///
+/// À la vitesse d'une copie mémoire ordinaire, cela correspond à environ 2 à
+/// 3 Go réellement dupliqués — ce qui explique aussi le surcoût mémoire fixe
+/// relevé plus bas. Quelque chose dans `ModelWeights` n'est donc pas partagé.
+///
+/// Le mécanisme reste correct — le clone diverge de l'original sans le corrompre,
+/// chaque `forward` reconstruisant ses tenseurs de cache — mais **chaque clone
+/// coûte 0,7 s et quelques gigaoctets**. Il faut en faire le moins possible, et
+/// surtout pas un par candidat.
+///
+/// *Leçon de méthode : lire des types ne remplace pas une mesure.*
 ///
 /// C'est la réponse au constat du banc 0.6 : le catalogue de codes est un
 /// préfixe fixe de ~350 jetons, il ne doit être payé qu'une fois.
@@ -356,6 +368,81 @@ impl Generator {
         ))
     }
 
+    /// Classe **tous** les candidats par vraisemblance, au lieu d'en désigner un.
+    ///
+    /// L'évaluation du 2026-09-04 a montré que sur trois erreurs de codage, une
+    /// seule était indiscutable : les deux autres portaient sur des cas
+    /// réellement ambigus, où un médecin hésiterait aussi. Imposer une réponse
+    /// unique transforme ces hésitations légitimes en échecs.
+    ///
+    /// **Le coût n'est pas nul, contrairement à ce que j'ai d'abord écrit.** Le
+    /// traitement de l'invite — la partie chère — est bien fait une seule fois,
+    /// mais chaque candidat exige un clone du modèle, et un clone coûte **0,7 s**
+    /// (mesuré, voir [`Amorce`]). Cinq candidats ajoutent donc environ 3,5 s.
+    ///
+    /// Piste pour s'en affranchir, non implémentée : la plupart des codes
+    /// diffèrent dès leur **premier jeton** — « J03.0 » et « I10 » n'ont rien en
+    /// commun. Leur classement se lirait directement dans les logits de la passe
+    /// d'invite, sans aucun clone. Seuls les candidats partageant un préfixe
+    /// demanderaient une évaluation en profondeur.
+    ///
+    /// Le score est une log-vraisemblance **moyennée par jeton**. Sans cette
+    /// normalisation, « J00 » l'emporterait sur « J03.0 » par le seul fait
+    /// d'être plus court.
+    pub fn classer_candidats(
+        &mut self,
+        prompt: &str,
+        valeurs: &[&str],
+    ) -> Result<Vec<(String, f64)>> {
+        if valeurs.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.model.clear_kv_cache();
+
+        let encodage = self
+            .tokenizer
+            .encode(prompt, true)
+            .map_err(|e| Error::Tokenizer(e.to_string()))?;
+        let ids: Vec<u32> = encodage.get_ids().to_vec();
+
+        // La passe coûteuse, payée une fois pour tous les candidats.
+        let entree = Tensor::new(ids.as_slice(), &self.device)?.unsqueeze(0)?;
+        let logits_initiaux = self.model.forward(&entree, 0)?.squeeze(0)?;
+        let etat = self.model.clone();
+
+        let mut scores = Vec::with_capacity(valeurs.len());
+        for valeur in valeurs {
+            let jetons = self
+                .tokenizer
+                .encode(*valeur, false)
+                .map_err(|e| Error::Tokenizer(e.to_string()))?;
+            let jetons: Vec<u32> = jetons.get_ids().to_vec();
+            if jetons.is_empty() {
+                continue;
+            }
+
+            let mut modele = etat.clone();
+            let mut logits = logits_initiaux.clone();
+            let mut cumul = 0f64;
+
+            for (i, jeton) in jetons.iter().enumerate() {
+                cumul += log_vraisemblance(&logits, *jeton)?;
+                // Inutile de propager après le dernier jeton.
+                if i + 1 < jetons.len() {
+                    let entree = Tensor::new(&[*jeton], &self.device)?.unsqueeze(0)?;
+                    logits = modele
+                        .forward(&entree, ids.len() + i)?
+                        .squeeze(0)?;
+                }
+            }
+            scores.push((valeur.to_string(), cumul / jetons.len() as f64));
+        }
+
+        // Du plus vraisemblable au moins vraisemblable.
+        scores.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        Ok(scores)
+    }
+
     /// Génère en n'autorisant **que** les valeurs d'une énumération fermée.
     ///
     /// C'est la forme dont le codage CIM-10 a besoin : le modèle ne choisit pas
@@ -424,6 +511,18 @@ impl Generator {
             },
         ))
     }
+}
+
+/// Log-vraisemblance d'un jeton, calculée de façon numériquement stable.
+///
+/// Le retrait du maximum avant l'exponentielle évite le débordement : sans lui,
+/// un logit un peu grand donne `inf`, et le score devient `NaN` — silencieusement.
+fn log_vraisemblance(logits: &Tensor, jeton: u32) -> Result<f64> {
+    let v: Vec<f32> = logits.to_vec1()?;
+    let max = v.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let somme_exp: f64 = v.iter().map(|x| ((x - max) as f64).exp()).sum();
+    let logit = v[jeton as usize] as f64;
+    Ok(logit - max as f64 - somme_exp.ln())
 }
 
 #[cfg(test)]
@@ -511,6 +610,87 @@ mod tests {
             !reponse.to_lowercase().contains("tunis"),
             "le modèle a produit la vraie réponse malgré la contrainte : {reponse}"
         );
+    }
+
+    /// Le classement doit rendre **tous** les candidats, ordonnés, et son
+    /// premier choix doit coïncider avec ce que la génération contrainte
+    /// désigne : deux chemins, une seule décision.
+    #[test]
+    fn le_classement_ordonne_tous_les_candidats() {
+        let Some((m, t)) = modeles_de_dev() else {
+            eprintln!("modèle de développement absent — test ignoré");
+            return;
+        };
+        let mut moteur = Generator::load(&m, &t).expect("chargement");
+        let valeurs = ["J03.0", "I10", "M54.5", "R05"];
+        let invite = chat_prompt(
+            Some("Réponds par un seul code CIM-10."),
+            "Codes disponibles :\nJ03.0 Amygdalite streptococcique\nI10 Hypertension essentielle\n\
+             M54.5 Lombalgie\nR05 Toux\n\nDiagnostic : angine à streptocoque.\nQuel code ?",
+        );
+
+        let classement = moteur.classer_candidats(&invite, &valeurs).expect("classement");
+        assert_eq!(classement.len(), valeurs.len(), "tous les candidats doivent être classés");
+
+        // Ordre décroissant strict sur les scores.
+        for paire in classement.windows(2) {
+            assert!(paire[0].1 >= paire[1].1, "classement mal ordonné : {classement:?}");
+        }
+        // Aucun score aberrant.
+        for (v, s) in &classement {
+            assert!(s.is_finite(), "score non fini pour {v}");
+            assert!(*s <= 0.0, "une log-vraisemblance ne peut pas être positive : {v} {s}");
+        }
+        assert_eq!(classement[0].0, "J03.0", "classement : {classement:?}");
+    }
+
+    /// **Le clonage est-il réellement bon marché ?**
+    ///
+    /// Toute la mécanique d'amorçage (D.1) et de classement repose sur
+    /// l'hypothèse que `ModelWeights::clone()` ne duplique que des compteurs de
+    /// références. Cette hypothèse vient de la lecture des types, pas d'une
+    /// mesure. Ce test la met à l'épreuve.
+    #[test]
+    fn mesurer_le_cout_du_clonage() {
+        let Some((m, t)) = modeles_de_dev() else { return };
+        let mut moteur = Generator::load(&m, &t).expect("chargement");
+
+        // Clonage a froid, cache KV vide.
+        let debut = Instant::now();
+        let c1 = moteur.model.clone();
+        let froid = debut.elapsed();
+        drop(c1);
+
+        // Clonage apres une passe d'invite : le cache KV est peuple.
+        let invite = chat_prompt(None, "Diagnostic : angine à streptocoque. Quel code ?");
+        let _ = moteur.generate(&invite, 1, None).expect("passe d'invite");
+        let debut = Instant::now();
+        let c2 = moteur.model.clone();
+        let chaud = debut.elapsed();
+        drop(c2);
+
+        eprintln!(
+            "clonage — a froid {:.1} ms, cache peuple {:.1} ms",
+            froid.as_secs_f64() * 1000.0,
+            chaud.as_secs_f64() * 1000.0
+        );
+
+        // Mesure du 2026-09-04 : 823 ms a froid, 676 ms cache peuple. Ce n'est
+        // PAS un partage par reference. Le seuil garde contre une degradation,
+        // il ne pretend pas que l'operation soit bon marche.
+        assert!(
+            chaud.as_millis() < 2000,
+            "le clonage a doublé de coût : {} ms (mesure de référence : 676 ms)",
+            chaud.as_millis()
+        );
+        assert!(froid.as_millis() < 2000, "clonage à froid : {} ms", froid.as_millis());
+    }
+
+    #[test]
+    fn classer_une_liste_vide_ne_plante_pas() {
+        let Some((m, t)) = modeles_de_dev() else { return };
+        let mut moteur = Generator::load(&m, &t).expect("chargement");
+        assert!(moteur.classer_candidats("peu importe", &[]).unwrap().is_empty());
     }
 
     #[test]

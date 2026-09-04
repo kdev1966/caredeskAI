@@ -413,6 +413,45 @@ forme courte **reste unique dans l'ensemble soumis** ; sinon les libellés conce
 forme complète, eux seuls. Le modèle ne choisissant qu'entre ces candidats-là, c'est le seul cadre où
 la confusion compterait. Deux tests verrouillent la règle.
 
+### Classement des candidats — la conception validée par la mesure
+
+| | Premier choix | Dans les 3 premiers |
+|---|---|---|
+| Cas solubles | 14 / 17 — 82 % | **17 / 17 — 100 %** |
+
+**Sur les dix-sept cas solubles, le bon code est systématiquement dans le trio de tête.** Une
+interface proposant trois candidats classés plutôt qu'un code unique résoudrait donc *tous* les cas
+que le pré-filtrage rend solubles. Les erreurs cessent d'en être : ce sont des hésitations que le
+médecin tranche d'un coup d'œil. **C'est une contrainte de conception pour la tâche C.5.**
+
+### Correction — le clonage du modèle n'est PAS bon marché
+
+J'avais documenté en D.1 que cloner `ModelWeights` « ne duplique que des compteurs de références »,
+en m'appuyant sur la lecture des types Rust. Le classement m'a obligé à le mesurer :
+
+| | |
+|---|---|
+| clonage à froid | **823 ms** |
+| clonage après une passe d'invite | **676 ms** |
+
+À vitesse de copie mémoire ordinaire, cela correspond à **2 à 3 Go réellement dupliqués** — ce qui
+explique enfin le surcoût mémoire fixe de D.1, resté sans cause jusqu'ici.
+
+Le mécanisme reste correct, mais **chaque clone coûte 0,7 s et plusieurs gigaoctets**. Il en faut le
+moins possible, et surtout pas un par candidat. *Piste notée dans le code :* la plupart des codes
+diffèrent dès leur premier jeton — leur classement se lirait dans les logits de la passe d'invite,
+sans aucun clone.
+
+**Leçon de méthode : lire des types ne remplace pas une mesure.** Un test permanent garde désormais
+ce chiffre.
+
+### ⚠ Mesures invalidées par contention
+
+Une partie des latences relevées pendant cette session l'ont été **avec la VM Windows en marche** :
+Parallels consommait 37 % du processeur, la charge moyenne était à 5-7 sur quatre cœurs. Les valeurs
+absolues prises dans cet intervalle sont sans valeur ; les comparaisons entre elles et la justesse —
+déterministe — restent bonnes. Toute mesure de latence doit se faire machine au repos.
+
 ### Première évaluation — 19 cas fictifs difficiles, Luth-1.7B
 
 | | |

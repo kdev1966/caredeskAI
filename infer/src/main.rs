@@ -57,6 +57,11 @@ fn main() {
     // Mode selection contrainte : le modele ne peut repondre QUE par l'une des
     // valeurs fournies. C'est la forme du codage CIM-10.
     //   caredesk-infer --pick <modele> <tokenizer> "<question>" "val1|val2|val3"
+    // Classement de tous les candidats par vraisemblance.
+    //   caredesk-infer --rank <modele> <tokenizer> "<question>" "v1|v2|v3"
+    if args.len() == 6 && args[1] == "--rank" {
+        std::process::exit(rank_and_report(&args[2], &args[3], &args[4], &args[5]));
+    }
     if args.len() == 6 && args[1] == "--pick" {
         std::process::exit(pick_and_report(&args[2], &args[3], &args[4], &args[5]));
     }
@@ -283,6 +288,37 @@ fn pick_and_report(modele: &str, tokenizer: &str, question: &str, valeurs: &str)
             println!("génération        {:.2} s", stats.decode.as_secs_f64());
             println!("DÉBIT             {:.2} jetons/s", stats.tokens_per_second());
             if dans_la_liste { 0 } else { 2 }
+        }
+        Err(e) => {
+            eprintln!("échec : {e}");
+            1
+        }
+    }
+}
+
+fn rank_and_report(modele: &str, tokenizer: &str, question: &str, valeurs: &str) -> i32 {
+    let choix: Vec<&str> = valeurs.split('|').map(|s| s.trim()).collect();
+    let mut moteur = match generate::Generator::load(
+        std::path::Path::new(modele),
+        std::path::Path::new(tokenizer),
+    ) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("échec du chargement : {e}");
+            return 1;
+        }
+    };
+    let invite = generate::chat_prompt(
+        Some("Tu es l'assistant d'un cabinet médical. Réponds par une seule valeur."),
+        question,
+    );
+    match moteur.classer_candidats(&invite, &choix) {
+        Ok(classement) => {
+            println!("── classement ───────────────────────────");
+            for (i, (valeur, score)) in classement.iter().enumerate() {
+                println!("  {}.  {:<10} {:>8.3}", i + 1, valeur, score);
+            }
+            0
         }
         Err(e) => {
             eprintln!("échec : {e}");

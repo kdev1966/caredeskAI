@@ -90,6 +90,11 @@ pub fn executer(fichier: &Path, modele: &Path, tokenizer: &Path) -> i32 {
     println!();
 
     let mut justes = 0usize;
+    // Le bon code figurait-il dans les trois premiers ? L'evaluation a montre
+    // que certaines erreurs portent sur des cas reellement ambigus : si le bon
+    // code arrive deuxieme, une interface qui propose trois choix les resout.
+    let mut dans_les_trois = 0usize;
+    let mut rangs = Vec::new();
     // Un candidat absent de sa propre liste rendrait le cas insoluble : c'est un
     // défaut du pré-filtrage, pas du modèle, et il doit se distinguer.
     let mut insolubles = 0usize;
@@ -115,8 +120,8 @@ pub fn executer(fichier: &Path, modele: &Path, tokenizer: &Path) -> i32 {
         let autorises: Vec<&str> = c.candidats.iter().map(|(code, _)| code.as_str()).collect();
 
         let debut = Instant::now();
-        let obtenu = match moteur.generate_constrained(&invite, &autorises, 24) {
-            Ok((t, _)) => t.trim().to_string(),
+        let classement = match moteur.classer_candidats(&invite, &autorises) {
+            Ok(c) => c,
             Err(e) => {
                 eprintln!("cas {} : {e}", i + 1);
                 return 1;
@@ -124,12 +129,27 @@ pub fn executer(fichier: &Path, modele: &Path, tokenizer: &Path) -> i32 {
         };
         latences.push(debut.elapsed().as_secs_f64());
 
+        let obtenu = classement.first().map(|(v, _)| v.clone()).unwrap_or_default();
+        let rang = classement.iter().position(|(v, _)| v == &c.attendu);
+
         let juste = obtenu == c.attendu;
         if juste {
             justes += 1;
         }
+        if matches!(rang, Some(r) if r < 3) {
+            dans_les_trois += 1;
+        }
+        if let Some(r) = rang {
+            rangs.push(r + 1);
+        }
+
+        let position = match rang {
+            Some(0) => "        ".to_string(),
+            Some(r) => format!("rang {:<3}", r + 1),
+            None => "absent  ".to_string(),
+        };
         println!(
-            "  {:>3}  {}  attendu {:<8} obtenu {:<8} {}  « {} »",
+            "  {:>3}  {}  attendu {:<8} obtenu {:<8} {position} {}  « {} »",
             i + 1,
             if juste { "✓" } else { "✗" },
             c.attendu,
@@ -158,6 +178,18 @@ pub fn executer(fichier: &Path, modele: &Path, tokenizer: &Path) -> i32 {
                 100.0 * justes as f64 / solubles as f64
             );
         }
+    }
+    println!(
+        "DANS LE TOP 3 {dans_les_trois} / {} ({:.0} %)",
+        cas.len(),
+        100.0 * dans_les_trois as f64 / cas.len() as f64
+    );
+    if dans_les_trois > justes {
+        println!(
+            "  {} cas de plus seraient résolus par une interface proposant trois",
+            dans_les_trois - justes
+        );
+        println!("  candidats classés au lieu d'un code unique.");
     }
     println!("LATENCE      médiane {mediane:.2} s  |  moyenne {moyenne:.2} s  |  pire {pire:.2} s");
     println!();
