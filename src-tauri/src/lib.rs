@@ -162,6 +162,10 @@ pub fn run() {
                     commands::consultation::create_consultation,
                     commands::consultation::get_patient_consultations,
                     commands::consultation::list_doctor_consultations,
+                    // CIM-10 (Pro)
+                    commands::icd10::search_icd10,
+                    commands::icd10::get_icd10_status,
+                    commands::icd10::import_icd10,
                     // Document (Pro)
                     commands::document::create_document,
                     commands::document::list_patient_documents,

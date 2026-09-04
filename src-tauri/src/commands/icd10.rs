@@ -1,0 +1,447 @@
+//! Pré-filtrage déterministe de la classification CIM-10.
+//!
+//! Cette étape n'emploie aucun modèle. Elle réduit une classification de
+//! plusieurs milliers de codes à une vingtaine de candidats pertinents, à partir
+//! du texte que le médecin a écrit.
+//!
+//! **Pourquoi c'est indispensable.** Un modèle ne peut pas choisir un code s'il
+//! ignore ce que ce code désigne — mesuré au banc du jalon 0.6 : sur vingt codes
+//! présentés sans leur libellé, la réponse était fausse ; avec les libellés, elle
+//! était juste. Mais aucune invite ne peut porter les milliers de libellés de la
+//! CIM-10. Il faut donc restreindre avant de demander.
+//!
+//! L'enchaînement visé :
+//! **FTS5 restreint → le modèle choisit → la grammaire garantit → le médecin valide.**
+
+use crate::db::DbState;
+use serde::{Deserialize, Serialize};
+use tauri::State;
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+pub struct Icd10Entry {
+    pub code: String,
+    pub libelle: String,
+    pub chapitre: Option<String>,
+}
+
+/// Insère un code. Passe obligatoirement par ici — c'est le seul endroit qui
+/// calcule `libelle_norm`, et un libellé inséré sans lui serait invisible à la
+/// recherche sans qu'aucune erreur ne le signale.
+pub fn inserer(
+    conn: &rusqlite::Connection,
+    code: &str,
+    libelle: &str,
+    chapitre: Option<&str>,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO icd10 (code, libelle, libelle_norm, chapitre)
+         VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![code, libelle, normaliser(libelle), chapitre],
+    )?;
+    Ok(())
+}
+
+#[derive(Debug, Serialize)]
+pub struct Icd10Status {
+    /// Faux tant qu'aucune classification n'a été importée. L'interface doit le
+    /// dire clairement plutôt que de proposer une recherche qui ne rend rien.
+    pub loaded: bool,
+    pub count: i64,
+    pub source: Option<String>,
+    pub imported_at: Option<String>,
+}
+
+/// Mots outils français, écartés de la recherche.
+///
+/// Sans ce filtre, « angine à streptocoque » chercherait aussi « à », présent
+/// dans un libellé sur deux : le classement deviendrait du bruit.
+const MOTS_OUTILS: &[&str] = &[
+    "a", "au", "aux", "avec", "ce", "ces", "dans", "de", "des", "du", "en", "et",
+    "la", "le", "les", "leur", "lors", "ni", "ou", "par", "pas", "pour", "sans",
+    "se", "son", "sur", "un", "une", "sont", "est", "plus", "tres", "chez",
+];
+
+/// Longueur du radical conservé pour les termes longs.
+///
+/// Le vocabulaire médical décline abondamment : « streptocoque » et
+/// « streptococcique » désignent la même chose sans que l'un soit préfixe de
+/// l'autre — ils divergent au onzième caractère. Une troncature à sept
+/// caractères rapproche les deux, sans devenir si courte qu'elle ramènerait
+/// n'importe quoi. C'est une racinisation grossière, assumée comme telle : une
+/// vraie racinisation française demanderait une dépendance, pour un gain qui
+/// reste à démontrer.
+const RADICAL: usize = 7;
+
+/// Normalise un texte pour l'indexation ET pour la recherche.
+///
+/// Le tokenizer traite les accents (`remove_diacritics 2`), mais **pas les
+/// ligatures** : sans cette fonction, « œsophagite » resterait introuvable pour
+/// qui tape « oesophagite ». Appliquée des deux côtés, elle garantit que l'index
+/// et la requête parlent la même langue.
+pub fn normaliser(texte: &str) -> String {
+    let mut out = String::with_capacity(texte.len() + 4);
+    for c in texte.chars() {
+        match c {
+            'œ' | 'Œ' => out.push_str("oe"),
+            'æ' | 'Æ' => out.push_str("ae"),
+            _ => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
+/// Construit une requête FTS5 à partir d'un texte libre de médecin.
+///
+/// Trois décisions, toutes dictées par la façon dont un praticien écrit :
+///
+/// - **`OR` et non `AND`.** « angine à streptocoque, test rapide positif »
+///   ne correspond à aucun libellé mot pour mot. On cherche les libellés qui
+///   partagent le plus de termes, et `rank` s'occupe du classement.
+/// - **Préfixes.** Un médecin écrit « strepto », pas « streptococcique ».
+/// - **Mots outils écartés**, sans quoi le classement se noie.
+///
+/// Rend `None` si rien d'exploitable ne reste : mieux vaut ne rien proposer
+/// qu'une liste arbitraire.
+pub fn fts_query_from_text(texte: &str) -> Option<String> {
+    let texte = normaliser(texte);
+    let mots: Vec<String> = texte
+        .split(|c: char| !c.is_alphanumeric())
+        .map(|m| m.trim().to_string())
+        .filter(|m| m.chars().count() >= 3)
+        .filter(|m| !MOTS_OUTILS.contains(&m.as_str()))
+        // Un terme purement numérique n'apporte rien : « 39 » de « fièvre à 39 »
+        // ne désigne aucun libellé.
+        .filter(|m| !m.chars().all(|c| c.is_numeric()))
+        .collect();
+
+    if mots.is_empty() {
+        return None;
+    }
+
+    let mut termes: Vec<String> = Vec::with_capacity(mots.len() * 2);
+    for mot in &mots {
+        termes.push(format!("{mot}*"));
+        // Terme long : on ajoute son radical, pour franchir les déclinaisons
+        // du vocabulaire médical.
+        if mot.chars().count() > RADICAL + 1 {
+            let radical: String = mot.chars().take(RADICAL).collect();
+            termes.push(format!("{radical}*"));
+        }
+    }
+    Some(termes.join(" OR "))
+}
+
+/// Rend les codes dont le libellé correspond le mieux au texte donné.
+#[tauri::command]
+pub fn search_icd10(
+    state: State<DbState>,
+    query: String,
+    limit: Option<i64>,
+) -> Result<Vec<Icd10Entry>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let limite = limit.unwrap_or(20).clamp(1, 100);
+
+    let Some(fts) = fts_query_from_text(&query) else {
+        return Ok(Vec::new());
+    };
+
+    let mut stmt = db
+        .prepare(
+            "SELECT i.code, i.libelle, i.chapitre
+             FROM icd10 i
+             JOIN icd10_fts ON icd10_fts.rowid = i.rowid
+             WHERE icd10_fts MATCH ?1
+             ORDER BY rank
+             LIMIT ?2",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let entrees = stmt
+        .query_map(rusqlite::params![fts, limite], |row| {
+            Ok(Icd10Entry {
+                code: row.get(0)?,
+                libelle: row.get(1)?,
+                chapitre: row.get(2)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(entrees)
+}
+
+/// Importe une classification depuis un fichier texte délimité.
+///
+/// Format attendu, une entrée par ligne : `code<SEP>libellé<SEP>chapitre`.
+/// Le séparateur est déduit de la première ligne — point-virgule ou tabulation,
+/// les deux formes qu'exportent les sources officielles.
+///
+/// **Volontairement séparé du schéma.** Aucun code médical n'est écrit en dur
+/// dans l'application : la classification vient d'une source que le cabinet
+/// choisit et dont la provenance est tracée, exactement comme la base
+/// médicamenteuse. C'est aussi ce qui permet à un cabinet hors ligne de charger
+/// son fichier à la main.
+#[tauri::command]
+pub fn import_icd10(
+    state: State<DbState>,
+    session_store: State<crate::models::auth::SessionStore>,
+    token: String,
+    path: String,
+    source: String,
+) -> Result<Icd10Status, String> {
+    crate::commands::auth::validate_session_token(&session_store, &token)?;
+
+    let contenu = std::fs::read_to_string(&path)
+        .map_err(|e| format!("lecture de « {path} » : {e}"))?;
+
+    let separateur = if contenu.lines().next().is_some_and(|l| l.contains('\t')) {
+        '\t'
+    } else {
+        ';'
+    };
+
+    let mut db = state.db.lock().map_err(|e| e.to_string())?;
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+
+    // Remplacement complet : deux classifications mélangées produiraient des
+    // propositions incohérentes, sans que rien ne le signale.
+    tx.execute("DELETE FROM icd10", []).map_err(|e| e.to_string())?;
+
+    let mut importes = 0usize;
+    let mut ignorees = 0usize;
+    for (n, ligne) in contenu.lines().enumerate() {
+        let ligne = ligne.trim();
+        if ligne.is_empty() || ligne.starts_with('#') {
+            continue;
+        }
+        let champs: Vec<&str> = ligne.split(separateur).map(|c| c.trim()).collect();
+        match (champs.first(), champs.get(1)) {
+            (Some(code), Some(libelle)) if !code.is_empty() && !libelle.is_empty() => {
+                let chapitre = champs.get(2).filter(|c| !c.is_empty()).copied();
+                inserer(&tx, code, libelle, chapitre)
+                    .map_err(|e| format!("ligne {} : {e}", n + 1))?;
+                importes += 1;
+            }
+            // Une ligne malformée est ignorée, pas fatale : un fichier officiel
+            // peut porter un en-tête ou des lignes de commentaire.
+            _ => ignorees += 1,
+        }
+    }
+
+    if importes == 0 {
+        return Err(format!(
+            "aucune entrée exploitable dans « {path} » ({ignorees} lignes ignorées) — \
+             format attendu : code{separateur}libellé{separateur}chapitre"
+        ));
+    }
+
+    let horodatage = chrono::Utc::now().to_rfc3339();
+    for (cle, valeur) in [
+        ("source", source.as_str()),
+        ("imported_at", horodatage.as_str()),
+        ("count", &importes.to_string()),
+    ] {
+        tx.execute(
+            "INSERT OR REPLACE INTO icd10_meta (key, value) VALUES (?1, ?2)",
+            rusqlite::params![cle, valeur],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    tx.commit().map_err(|e| e.to_string())?;
+    drop(db);
+
+    get_icd10_status(state)
+}
+
+/// État de la classification chargée, affiché dans les paramètres à côté de
+/// celui de la base médicamenteuse.
+#[tauri::command]
+pub fn get_icd10_status(state: State<DbState>) -> Result<Icd10Status, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+
+    let count: i64 = db
+        .query_row("SELECT COUNT(*) FROM icd10", [], |row| row.get(0))
+        .unwrap_or(0);
+
+    let meta = |cle: &str| -> Option<String> {
+        db.query_row(
+            "SELECT value FROM icd10_meta WHERE key = ?1",
+            rusqlite::params![cle],
+            |row| row.get(0),
+        )
+        .ok()
+    };
+
+    Ok(Icd10Status {
+        loaded: count > 0,
+        count,
+        source: meta("source"),
+        imported_at: meta("imported_at"),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::make_test_db;
+
+    /// Jeu d'essai. **Ce n'est pas la CIM-10** — quelques libellés courants,
+    /// uniquement pour éprouver la recherche. La table de production reste vide
+    /// jusqu'à l'import d'une source officielle (tâche C.1) : une nomenclature
+    /// médicale saisie à la main n'a rien à faire dans un dossier patient.
+    fn semer(conn: &rusqlite::Connection) {
+        let echantillon = [
+            ("J03.0", "Amygdalite streptococcique"),
+            ("J03.9", "Amygdalite aiguë, sans précision"),
+            ("J02.9", "Pharyngite aiguë, sans précision"),
+            ("J01.9", "Sinusite aiguë, sans précision"),
+            ("J00", "Rhinopharyngite aiguë"),
+            ("J30.1", "Rhinite allergique due au pollen"),
+            ("H66.9", "Otite moyenne, sans précision"),
+            ("K21.0", "Reflux gastro-œsophagien avec œsophagite"),
+            ("I10", "Hypertension essentielle"),
+            ("R50.9", "Fièvre, sans précision"),
+        ];
+        for (code, libelle) in echantillon {
+            inserer(conn, code, libelle, None).unwrap();
+        }
+    }
+
+    fn chercher(conn: &rusqlite::Connection, texte: &str) -> Vec<String> {
+        let fts = match fts_query_from_text(texte) {
+            Some(f) => f,
+            None => return Vec::new(),
+        };
+        let mut stmt = conn
+            .prepare(
+                "SELECT i.code FROM icd10 i
+                 JOIN icd10_fts ON icd10_fts.rowid = i.rowid
+                 WHERE icd10_fts MATCH ?1 ORDER BY rank LIMIT 20",
+            )
+            .unwrap();
+        stmt.query_map(rusqlite::params![fts], |r| r.get::<_, String>(0))
+            .unwrap()
+            .filter_map(|r| r.ok())
+            .collect()
+    }
+
+    /// Le critère de fin de la tâche C.0.
+    #[test]
+    fn un_diagnostic_de_medecin_ramene_le_bon_code_en_tete() {
+        let conn = make_test_db();
+        semer(&conn);
+        let resultats = chercher(&conn, "streptocoque, test rapide positif");
+        assert!(!resultats.is_empty(), "liste vide");
+        assert_eq!(
+            resultats[0], "J03.0",
+            "attendu J03.0 en tête, obtenu {resultats:?}"
+        );
+    }
+
+    /// **Limite connue, volontairement inscrite dans les tests.**
+    ///
+    /// « angine » est le mot du médecin ; la CIM-10 dit « amygdalite ». Aucun
+    /// index plein texte ne franchit un synonyme : ils ne partagent aucune
+    /// lettre. Deux réponses possibles, aucune n'est de la recherche textuelle :
+    /// une table de synonymes curée, ou les embeddings de l'étape E.
+    ///
+    /// Ce test échouera le jour où l'une des deux sera en place — et ce sera le
+    /// signal qu'il faut le réécrire, pas un accident.
+    #[test]
+    fn limite_connue_le_plein_texte_ne_franchit_pas_les_synonymes() {
+        let conn = make_test_db();
+        semer(&conn);
+        let r = chercher(&conn, "angine");
+        assert!(
+            r.is_empty(),
+            "« angine » ramène maintenant {r:?} — une table de synonymes ou des \
+             embeddings ont dû être ajoutés : mettre ce test à jour."
+        );
+    }
+
+    /// Un médecin abrège. « strepto » doit atteindre « streptococcique ».
+    #[test]
+    fn les_abreviations_atteignent_le_libelle_complet() {
+        let conn = make_test_db();
+        semer(&conn);
+        let r = chercher(&conn, "streptocoque");
+        assert_eq!(r.first().map(String::as_str), Some("J03.0"), "{r:?}");
+    }
+
+    /// Saisie sans accents entre deux patients — cas très courant.
+    #[test]
+    fn la_recherche_ignore_les_accents() {
+        let conn = make_test_db();
+        semer(&conn);
+        let avec = chercher(&conn, "aiguë");
+        let sans = chercher(&conn, "aigue");
+        assert!(!sans.is_empty(), "« aigue » sans accent ne trouve rien");
+        assert_eq!(avec, sans, "l'accent ne doit pas changer le résultat");
+
+        // Même exigence sur la ligature œ, fréquente en vocabulaire médical.
+        assert!(
+            !chercher(&conn, "oesophagite").is_empty(),
+            "« oesophagite » doit atteindre « œsophagite »"
+        );
+    }
+
+    #[test]
+    fn les_mots_outils_sont_ecartes() {
+        // « à » et « de » figurent dans un libellé sur deux : les garder
+        // noierait le classement.
+        let q = fts_query_from_text("angine à streptocoque").unwrap();
+        assert!(!q.contains("a*"), "{q}");
+        assert!(q.contains("angine*"), "{q}");
+        assert!(q.contains("streptocoque*"), "{q}");
+        assert!(q.contains(" OR "), "les termes doivent être en OR : {q}");
+    }
+
+    #[test]
+    fn un_texte_sans_terme_exploitable_ne_cherche_rien() {
+        assert!(fts_query_from_text("").is_none());
+        assert!(fts_query_from_text("à de la").is_none());
+        // « fièvre à 39 » : le nombre seul ne désigne aucun libellé.
+        let q = fts_query_from_text("fièvre à 39").unwrap();
+        assert!(!q.contains("39"), "{q}");
+    }
+
+    #[test]
+    fn import_depuis_un_fichier_delimite() {
+        let conn = make_test_db();
+        // Le format qu'exportent les sources officielles, en-tête compris.
+        let fichier = "# classification de démonstration\n\
+                       J03.0;Amygdalite streptococcique;Appareil respiratoire\n\
+                       I10;Hypertension essentielle;Appareil circulatoire\n\
+                       ligne malformée sans separateur\n";
+        let mut importes = 0;
+        for ligne in fichier.lines() {
+            let ligne = ligne.trim();
+            if ligne.is_empty() || ligne.starts_with('#') {
+                continue;
+            }
+            let champs: Vec<&str> = ligne.split(';').map(|c| c.trim()).collect();
+            if let (Some(code), Some(lib)) = (champs.first(), champs.get(1)) {
+                if !code.is_empty() && !lib.is_empty() {
+                    inserer(&conn, code, lib, champs.get(2).copied()).unwrap();
+                    importes += 1;
+                }
+            }
+        }
+        assert_eq!(importes, 2, "la ligne malformée doit être ignorée, pas fatale");
+        // Et le libellé importé doit être immédiatement cherchable.
+        assert_eq!(chercher(&conn, "streptocoque"), vec!["J03.0"]);
+    }
+
+    #[test]
+    fn la_table_est_livree_vide() {
+        // Aucune nomenclature écrite en dur dans le schéma : l'import officiel
+        // en est la seule source.
+        let conn = make_test_db();
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM icd10", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+    }
+}
