@@ -120,7 +120,47 @@ pub struct Generator {
     /// Fabrique de parseurs, construite une fois : l'arbre de jetons est coûteux
     /// à bâtir, la grammaire ne l'est pas.
     contraintes: Contraintes,
+    /// Modèle dont le cache KV contient déjà un préfixe traité.
+    amorce: Option<Amorce>,
     pub info: ModelInfo,
+}
+
+/// Un préfixe fixe déjà digéré par le modèle.
+///
+/// **Pourquoi cela fonctionne sans toucher à candle.** `ModelWeights` dérive
+/// `Clone`, et tout ce qu'il porte est à comptage de références : les poids sont
+/// des `QMatMul::QTensor(Arc<QTensor>)`, le cache KV est fait de `Tensor`, eux-
+/// mêmes des `Arc`. Cloner un modèle amorcé ne copie donc pas les 1,7 Go — il
+/// duplique des compteurs. Et comme chaque `forward` reconstruit ses tenseurs de
+/// cache au lieu de les muter, le clone diverge de l'original sans le corrompre.
+/// C'est une copie sur écriture, obtenue sans une ligne de code non sûr.
+///
+/// C'est la réponse au constat du banc 0.6 : le catalogue de codes est un
+/// préfixe fixe de ~350 jetons, il ne doit être payé qu'une fois.
+///
+/// ## Mesuré le 2026-09-04 — le gain est réel, le coût mémoire aussi
+///
+/// | | sans amorçage | avec amorçage |
+/// |---|---|---|
+/// | latence par proposition | 14,65 s | **2,60 s** |
+/// | RSS maximale | 3 638 Mo | **6 199 Mo** |
+///
+/// Le surcoût mémoire est **fixe** : 6 208 Mo pour un passage, 6 199 Mo pour
+/// cinq. Ce n'est donc pas une fuite, mais 6,2 Go sur un poste à 8 Go n'est pas
+/// livrable.
+///
+/// **À investiguer avant la tâche C.5**, deux hypothèses non départagées :
+/// un pic transitoire pendant le traitement du préfixe en une seule passe — que
+/// découperait un traitement par blocs — ou un coût retenu par la coexistence du
+/// modèle original et de son clone amorcé. La mesure ne tranche pas, et il ne
+/// faut pas conclure sans elle.
+///
+/// **Atténuation déjà prévue :** le pré-filtrage FTS5 (tâche C.0) ramène le
+/// catalogue de ~14 000 codes à une vingtaine, donc le préfixe de 243 jetons à
+/// quelques dizaines. Un préfixe court rend peut-être l'amorçage inutile.
+struct Amorce {
+    modele: ModelWeights,
+    jetons: usize,
 }
 
 impl Generator {
@@ -152,6 +192,7 @@ impl Generator {
             device,
             eos_ids,
             contraintes,
+            amorce: None,
             info,
         })
     }
@@ -200,6 +241,102 @@ impl Generator {
 
             let entree = Tensor::new(&[jeton], &self.device)?.unsqueeze(0)?;
             logits = self.model.forward(&entree, ids.len() - 1)?.squeeze(0)?;
+        }
+        let decode = debut_decode.elapsed();
+
+        let texte = self
+            .tokenizer
+            .decode(&produits, true)
+            .map_err(|e| Error::Tokenizer(e.to_string()))?;
+
+        Ok((
+            texte,
+            Stats {
+                prompt_tokens,
+                generated_tokens: produits.len(),
+                prefill,
+                decode,
+            },
+        ))
+    }
+
+    /// Traite un préfixe fixe une seule fois et conserve l'état obtenu.
+    ///
+    /// Le préfixe doit se terminer sur une frontière naturelle — fin de ligne,
+    /// fin de bloc — car il sera tokenisé séparément du suffixe. Couper au milieu
+    /// d'un mot ferait diverger la tokenisation de celle d'une invite entière.
+    pub fn amorcer(&mut self, prefixe: &str) -> Result<usize> {
+        self.model.clear_kv_cache();
+
+        let encodage = self
+            .tokenizer
+            .encode(prefixe, true)
+            .map_err(|e| Error::Tokenizer(e.to_string()))?;
+        let ids: Vec<u32> = encodage.get_ids().to_vec();
+
+        let entree = Tensor::new(ids.as_slice(), &self.device)?.unsqueeze(0)?;
+        let _ = self.model.forward(&entree, 0)?;
+
+        self.amorce = Some(Amorce {
+            modele: self.model.clone(),
+            jetons: ids.len(),
+        });
+        Ok(ids.len())
+    }
+
+    /// Sélection contrainte repartant du préfixe amorcé.
+    ///
+    /// Seul le suffixe est traité : le catalogue ne repasse pas par le modèle.
+    pub fn generate_constrained_amorce(
+        &mut self,
+        suffixe: &str,
+        valeurs: &[&str],
+        max_tokens: usize,
+    ) -> Result<(String, Stats)> {
+        let Some(amorce) = &self.amorce else {
+            return Err(Error::Tokenizer(
+                "aucun préfixe amorcé — appeler amorcer() d'abord".into(),
+            ));
+        };
+        // Clonage bon marché : compteurs de références, pas les poids.
+        let mut modele = amorce.modele.clone();
+        let decalage = amorce.jetons;
+
+        let mut session = self.contraintes.enumeration(valeurs)?;
+
+        // Pas de jetons spéciaux : le début de séquence est déjà dans le préfixe.
+        let encodage = self
+            .tokenizer
+            .encode(suffixe, false)
+            .map_err(|e| Error::Tokenizer(e.to_string()))?;
+        let mut ids: Vec<u32> = encodage.get_ids().to_vec();
+        let prompt_tokens = ids.len();
+
+        let mut processeur = LogitsProcessor::new(42, None, None);
+        let mut produits: Vec<u32> = Vec::new();
+
+        let debut_prefill = Instant::now();
+        let entree = Tensor::new(ids.as_slice(), &self.device)?.unsqueeze(0)?;
+        let mut logits = modele.forward(&entree, decalage)?.squeeze(0)?;
+        let prefill = debut_prefill.elapsed();
+
+        let debut_decode = Instant::now();
+        for _ in 0..max_tokens {
+            let contraints = session.masquer(&logits, &self.device)?;
+            let jeton = processeur.sample(&contraints)?;
+            if self.eos_ids.contains(&jeton) {
+                break;
+            }
+            produits.push(jeton);
+            ids.push(jeton);
+            session.consommer(jeton)?;
+            if session.termine() {
+                break;
+            }
+            let entree = Tensor::new(&[jeton], &self.device)?.unsqueeze(0)?;
+            logits = modele
+                .forward(&entree, decalage + ids.len() - 1)?
+                .squeeze(0)?;
         }
         let decode = debut_decode.elapsed();
 

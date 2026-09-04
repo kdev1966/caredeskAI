@@ -52,6 +52,12 @@ const CAS: &str = "Diagnostic : angine à streptocoque, test rapide positif.";
 /// Le code attendu pour [`CAS`]. Sert à qualifier la réponse, pas à la contraindre.
 const ATTENDU: &str = "J03.0";
 
+/// Nombre de passages amorcés. Réglable par la variable d'environnement
+/// `BENCH_REPETITIONS` pour distinguer un coût mémoire fixe d'un coût qui croît.
+fn repetitions() -> usize {
+    std::env::var("BENCH_REPETITIONS").ok().and_then(|v| v.parse().ok()).unwrap_or(3)
+}
+
 pub fn executer(modele: &Path, tokenizer: &Path) -> i32 {
     println!("╭─ Banc de mesure — moteur d'inférence CareDesk");
     println!("│  modèle    {}", modele.display());
@@ -139,6 +145,46 @@ pub fn executer(modele: &Path, tokenizer: &Path) -> i32 {
     };
     let latence_libellee = t.elapsed().as_secs_f64();
 
+    // ── 6. La même chose, mais avec le catalogue amorcé ──────────────────
+    // Le catalogue ne change pas d'un patient a l'autre : il est traite une
+    // fois, puis chaque proposition ne paie que le texte du diagnostic.
+    let prefixe = format!(
+        "<|im_start|>system\nTu es l'assistant d'un cabinet médical. Réponds par un seul code CIM-10.<|im_end|>\n\
+         <|im_start|>user\nCodes disponibles :\n{LIBELLES}\n\n"
+    );
+    let suffixe = format!(
+        "{CAS}\nQuel code ?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    );
+
+    let t = Instant::now();
+    let jetons_prefixe = match moteur.amorcer(&prefixe) {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("amorçage : {e}");
+            return 1;
+        }
+    };
+    let cout_amorcage = t.elapsed().as_secs_f64();
+
+    let mut latences_amorcees = Vec::new();
+    let mut reponse_amorcee = String::new();
+    let reps = repetitions();
+    for _ in 0..reps {
+        let t = Instant::now();
+        match moteur.generate_constrained_amorce(&suffixe, CODES, 24) {
+            Ok((texte, _)) => {
+                latences_amorcees.push(t.elapsed().as_secs_f64());
+                reponse_amorcee = texte.trim().to_string();
+            }
+            Err(e) => {
+                eprintln!("génération amorcée : {e}");
+                return 1;
+            }
+        }
+    }
+    let latence_amorcee =
+        latences_amorcees.iter().sum::<f64>() / latences_amorcees.len() as f64;
+
     // ── Rapport ──────────────────────────────────────────────────────────
     println!();
     println!("MODÈLE");
@@ -194,15 +240,34 @@ pub fn executer(modele: &Path, tokenizer: &Path) -> i32 {
         "    banc : la grammaire contraint la FORME, les libellés donnent le SENS."
     );
     println!();
+    println!("SÉLECTION CONTRAINTE, LIBELLÉS + CATALOGUE AMORCÉ");
+    println!("  jetons de préfixe   {jetons_prefixe}  (payés une seule fois)");
+    println!("  coût d'amorçage     {cout_amorcage:.2} s");
+    println!("  réponse             {reponse_amorcee}");
+    println!(
+        "  JUSTE               {}",
+        if reponse_amorcee == ATTENDU { "oui" } else { "NON" }
+    );
+    println!(
+        "  latence moyenne     {:.2} s  (sur {} passages)",
+        latence_amorcee,
+        latences_amorcees.len()
+    );
+    println!(
+        "  → gain              ×{:.1} par rapport à l'invite complète",
+        latence_libellee / latence_amorcee.max(1e-9)
+    );
+    println!();
 
     // Ligne exploitable par un script, en plus du rapport lisible.
     println!(
-        r#"{{"charge_s":{:.3},"debit_libre":{:.3},"latence_contrainte_s":{:.3},"juste_sans_libelles":{},"juste_avec_libelles":{},"avx":{},"fichier_mo":{}}}"#,
+        r#"{{"charge_s":{:.3},"debit_libre":{:.3},"latence_contrainte_s":{:.3},"juste_sans_libelles":{},"juste_avec_libelles":{},"latence_amorcee_s":{:.3},"avx":{},"fichier_mo":{}}}"#,
         chargement.as_secs_f64(),
         libre.as_ref().map(|s| s.tokens_per_second()).unwrap_or(0.0),
         latence_moyenne,
         derniere == ATTENDU,
         avec_libelles == ATTENDU,
+        latence_amorcee,
         candle_core::utils::with_avx(),
         info.file_size_mb
     );
