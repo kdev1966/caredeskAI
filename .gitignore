@@ -13,6 +13,8 @@ dist-ssr
 *.local
 
 # Rust build artifacts (very large, never commit)
+# Depuis l'espace de travail cargo, la sortie de compilation est a la RACINE.
+/target/
 src-tauri/target/
 
 # Local development only

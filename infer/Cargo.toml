@@ -1,0 +1,15 @@
+[package]
+name = "caredesk-infer"
+version = "0.1.0"
+description = "CareDesk — moteur d'inférence local (sidecar)"
+edition = "2021"
+# llguidance exige 1.87. Cette contrainte reste confinée à ce paquet.
+rust-version = "1.87"
+
+[[bin]]
+name = "caredesk-infer"
+path = "src/main.rs"
+
+[dependencies]
+# Volontairement vide au jalon 0.2 : candle, llguidance et tokenizers
+# arrivent en 0.3 et 0.5, une fois le squelette validé.

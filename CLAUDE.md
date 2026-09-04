@@ -27,8 +27,14 @@ npm run test           # vitest run
 npm run test:watch     # vitest (watch mode)
 npm run test:coverage  # vitest with v8 coverage
 
-# Backend tests
-cd src-tauri && cargo test
+# Backend tests (Lite — ne compile PAS les modules Pro)
+cargo test -p caredesk
+
+# Backend tests (Pro — consultations, documents, prescriptions, réseau)
+cargo test -p caredesk --features pro
+
+# Moteur d'inférence (sidecar)
+cargo test -p caredesk-infer
 
 # Type check
 npx tsc -b
@@ -59,6 +65,10 @@ src/                          # React frontend
     edition.ts                # IS_PRO / EDITION_NAME build-time constants
     utils.ts                  # cn() helper (clsx + tailwind-merge)
 
+infer/                        # Moteur d'inférence en sidecar (binaire séparé)
+  Cargo.toml                  # rust-version 1.87 — contrainte confinée ici
+  src/main.rs                 # boucle JSON-Lines sur stdin/stdout, sortie sur EOF
+
 src-tauri/                    # Rust backend
   src/
     lib.rs                    # Tauri setup, command registration, auto-backup
@@ -84,6 +94,26 @@ src-tauri/                    # Rust backend
 - UI language: **French**
 - Currency: **TND** (Tunisian Dinar, 3 decimal places)
 - Insurance system: **CNAM** (Tunisian national health insurance)
+
+### Espace de travail cargo et versions minimales de Rust
+
+Le dépôt est un **espace de travail cargo à deux membres**, déclaré dans le `Cargo.toml` racine :
+
+| Paquet | Rôle | `rust-version` |
+|---|---|---|
+| `caredesk` (`src-tauri/`) | L'application Tauri | **1.77.2** |
+| `caredesk-infer` (`infer/`) | Le moteur d'inférence, en sidecar | **1.87** |
+
+**La séparation est délibérée.** Les dépendances d'inférence exigent un Rust récent — `llguidance`
+réclame 1.87, `rten` 1.94 — et cette contrainte ne doit **pas** remonter sur l'application, qui reste
+compilable par une chaîne plus ancienne. `cargo build -p caredesk` ne compile pas le moteur.
+
+Conséquence pratique : la sortie de compilation est désormais dans `/target/` à la racine, plus dans
+`src-tauri/target/`. Les deux sont ignorés par git.
+
+Le moteur dialogue avec l'application par **stdin/stdout uniquement** — jamais par un socket, même
+local : une donnée de santé ne doit pas toucher la pile réseau. Il sort de lui-même sur EOF de stdin,
+ce qui garantit qu'aucun processus orphelin ne survit à un arrêt brutal de CareDesk.
 
 ### Rust / Tauri
 - Tauri v2 requires `use tauri::Manager;` for `app.path()` and `app.manage()`
@@ -119,4 +149,8 @@ src-tauri/                    # Rust backend
 
 - Frontend test setup in `src/test/setup.ts` includes global mock for `NetworkContext`
 - Login test uses `getByAltText('CareDesk')` (logo is an `<img>`, not text)
-- Backend tests: `cd src-tauri && cargo test` — 39 tests across auth, patient, appointment, consultation, backup, audit
+- Backend tests: `cargo test -p caredesk` — **36 tests en Lite**. Les modules `consultation`,
+  `document`, `prescription` et `network` sont gatés derrière la feature `pro` et ne sont **pas
+  compilés** sans elle : `cargo test -p caredesk --features pro` en exécute 39. Une modification
+  touchant ces domaines peut donc passer au vert sans avoir été compilée — toujours valider avec
+  `--features pro`.
