@@ -1,0 +1,423 @@
+# Plan de travail — CareDesk
+
+**Document vivant.** C'est le seul endroit où l'avancement se coche. Dernière mise à jour :
+4 septembre 2026 — **étape 0 terminée**, 0.7 validé — chemin critique révisé, branche `feat/cargo-workspace`.
+
+Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait · **⛔** point de décision bloquant
+
+Documents de référence : [`integration-ia.md`](./integration-ia.md) (le *où*) ·
+[`moteur-inference-rust.md`](./moteur-inference-rust.md) (le *comment*) ·
+[`sidecar-rust.md`](./sidecar-rust.md) (la *forme*) ·
+[`choix-modele-gguf.md`](./choix-modele-gguf.md) (le *modèle*)
+
+---
+
+## La règle d'ordonnancement
+
+Deux principes commandent l'ordre des étapes, et ils tirent dans des directions opposées :
+
+1. **Structurer d'abord, inférer ensuite.** Un moteur excellent posé sur une ordonnance stockée en
+   chaîne de caractères ne produit rien d'exploitable.
+2. **Mesurer avant de construire.** Le débit des noyaux quantifiés de candle sur un CPU de bureau peut
+   invalider toute l'architecture. Ce chiffre coûte quelques jours à obtenir et des semaines à
+   découvrir trop tard.
+
+La résolution : **l'étape 0 est un sondage de mesure**, court et jetable si besoin. Elle passe avant
+tout le reste, y compris avant le travail déterministe — non parce qu'elle a plus de valeur, mais parce
+qu'elle est la seule capable de changer le plan.
+
+---
+
+## Déjà fait
+
+- [x] **F.1** Toolchain Rust installée (1.98.1) et baselines mesurées — 36 tests Lite, 39 Pro, 27 front
+- [x] **F.2** Recherche plein texte FTS5 sur l'historique des consultations
+      → `consultation_fts` + triggers, commande `search_consultations`, endpoint Pro, champ de recherche
+      → branche `feat/consultation-fts5`, commit `d95cc76`, poussée sur `origin`
+- [x] **F.3** Revue des emplacements d'intégration IA
+- [x] **F.4** Révision d'architecture : Rust natif, puis sidecar Rust
+- [x] **F.5** Revue des modèles GGUF et choix des candidats
+
+---
+
+## Étape 0 — Le sondage de mesure ⛔
+
+**But :** obtenir trois chiffres qui décident si l'architecture tient. Rien n'est exposé à
+l'utilisateur. Jetable en cas de verdict négatif.
+
+- [x] **0.1** Décider la montée de MSRV — l'app reste en 1.77.2, le paquet `infer` exige ≥ 1.87
+      *Fin :* décision écrite dans `CLAUDE.md`
+- [x] **0.2** Créer l'espace de travail cargo à deux membres (`src-tauri` + `infer`)
+      *Fin :* `cargo build -p caredesk` ne compile pas `infer` ; les 36 tests Lite passent toujours
+- [x] **0.3** Squelette du paquet `infer` : chargement d'un GGUF via `ModelWeights::from_gguf`
+      *Modèle :* Luth-1.7B-Instruct Q8_0 (Apache-2.0, arch `qwen3`, ≈ 1,8 Go)
+      *Fin :* le modèle se charge, les métadonnées GGUF sont lues
+- [x] **0.4** Boucle de génération + gabarit de conversation ChatML
+      *Fin :* une invite simple produit une réponse cohérente en français
+- [x] **0.5** Couture llguidance ↔ candle — masque appliqué dans `sample_f`
+      *Fin :* génération contrainte à une énumération de trois valeurs, jamais hors liste
+- [x] **0.6** **Le banc de mesure** — `scripts/bench-infer.sh`
+      *Mesures :* jetons/seconde · temps de chargement à froid · RSS au sommet · RSS après sortie
+      *Sur :* un processeur comparable à un poste serveur de cabinet, pas un Mac de développement
+- [x] **0.7** ⛔ **POINT DE DÉCISION — validé le 2026-09-04. On continue.**
+      *Constat :* le débit tient (8,4 jetons/s sur un Haswell de 2014, 3 jetons par code).
+      Le risque désigné par la revue comme « le seul capable d'invalider la décision » ne s'est
+      pas matérialisé.
+      *Le risque a changé de nature :* ce n'est plus le débit, c'est la **justesse du modèle**.
+      Luth-1.7B trouve le bon code sur un cas ; rien ne dit qu'il tiendra sur cinquante
+      diagnostics réels. La tâche **C.3** devient le point de vigilance principal du projet.
+
+---
+
+## Chemin critique révisé — après le jalon 0
+
+Le banc a déplacé deux tâches. Les identifiants restent stables (ils sont cités dans les commits) ;
+seul l'ordre change.
+
+| Tâche | Statut d'origine | Nouveau statut | Pourquoi |
+|---|---|---|---|
+| **D.1** réutilisation de préfixe | optimisation, après C.5 | **prérequis, avant C.5** | Le catalogue de codes est un préfixe fixe de ~350 jetons. Sans réutilisation, chaque proposition coûte 14,9 s. Avec, elle ne paie que le diagnostic. |
+| **C.0** pré-filtrage FTS5 *(nouveau)* | — | **avant C.2** | La CIM-10 compte ~14 000 codes : aucune invite ne peut les porter. Le pré-filtrage doit être déterministe, par l'index FTS5 déjà livré. |
+
+L'enchaînement visé pour la première fonction :
+
+**FTS5 restreint** → **le modèle choisit** → **la grammaire garantit** → **le médecin valide**
+
+---
+
+## Étape A — Fondations déterministes (aucune IA)
+
+**But :** la valeur qui ne dépend d'aucun modèle, et sans laquelle l'IA n'a rien à exploiter.
+Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
+
+### A.1 — Structurer l'ordonnance
+
+- [ ] **A.1.1** Table `prescription_line` (`consultation_id`, `medication_id`, nom, posologie, voie, durée, ordre)
+- [ ] **A.1.2** Migration : analyser au mieux les chaînes `consultation.prescription` existantes
+      *Prudence :* ne jamais perdre la chaîne d'origine — la conserver en colonne d'archive
+- [ ] **A.1.3** `PatientView.tsx` écrit les lignes structurées **et conserve le `medicationId`**
+      *Fin :* l'affichage et le PDF sont identiques à l'œil, la donnée est structurée en base
+- [ ] **A.1.4** Tests : création, relecture, migration d'une chaîne héritée
+
+### A.2 — Les bénéfices immédiats de la structure
+
+- [ ] **A.2.1** Renouvellement d'ordonnance en un clic depuis la consultation précédente
+- [ ] **A.2.2** Historique thérapeutique du patient (onglet Info)
+- [ ] **A.2.3** Statistiques de prescription pour l'admin
+
+### A.3 — Alertes déterministes
+
+- [ ] **A.3.1** Normaliser `patient_allergy.allergy` contre la colonne `classe` de `medication`
+      *Note :* un modèle pourra plus tard proposer la correspondance ; commencer par une saisie assistée
+- [ ] **A.3.2** Alerte à la prescription si la classe du médicament croise une allergie déclarée
+      *Rappel :* alerte issue de données curées, **jamais générée**
+- [ ] **A.3.3** Tests couvrant faux positifs et faux négatifs sur des cas réels
+
+### A.4 — Exploiter les données déjà produites
+
+- [ ] **A.4.1** Archiver le temps d'attente réel (colonne + écriture au passage en consultation)
+- [ ] **A.4.2** Taux de `no_show` par créneau, jour de semaine et patient — en SQL
+- [ ] **A.4.3** Indicateur discret sur le créneau à la prise de rendez-vous
+
+---
+
+## Étape B — Le moteur en sidecar
+
+*Ne commence qu'après un verdict positif en 0.7.*
+
+- [ ] **B.1** Protocole JSON-Lines sur stdin/stdout (`load`, `generate`, `cancel`, événements)
+      *Impératif :* tubes anonymes, **jamais de socket TCP même local**
+- [ ] **B.2** Superviseur côté application (`infer_client.rs`)
+  - [ ] **B.2.1** Engendrer et dialoguer via `tauri_plugin_shell::ShellExt`
+  - [ ] **B.2.2** Chien de garde : le moteur sort sur EOF de stdin si le parent meurt
+  - [ ] **B.2.3** Disjoncteur : trois sorties anormales → arrêt des redémarrages + état visible
+  - [ ] **B.2.4** Extinction sur inactivité, avec fenêtre configurable
+  - [ ] **B.2.5** Plafond mémoire OS (objet de travail Windows)
+  - [ ] **B.2.6** Priorité d'ordonnancement basse
+- [ ] **B.3** Empaquetage : `externalBin`, nommage par triplet cible, script de compilation croisée
+- [ ] **B.4** État du moteur visible dans les paramètres, à côté de celui de la base médicamenteuse
+- [ ] **B.5** Installation du modèle hors ligne — reprendre le geste de l'import XLS médicaments
+- [ ] **B.6** Mettre à jour `CLAUDE.md` : `cargo test --features "pro ia"`, workspace, MSRV
+
+---
+
+## Étape C — Première fonction : codage CIM-10
+
+- [x] **C.0** ⭐ **Pré-filtrage FTS5 sur les libellés CIM-10** — branche `feat/cim10-prefiltrage`
+      Table `icd10` livrée **vide**, index FTS5 sur une forme normalisée, commandes `search_icd10`,
+      `get_icd10_status`, `import_icd10`. 47 tests Pro, 36 Lite.
+      *Deux obstacles rencontrés, non anticipés :*
+      **(a)** le tokenizer traite les accents mais **pas les ligatures** — « œsophagite » restait
+      introuvable pour qui tape « oesophagite ». Corrigé par une normalisation appliquée des deux
+      côtés, à l'indexation et à la requête.
+      **(b)** « streptocoque » n'est **pas un préfixe** de « streptococcique » : ils divergent au
+      onzième caractère. Corrigé par une racinisation grossière à sept caractères, assumée comme telle.
+      *Limite qui demeure, inscrite dans un test :* « angine » est le mot du médecin, la CIM-10 dit
+      « amygdalite ». **Aucun index plein texte ne franchit un synonyme.** Il faudra une table de
+      synonymes curée ou les embeddings de l'étape E. Le test échouera le jour où l'une des deux
+      arrivera — c'est le signal, pas un accident.
+- [ ] **C.1** Importer la table CIM-10 (schéma d'import calqué sur celui des médicaments)
+- [x] **C.2** Requête de codage : invite + énumération construites depuis la table filtrée
+      `build_coding_request` — l'invite porte les libellés, l'énumération porte exactement les mêmes
+      codes. Un test verrouille l'invariant : les deux doivent décrire le même ensemble.
+      *Justesse :* correcte à 5, 10 et 20 candidats sur le cas d'essai.
+      *Latence :* 8 s à 5 candidats, 11 s à 10, 17 s à 20 — **inutilisable en consultation**.
+- [ ] **C.3** **Jeu d'évaluation** : 50 à 100 diagnostics réels → code attendu
+      *Impératif :* abréviations et tournures réellement employées en Tunisie, fautes de frappe comprises
+- [ ] **C.4** Comparer Luth-1.7B, Qwen3-4B et Chocolatine-3B sur ce jeu
+      *Fin :* un tableau justesse × débit × empreinte, et un modèle retenu
+- [ ] **C.5** Commande Tauri + proposition affichée dans le formulaire de consultation
+      *Impératif :* proposition affichée comme telle, validée par le médecin, jamais enregistrée seule
+- [ ] **C.6** Journaliser les propositions acceptées et refusées — c'est la mesure de qualité en service
+
+---
+
+## Étape D — Réactivité
+
+- [~] **D.1** Cache de préfixe — **implémenté et mesuré, non livrable en l'état**
+      *Gain :* 14,65 s → **2,60 s** par proposition (×5,6), réponse toujours juste.
+      *Coût :* RSS 3 638 → **6 199 Mo**. Surcoût **fixe** (6 208 Mo à 1 passage,
+      6 199 à 5) — ce n'est pas une fuite, mais 6,2 Go sur un poste à 8 Go n'est pas livrable.
+      *À trancher :* pic transitoire du traitement de préfixe en une passe (→ découper en blocs)
+      ou coût retenu par la coexistence modèle + clone. La mesure ne départage pas.
+      *Atténuation :* C.0 raccourcit le préfixe de 243 jetons à quelques dizaines — l'amorçage
+      deviendra peut-être superflu.
+- [ ] **D.2** Préchauffage du moteur quand un patient passe au statut « arrivé » (`arrived_at`)
+- [ ] **D.3** Extinction hors heures d'ouverture (`doctor_schedule`)
+
+---
+
+## Étape E — Recherche par le sens
+
+- [ ] **E.1** Vérifier les licences de CamemBERT-bio, DrBERT, ModernCamemBERT-bio
+- [ ] **E.2** Export ONNX + chargement par `rten` (Rust pur)
+- [ ] **E.3** Table de vecteurs + recherche hybride avec l'index FTS5 déjà livré
+- [ ] **E.4** Intégration dans la page Consultations, à côté de la recherche plein texte
+
+---
+
+## Étape F — Postes clients LAN
+
+- [ ] **F.1** Routes `/api/ai/*` dans le serveur Actix, avec authentification existante
+- [ ] **F.2** Adapter les pages médecin en mode client (`apiFetch`)
+
+---
+
+## Dette immédiate, hors développement
+
+- [ ] **T.1** Signaler que `moteur-inference-rust` est révisé par `sidecar-rust`
+      *Option A :* bandeau en tête du document · *Option B :* `docs/README.md` présentant la série
+- [ ] **T.2** Décider du suivi git de `docs/` — tout, ou seulement les `.md` (2,4 Mo de PDF)
+- [ ] **T.3** Fusionner `feat/consultation-fts5` dans `main` (pull request ?)
+- [ ] **T.4** Vérifier la réglementation tunisienne sur les données de santé
+      *Jamais fait, et nécessaire avant toute promesse commerciale*
+
+---
+
+## Premières mesures — 2026-09-04
+
+Modèle Luth-1.7B-Instruct-Q8_0 (1 749 Mo), sur **Intel i7-4870HQ @ 2,50 GHz**, AVX2 + F16C,
+sans AVX-512. Machine modeste et volontairement représentative : le chiffre est une **borne
+basse**, pas une mesure optimiste.
+
+| Profil | Chargement à froid | Débit lecture | RSS maximale |
+|---|---|---|---|
+| debug | 13,73 s | 127 Mo/s | 2 724 Mo |
+| **release** | **4,26 s** | **411 Mo/s** | **3 638 Mo** |
+
+En-tête du modèle : architecture `qwen3`, 310 tenseurs, 28 couches, dimension d'embedding 2 048,
+vocabulaire 151 936 jetons, contexte natif 40 960 jetons.
+
+**Ce que ces chiffres décident déjà.** Un réveil du moteur coûte ~4 s : la fenêtre d'inactivité
+(tâche D.3) doit être assez longue pour ne pas le repayer à chaque patient, et le préchauffage sur
+`arrived_at` (D.2) suffit à sortir ce délai du chemin critique. En revanche 3 638 Mo résidents sur
+un poste à 8 Go est **serré** — le plafond mémoire OS (B.2.5) n'est pas une précaution théorique.
+
+### Débit de génération — et le piège qui a failli fausser le verdict
+
+Même machine, même modèle, même profil release. Seule différence : les drapeaux de compilation.
+
+| Compilation | Traitement d'invite | Génération | Verdict |
+|---|---|---|---|
+| release, drapeaux par défaut | 2,4 jetons/s | **1,81 jetons/s** | inutilisable |
+| release + `-C target-cpu=native` | 19,4 jetons/s | **7,94 jetons/s** | exploitable |
+
+**Facteur 4,4 en génération, 8,2 sur l'invite, pour un drapeau de compilation.** Les noyaux
+quantifiés de candle sont gatés derrière `target_feature` ; sans drapeau explicite, Rust compile pour
+le x86-64 de base et le binaire retombe sur un chemin scalaire. `candle_core::utils::with_avx()`
+rendait `false`.
+
+Sans cette vérification, le point de décision 0.7 aurait été tranché sur un chiffre faux, et
+l'architecture rejetée pour une raison qui n'existait pas.
+
+**Conséquence pour la livraison — à trancher (tâche B.3).** `target-cpu=native` n'est pas
+distribuable : le binaire planterait sur un processeur plus ancien que celui de compilation.
+L'équivalent livrable est `-C target-feature=+avx2,+fma,+f16c`, qui fixe un **plancher matériel
+Haswell (2013)**. Appliqué à tout l'espace de travail, ce plancher s'imposerait aussi à
+l'application — donc à CareDesk Lite. Il doit rester **confiné au sidecar**, dans le script
+d'empaquetage.
+
+Le moteur annonce désormais `avx` et `f16c` dans sa poignée de main : un binaire mal compilé est
+détectable par le superviseur, il ne dégradera pas silencieusement.
+
+**Ce que ce chiffre permet, et ce qu'il ne permet pas.** À 7,94 jetons/s sur un Haswell de 2014 :
+un code CIM-10 sous décodage contraint (5 à 10 jetons) tient en une à deux secondes — **la fonction
+du jalon 1 est viable**. Une synthèse de dossier de 200 jetons demanderait 25 s — **trop lent**,
+comme la revue le pressentait. Un poste de cabinet récent ferait mieux, mais l'ordre de grandeur est
+posé.
+
+### Décodage contraint — la démonstration, en trois épreuves
+
+Même question posée au même modèle, une fois libre et une fois contraint à la table de codes :
+
+| Épreuve | Contrainte | Question | Réponse |
+|---|---|---|---|
+| 1 | 3 diagnostics | « Capitale de la Tunisie ? » | `sinusite chronique` — la contrainte tient, le modèle **ne peut pas** dire Tunis |
+| 2 | `J03.0\|J01.9\|J30.1\|R50.9` | angine à streptocoque | `J01.9` — **code réel, mais faux** (attendu `J03.0`) |
+| 3 | **aucune** | même question | `J00.0` — **un code qui n'existe pas** |
+
+L'épreuve 3 est la plus instructive. Libre, le modèle **invente un code** : `J00` désigne la
+rhinopharyngite aiguë et n'a pas de subdivision `.0`. Un logiciel qui enregistrerait cette sortie
+inscrirait une donnée fausse et non détectable dans un dossier médical.
+
+Contraint, il se trompe encore — mais **dans la table**. La sortie devient auditable, comparable,
+corrigeable. C'est exactement la transformation recherchée : de l'invention invérifiable vers un choix
+erroné mais tracé.
+
+**Deux conséquences directes.**
+
+1. La contrainte garantit la **forme**, jamais la **justesse**. La validation par le médecin n'est pas
+   une précaution de façade, c'est le seul filtre de justesse du dispositif.
+2. Luth-1.7B s'est trompé sur un cas simple. Le jeu d'évaluation de la tâche **C.3** n'est pas
+   optionnel : sans lui, on ne saura pas si un modèle de cette taille suffit, ni ce que la montée à
+   Qwen3-4B apporterait.
+
+Débit sous contrainte : 8,3 à 9,4 jetons/s, 6 jetons pour un code — **moins d'une seconde par
+proposition**.
+
+### Banc de mesure complet — jalon 0.6
+
+`scripts/bench-infer.sh`, Luth-1.7B Q8_0, Intel i7-4870HQ, release + `target-cpu=native`.
+
+| Mesure | Valeur |
+|---|---|
+| Chargement à froid | **5,2 s** |
+| Traitement d'invite | 21,0 jetons/s |
+| Génération libre | **8,4 jetons/s** |
+| RSS maximale | **3 638 Mo** (garde-fou annoncé : 3 810 — majore de 4,7 %) |
+| RSS après sortie | **0 Mo** — le noyau récupère tout |
+
+### L'arbitrage que le banc a mis au jour
+
+Sélection d'un code parmi 20, même modèle, même cas clinique :
+
+| Invite | Réponse | Juste ? | Latence |
+|---|---|---|---|
+| codes nus (`J03.0\|J01.9\|…`) | `I10` — hypertension | **non** | 3,1 s |
+| codes **avec leurs libellés** | `J03.0` | **oui** | **14,9 s** |
+
+**La grammaire contraint la forme ; elle ne dit pas au modèle ce que `J03.0` signifie.** Sans les
+libellés, il choisit à peu près au hasard — et la contrainte garantit seulement que ce hasard reste
+dans la table.
+
+Mais fournir les libellés allonge l'invite à ~350 jetons, et le traitement d'invite est le goulot :
+14,9 s par proposition, inutilisable en consultation.
+
+**Les deux leviers qui résolvent l'arbitrage, et ils convergent.**
+
+1. **Le catalogue est un préfixe fixe.** Il ne change pas d'un patient à l'autre ; seul le texte du
+   diagnostic varie. La réutilisation de préfixe (**D.1**) fait payer ces ~350 jetons **une seule
+   fois**. La tâche passe d'optimisation confortable à **prérequis de la fonction**.
+2. **La CIM-10 compte ~14 000 codes** : les mettre tous dans une invite est de toute façon exclu. Le
+   pré-filtrage doit être **déterministe**, par l'index FTS5 déjà livré, pour ne présenter qu'une
+   vingtaine de candidats pertinents. L'infrastructure existe : c'est le travail de la branche
+   `feat/consultation-fts5`.
+
+Autrement dit : **FTS5 restreint, le modèle choisit, la grammaire garantit, le médecin valide.**
+Chaque étage fait ce qu'il sait faire, et le modèle n'intervient que sur le maillon le plus étroit.
+
+### Le mur : le traitement d'invite
+
+| Jetons d'invite | Durée | Débit |
+|---|---|---|
+| 50 | 2,15 s | 23,3 jetons/s |
+| 423 | 22,49 s | 18,8 jetons/s |
+| 1 563 | 95,17 s | 16,4 jetons/s |
+
+**La croissance est linéaire**, pas quadratique. Ce n'est donc pas l'attention qui explose : c'est un
+**coût par jeton constant et bien trop élevé**. Le traitement d'invite ne va que 2,4 fois plus vite
+que la génération jeton par jeton, alors qu'il devrait être plus rapide d'un ordre de grandeur —
+c'est tout l'intérêt de traiter une séquence en un seul passage.
+
+**Cette piste était fausse. Vérifiée, puis abandonnée.**
+
+J'avais supposé que la déquantification de candle ne s'amortissait pas sur la séquence. Trois régimes
+de calcul mesurés sur la même invite de 423 jetons :
+
+| Régime | Traitement d'invite | Génération | RSS |
+|---|---|---|---|
+| quantifié Q8_0 *(défaut)* | 20,9 j/s | **8,12 j/s** | **3 810 Mo** |
+| f16 (`CANDLE_DEQUANTIZE_ALL_F16`) | **35,0 j/s** | 3,44 j/s | 6 575 Mo |
+| f32 (`CANDLE_DEQUANTIZE_ALL`) | 32,0 j/s | 1,82 j/s | 7 786 Mo |
+
+Le traitement d'invite plafonne entre 21 et 35 jetons/s **quel que soit le format**. Le goulot n'est
+donc pas la quantification. Rapporté à ce que le processeur peut physiquement délivrer :
+
+- **Traitement d'invite : 42 à 46 % du pic théorique** du processeur (211 GFLOP/s, AVX2 + FMA,
+  4 cœurs à 3,3 GHz). Pour une charge réelle — attention, normalisations, softmax — c'est un taux
+  d'utilisation normal, celui d'une bibliothèque qui fonctionne bien.
+- **Génération : 46 à 56 % de la bande passante mémoire** (25,6 Go/s en DDR3L double canal). La
+  génération est limitée par la mémoire, pas par le calcul : chaque jeton relit tous les poids.
+
+**Conclusion : candle tourne près des limites de cette machine. Le logiciel n'est pas en cause — le
+matériel l'est.** Un Haswell mobile de 2014 ne fera pas mieux, et il n'y a rien à optimiser côté
+moteur.
+
+**Ce que cela implique, et ce que cela n'implique pas.** Un poste de bureau récent apporte environ
+**2 à 3 fois** plus de calcul et de bande passante — pas dix. Le traitement d'invite passerait de
+21 à ~45-60 jetons/s : une invite de 250 jetons tomberait de 12 s à **4 ou 5 s**. Mieux, pas encore
+confortable.
+
+**Le seul levier qui reste est donc de raccourcir l'invite**, et il est entièrement entre nos mains :
+moins de candidats, libellés plus courts. Cinq candidats avec des libellés brefs feraient ~60 jetons,
+soit ~1 s sur un poste récent. La justesse à cinq candidats était correcte sur le cas d'essai — c'est
+la tâche **C.3** qui doit confirmer que ça tient sur cinquante diagnostics réels.
+
+**Voie complémentaire :** un modèle plus petit. Qwen3-0.6B irait environ trois fois plus vite. Le
+compromis justesse/vitesse se tranche avec le jeu d'évaluation, pas avant.
+
+**Conséquence sur D.1 :** l'espoir noté au jalon 0.6 — « C.0 raccourcit le préfixe, l'amorçage
+deviendra peut-être superflu » — **est infirmé**. Le pré-filtrage rend l'approche *possible*
+(14 000 codes ne tiennent dans aucune invite), il ne la rend pas *rapide*. Et les candidats changeant
+d'un patient à l'autre, le catalogue n'est plus un préfixe fixe.
+
+**Voies retenues, dans cet ordre :**
+1. **Raccourcir l'invite** — cinq candidats, libellés brefs. Avec prudence : abréger une nomenclature
+   médicale peut en changer le sens.
+2. **Mesurer sur le matériel cible.** `scripts/bench-infer.sh` tourne partout ; le chiffre d'un poste
+   de cabinet réel vaut mieux que mon extrapolation.
+3. **Évaluer un modèle plus petit** (Qwen3-0.6B) une fois le jeu d'évaluation C.3 constitué.
+4. ~~Optimiser le moteur~~ — **écarté par la mesure** : candle est déjà à 42-56 % des limites
+   physiques de la machine.
+
+---
+
+## Décisions arrêtées
+
+- **2026-09-04 — Nommage.** Les éditions restent **Lite** et **Pro**. La capacité IA se nomme
+  séparément : « CareDesk Pro, module IA », feature cargo `ia`. Une renomination en Smart / SmartPro
+  a été écartée — l'édition de base n'embarque pas le moteur, et le produit se vend sur la fiabilité,
+  pas sur la promesse d'intelligence.
+- **Identifiants gelés.** `com.caredesk.lite` et `com.caredesk.pro` ne changent jamais : Tauri en
+  dérive le répertoire où vit `caredesk.db`. Les modifier viderait la base de tous les cabinets déjà
+  équipés.
+
+---
+
+## Ce qui reste interdit, à toutes les étapes
+
+- Aucune interaction médicamenteuse, posologie ou contre-indication **générée** par un modèle.
+  Ces alertes viennent de la base curée, ou elles n'existent pas.
+- Toute sortie touchant au diagnostic ou à l'ordonnance est une **proposition** validée par le médecin.
+- Toute synthèse renvoie à sa source pour vérification.
+- L'inférence reste locale. Aucune donnée de santé ne sort du cabinet.
