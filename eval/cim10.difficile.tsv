@@ -1,0 +1,43 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  JEU D'ÉVALUATION DIFFICILE — CAS FICTIFS, écrits pour éprouver le dispositif
+#
+#  ⚠ Aucun de ces cas ne vient d'un vrai cabinet. Ils sont fabriqués pour
+#  reproduire les difficultés qu'un jeu propre masque :
+#
+#    abréviations · absence d'accents · style télégraphique · synonymes
+#    courants absents de la nomenclature · distracteurs sémantiquement proches
+#    · cas INSOLUBLES, où le bon code ne figure pas parmi les candidats
+#
+#  Ils donnent un signal, pas un verdict : du vrai français de médecin tunisien
+#  sera plus désordonné que ce que je sais inventer.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── abréviations et style télégraphique ──────────────────────────────────────
+angine strepto	J03.0	J03.0=Amygdalite streptococcique|J03.9=Amygdalite aiguë|J02.9=Pharyngite aiguë|J01.9=Sinusite aiguë|J00=Rhinopharyngite aiguë
+HTA	I10	I10=Hypertension essentielle|E11.9=Diabète de type 2|E78.5=Hyperlipidémie|R51=Céphalée|R50.9=Fièvre
+IU basse, ECBU positif	N39.0	N39.0=Infection urinaire|A09=Gastro-entérite|K29.7=Gastrite|R50.9=Fièvre|R10.4=Douleurs abdominales
+rhino simple	J00	J00=Rhinopharyngite aiguë|J01.9=Sinusite aiguë|J30.1=Rhinite allergique due au pollen|J02.9=Pharyngite aiguë|B34.9=Infection virale
+gastro depuis 2j	A09	A09=Gastro-entérite|K29.7=Gastrite|R10.4=Douleurs abdominales|K59.0=Constipation|R50.9=Fièvre
+otite moy aigue enfant	H66.9	H66.9=Otite moyenne|J00=Rhinopharyngite aiguë|R50.9=Fièvre|J03.9=Amygdalite aiguë|B34.9=Infection virale
+
+# ── saisie sans accents ──────────────────────────────────────────────────────
+diabete type 2 non equilibre	E11.9	E11.9=Diabète de type 2|I10=Hypertension essentielle|E78.5=Hyperlipidémie|N39.0=Infection urinaire|R50.9=Fièvre
+lombalgie aigue apres effort	M54.5	M54.5=Lombalgie|M54.2=Cervicalgie|R51=Céphalée|R10.4=Douleurs abdominales|I10=Hypertension essentielle
+fievre isolee a 39	R50.9	R50.9=Fièvre|B34.9=Infection virale|J00=Rhinopharyngite aiguë|A09=Gastro-entérite|J03.9=Amygdalite aiguë
+
+# ── synonymes courants absents de la nomenclature ────────────────────────────
+eczema atopique du nourrisson	L20.9	L20.9=Dermatite atopique|L30.9=Dermatite|T78.4=Allergie|J30.1=Rhinite allergique due au pollen|B34.9=Infection virale
+brulures d'estomac apres repas	K21.0	K21.0=Reflux avec œsophagite|K29.7=Gastrite|R10.4=Douleurs abdominales|A09=Gastro-entérite|K59.0=Constipation
+mal de tete depuis 3 jours	R51	R51=Céphalée|G43.9=Migraine|I10=Hypertension essentielle|M54.2=Cervicalgie|R50.9=Fièvre
+
+# ── distracteurs sémantiquement proches ──────────────────────────────────────
+angine blanche sans test	J03.9	J03.0=Amygdalite streptococcique|J03.9=Amygdalite aiguë|J02.9=Pharyngite aiguë|J06.9=Infection aiguë des voies respiratoires supérieures|J00=Rhinopharyngite aiguë
+sinusite maxillaire aigue	J01.9	J01.9=Sinusite aiguë|J00=Rhinopharyngite aiguë|J30.1=Rhinite allergique due au pollen|J03.9=Amygdalite aiguë|J06.9=Infection aiguë des voies respiratoires supérieures
+toux seche persistante sans fievre	R05	R05=Toux|J20.9=Bronchite aiguë|J45.9=Asthme|J00=Rhinopharyngite aiguë|B34.9=Infection virale
+crise d'asthme moderee	J45.9	J45.9=Asthme|J20.9=Bronchite aiguë|R05=Toux|J30.1=Rhinite allergique due au pollen|J06.9=Infection aiguë des voies respiratoires supérieures
+migraine avec aura	G43.9	G43.9=Migraine|R51=Céphalée|I10=Hypertension essentielle|M54.2=Cervicalgie|R50.9=Fièvre
+
+# ── cas INSOLUBLES : le bon code n'est pas dans les candidats ────────────────
+# Ils n'accusent pas le modèle mais le pré-filtrage. Le banc les distingue.
+entorse de la cheville droite	S93.4	J00=Rhinopharyngite aiguë|R50.9=Fièvre|R05=Toux|A09=Gastro-entérite|I10=Hypertension essentielle
+anemie ferriprive	D50.9	I10=Hypertension essentielle|E11.9=Diabète de type 2|R50.9=Fièvre|R51=Céphalée|A09=Gastro-entérite

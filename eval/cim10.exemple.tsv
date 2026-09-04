@@ -1,0 +1,29 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  MODÈLE DE FICHIER D'ÉVALUATION — À REMPLACER PAR DES CAS RÉELS
+#
+#  ⚠ Les cas ci-dessous sont FABRIQUÉS. Ils servent uniquement à vérifier que
+#  le banc fonctionne. Ils ne mesurent RIEN d'utile : ils sont écrits dans un
+#  français propre, sans abréviation, sans faute de frappe, et le bon code y
+#  figure toujours parmi les candidats.
+#
+#  Un jeu d'évaluation utile demande 50 à 100 diagnostics RÉELLEMENT ÉCRITS
+#  dans un cabinet, avec le code qu'un médecin considère juste. Il doit
+#  contenir ce qu'un palmarès public ne contient jamais :
+#
+#    - les abréviations réellement employées (« angine strepto », « HTA »)
+#    - les fautes de frappe d'une saisie entre deux patients
+#    - le mélange français-arabe s'il existe dans les notes
+#    - des cas où le bon code N'EST PAS dans les candidats — le banc les
+#      signale comme INSOLUBLES, et c'est le pré-filtrage qu'ils accusent
+#
+#  Format, séparateur TABULATION :
+#    diagnostic <TAB> code_attendu <TAB> code=libellé|code=libellé|…
+#
+#  Exécution :
+#    caredesk-infer --eval eval/cim10.tsv <modele.gguf> <tokenizer.json>
+# ─────────────────────────────────────────────────────────────────────────────
+angine à streptocoque, test rapide positif	J03.0	J03.0=Amygdalite streptococcique|J03.9=Amygdalite aiguë|J02.9=Pharyngite aiguë|J01.9=Sinusite aiguë|J00=Rhinopharyngite aiguë
+rhinite allergique saisonnière	J30.1	J30.1=Rhinite allergique due au pollen|J00=Rhinopharyngite aiguë|J01.9=Sinusite aiguë|T78.4=Allergie|J45.9=Asthme
+hypertension artérielle essentielle	I10	I10=Hypertension essentielle|E11.9=Diabète de type 2|R51=Céphalée|M54.5=Lombalgie|R50.9=Fièvre
+otite moyenne aiguë de l'enfant	H66.9	H66.9=Otite moyenne|J00=Rhinopharyngite aiguë|R50.9=Fièvre|J03.9=Amygdalite aiguë|B34.9=Infection virale
+infection urinaire basse	N39.0	N39.0=Infection urinaire|A09=Gastro-entérite|K29.7=Gastrite|R50.9=Fièvre|I10=Hypertension essentielle

@@ -12,6 +12,7 @@
 
 mod bench;
 mod constrain;
+mod eval;
 mod generate;
 mod model;
 
@@ -61,6 +62,15 @@ fn main() {
     }
     // Banc de mesure du jalon 0.6. Lance de preference via scripts/bench-infer.sh,
     // qui l'enveloppe dans l'outil de mesure memoire du systeme.
+    // Banc d'evaluation du codage — tache C.3.
+    //   caredesk-infer --eval <cas.tsv> <modele.gguf> <tokenizer.json>
+    if args.len() == 5 && args[1] == "--eval" {
+        std::process::exit(eval::executer(
+            std::path::Path::new(&args[2]),
+            std::path::Path::new(&args[3]),
+            std::path::Path::new(&args[4]),
+        ));
+    }
     if args.len() == 4 && args[1] == "--bench" {
         std::process::exit(bench::executer(
             std::path::Path::new(&args[2]),

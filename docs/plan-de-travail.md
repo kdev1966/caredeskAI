@@ -162,7 +162,14 @@ Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
       codes. Un test verrouille l'invariant : les deux doivent décrire le même ensemble.
       *Justesse :* correcte à 5, 10 et 20 candidats sur le cas d'essai.
       *Latence :* 8 s à 5 candidats, 11 s à 10, 17 s à 20 — **inutilisable en consultation**.
-- [ ] **C.3** **Jeu d'évaluation** : 50 à 100 diagnostics réels → code attendu
+- [~] **C.3** **Jeu d'évaluation** — instrument livré, données réelles attendues
+      `caredesk-infer --eval <cas.tsv>` : justesse, latence médiane et **pire latence**, et
+      distinction des cas **insolubles** (le bon code n'était pas dans les candidats — c'est le
+      pré-filtrage qui est en cause, pas le modèle).
+      *Première mesure sur 19 cas fictifs délibérément difficiles* — abréviations, absence
+      d'accents, synonymes, distracteurs proches :
+      **82 % de justesse sur les cas solubles (14/17)**, latence médiane 6,2 s, pire 7,2 s.
+      *Reste dû :* 50 à 100 diagnostics réellement écrits en cabinet
       *Impératif :* abréviations et tournures réellement employées en Tunisie, fautes de frappe comprises
 - [ ] **C.4** Comparer Luth-1.7B, Qwen3-4B et Chocolatine-3B sur ce jeu
       *Fin :* un tableau justesse × débit × empreinte, et un modèle retenu
@@ -405,6 +412,30 @@ libellés.
 forme courte **reste unique dans l'ensemble soumis** ; sinon les libellés concernés reprennent leur
 forme complète, eux seuls. Le modèle ne choisissant qu'entre ces candidats-là, c'est le seul cadre où
 la confusion compterait. Deux tests verrouillent la règle.
+
+### Première évaluation — 19 cas fictifs difficiles, Luth-1.7B
+
+| | |
+|---|---|
+| Justesse, cas solubles | **14 / 17 — 82 %** |
+| Cas insolubles détectés | 2 / 2 |
+| Latence médiane | 6,19 s |
+| **Pire latence** | **7,23 s** |
+
+Les trois erreurs sont plus instructives que le taux :
+
+- « rhino simple » → `J30.1` rhinite allergique, au lieu de `J00` rhinopharyngite. **L'abréviation
+  est réellement ambiguë** ; un humain hésiterait aussi.
+- « angine blanche sans test » → `J02.9` pharyngite, au lieu de `J03.9` amygdalite. **Cliniquement
+  défendable** — la frontière est mince sans examen.
+- « gastro depuis 2j » → `R10.4` douleurs abdominales, au lieu de `A09` gastro-entérite. **Erreur
+  franche** : le modèle a choisi un symptôme là où le diagnostic était donné.
+
+Autrement dit, sur trois erreurs, **une seule est indiscutable**. C'est un argument pour que
+l'interface propose *plusieurs* candidats classés plutôt qu'un seul code — le médecin tranche en un
+coup d'œil, et les cas ambigus cessent d'être des échecs.
+
+Le jeu fictif reste un **signal, pas un verdict** : du vrai français de médecin sera plus désordonné.
 
 **Voies retenues, dans cet ordre :**
 1. **Raccourcir l'invite** ✅ *fait* — cinq candidats, libellés brefs. Avec prudence : abréger une nomenclature
