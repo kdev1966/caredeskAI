@@ -167,6 +167,7 @@ pub fn run() {
                     commands::icd10::search_icd10,
                     commands::icd10::get_icd10_status,
                     commands::icd10::import_icd10,
+                    commands::icd10::build_coding_request,
                     // Document (Pro)
                     commands::document::create_document,
                     commands::document::list_patient_documents,

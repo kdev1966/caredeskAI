@@ -171,6 +171,83 @@ pub fn search_icd10(
     Ok(entrees)
 }
 
+/// Nombre de candidats soumis au modèle par défaut.
+///
+/// **C'est un compromis, pas une valeur optimale.** Plus de candidats augmentent
+/// la chance que le bon code y figure, et allongent l'invite — or le traitement
+/// de l'invite est le goulot mesuré au banc 0.6 : environ 21 jetons/s, soit à peu
+/// près une demi-seconde par candidat. Seule la tâche **C.3**, avec de vrais
+/// diagnostics, peut trancher entre justesse et latence.
+const CANDIDATS_PAR_DEFAUT: i64 = 10;
+
+/// Ce qu'il faut soumettre au moteur pour obtenir une proposition de code.
+///
+/// Les trois champs vont ensemble et ne doivent pas être dissociés : l'invite
+/// décrit les mêmes codes que l'énumération contraint. Les séparer ferait
+/// proposer au modèle des libellés qu'il ne peut pas choisir, ou l'inverse.
+#[derive(Debug, Serialize)]
+pub struct CodingRequest {
+    /// Candidats retenus par le pré-filtrage, dans l'ordre du classement FTS5.
+    pub candidates: Vec<Icd10Entry>,
+    /// Contenu du message à soumettre. **Porte les libellés** : sans eux, le
+    /// modèle choisit à peu près au hasard — mesuré au banc 0.6, faux sans
+    /// libellés, juste avec.
+    ///
+    /// Volontairement dépourvu de gabarit de conversation : le moteur ne connaît
+    /// rien au métier médical, l'application ne connaît rien au format du modèle.
+    pub prompt: String,
+    /// Énumération qui contraindra le décodage. Exactement les codes des
+    /// candidats — le moteur ne peut rien produire d'autre.
+    pub allowed: Vec<String>,
+}
+
+/// Prépare une demande de codage à partir du texte écrit par le médecin.
+///
+/// C'est la jonction entre le pré-filtrage déterministe et le moteur :
+/// **FTS5 restreint → le modèle choisit → la grammaire garantit → le médecin valide.**
+///
+/// Rend une demande vide si rien ne correspond. L'appelant doit alors s'abstenir
+/// d'interroger le moteur : une énumération vide n'autoriserait aucune sortie.
+#[tauri::command]
+pub fn build_coding_request(
+    state: State<DbState>,
+    diagnosis: String,
+    limit: Option<i64>,
+) -> Result<CodingRequest, String> {
+    let limite = limit.unwrap_or(CANDIDATS_PAR_DEFAUT);
+    let candidates = search_icd10(state, diagnosis.clone(), Some(limite))?;
+    Ok(composer(candidates, &diagnosis))
+}
+
+/// Assemble invite et énumération à partir des candidats retenus.
+///
+/// Séparée de la commande pour être éprouvée sans base de données.
+pub fn composer(candidates: Vec<Icd10Entry>, diagnostic: &str) -> CodingRequest {
+    if candidates.is_empty() {
+        return CodingRequest {
+            candidates,
+            prompt: String::new(),
+            allowed: Vec::new(),
+        };
+    }
+
+    let mut prompt = String::from("Codes disponibles :\n");
+    for c in &candidates {
+        prompt.push_str(&format!("{} {}\n", c.code, c.libelle));
+    }
+    prompt.push_str(&format!(
+        "\nDiagnostic du médecin : {}\nQuel code ?",
+        diagnostic.trim()
+    ));
+
+    let allowed = candidates.iter().map(|c| c.code.clone()).collect();
+    CodingRequest {
+        candidates,
+        prompt,
+        allowed,
+    }
+}
+
 /// Importe une classification depuis un fichier texte délimité.
 ///
 /// Format attendu, une entrée par ligne : `code<SEP>libellé<SEP>chapitre`.
@@ -432,6 +509,97 @@ mod tests {
         assert_eq!(importes, 2, "la ligne malformée doit être ignorée, pas fatale");
         // Et le libellé importé doit être immédiatement cherchable.
         assert_eq!(chercher(&conn, "streptocoque"), vec!["J03.0"]);
+    }
+
+    fn entrees(paires: &[(&str, &str)]) -> Vec<Icd10Entry> {
+        paires
+            .iter()
+            .map(|(c, l)| Icd10Entry {
+                code: c.to_string(),
+                libelle: l.to_string(),
+                chapitre: None,
+            })
+            .collect()
+    }
+
+    /// **L'invariant central de la tâche C.2.**
+    ///
+    /// L'invite et l'énumération doivent décrire exactement le même ensemble.
+    /// Un décalage ferait proposer au modèle un libellé qu'il ne peut pas
+    /// choisir — ou l'autoriserait à choisir un code dont il ignore le sens.
+    #[test]
+    fn invite_et_enumeration_decrivent_le_meme_ensemble() {
+        let c = entrees(&[
+            ("J03.0", "Amygdalite streptococcique"),
+            ("I10", "Hypertension essentielle"),
+        ]);
+        let r = composer(c, "angine à streptocoque");
+
+        assert_eq!(r.allowed, vec!["J03.0", "I10"]);
+        for e in &r.candidates {
+            assert!(r.allowed.contains(&e.code), "{} absent de l'énumération", e.code);
+            assert!(r.prompt.contains(&e.code), "{} absent de l'invite", e.code);
+            assert!(
+                r.prompt.contains(&e.libelle),
+                "libellé de {} absent de l'invite",
+                e.code
+            );
+        }
+        assert!(r.prompt.contains("angine à streptocoque"));
+    }
+
+    /// Le banc 0.6 a établi que sans libellés la réponse est fausse. Ce test
+    /// interdit qu'une « simplification » ultérieure les retire de l'invite.
+    #[test]
+    fn les_libelles_figurent_toujours_dans_l_invite() {
+        let r = composer(entrees(&[("J03.0", "Amygdalite streptococcique")]), "angine");
+        assert!(
+            r.prompt.contains("Amygdalite streptococcique"),
+            "invite sans libellé — le modèle choisirait au hasard : {}",
+            r.prompt
+        );
+    }
+
+    #[test]
+    fn aucun_candidat_donne_une_demande_vide_et_non_une_enumeration_vide() {
+        // Une énumération vide n'autoriserait aucune sortie : le moteur la
+        // refuse. L'appelant doit voir une demande vide et s'abstenir.
+        let r = composer(Vec::new(), "texte sans correspondance");
+        assert!(r.allowed.is_empty());
+        assert!(r.prompt.is_empty());
+    }
+
+    #[test]
+    fn la_demande_ne_propose_que_des_codes_de_la_table() {
+        let conn = make_test_db();
+        semer(&conn);
+        let candidats = {
+            let fts = fts_query_from_text("streptocoque").unwrap();
+            let mut stmt = conn
+                .prepare(
+                    "SELECT i.code, i.libelle, i.chapitre FROM icd10 i
+                     JOIN icd10_fts ON icd10_fts.rowid = i.rowid
+                     WHERE icd10_fts MATCH ?1 ORDER BY rank LIMIT 10",
+                )
+                .unwrap();
+            stmt.query_map(rusqlite::params![fts], |r| {
+                Ok(Icd10Entry { code: r.get(0)?, libelle: r.get(1)?, chapitre: r.get(2)? })
+            })
+            .unwrap()
+            .filter_map(|r| r.ok())
+            .collect::<Vec<_>>()
+        };
+        let r = composer(candidats, "streptocoque");
+        for code in &r.allowed {
+            let existe: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM icd10 WHERE code = ?1",
+                    rusqlite::params![code],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(existe, 1, "code {code} proposé mais absent de la table");
+        }
     }
 
     #[test]
