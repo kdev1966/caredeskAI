@@ -667,6 +667,8 @@ dependencies = [
  "candle-core",
  "candle-transformers",
  "llguidance",
+ "serde",
+ "serde_json",
  "tokenizers 0.23.2",
  "toktrie_hf_tokenizers",
 ]
