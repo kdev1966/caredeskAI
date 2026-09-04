@@ -88,6 +88,36 @@ src-tauri/                    # Rust backend
 - Build-time: `VITE_EDITION=pro` sets `__CAREDESK_PRO__` → `IS_PRO` in `src/lib/edition.ts`
 - Rust: `--features pro` enables optional deps and `#[cfg(feature = "pro")]` code blocks
 
+### Nommage — décision arrêtée le 2026-09-04
+
+**Les éditions restent Lite et Pro.** Une renomination en Smart / SmartPro a été envisagée puis
+écartée : l'édition de base n'embarque pas le moteur d'inférence (il vit sur le poste serveur Pro),
+donc « Smart » nommerait précisément l'édition qui ne l'est pas. Lite → Pro décrit une **capacité de
+déploiement** — poste unique contre multiposte LAN — et c'est l'information à préserver.
+
+**La capacité IA se nomme séparément : « CareDesk Pro, module IA ».** Les éditions décrivent un
+périmètre de déploiement, les fonctions décrivent des fonctions. Côté code, la feature cargo
+correspondante est `ia`, distincte de `pro`.
+
+Ce choix sert aussi la posture de sécurité du produit : le logiciel **ne décide pas**. Aucune
+interaction ni posologie générée, toute sortie de modèle est une proposition validée par le médecin.
+Un nom de gamme promettant de l'intelligence travaillerait contre ce message devant un praticien.
+
+### ⚠️ Identifiants gelés — ne jamais renommer
+
+`com.caredesk.lite` et `com.caredesk.pro` sont **définitifs**. Tauri en dérive le répertoire de
+données de l'application, celui où vit `caredesk.db`. Les modifier ferait démarrer chaque cabinet
+déjà équipé sur une **base vide** — le fichier reste sur le disque, l'application regarde ailleurs —
+et Windows comme macOS traiteraient le résultat comme une autre application, sans chemin de mise à
+jour.
+
+Même règle pour la feature cargo `pro` : 19 sites `cfg` dans le code Rust, plus la CI et la
+documentation, pour zéro bénéfice utilisateur.
+
+**Le nom commercial et l'identifiant technique sont deux choses distinctes.** Ce que l'utilisateur
+voit tient dans `EDITION_NAME` (`src/lib/edition.ts`) et se change en une ligne ; l'identifiant et la
+feature cargo sont gravés.
+
 ## Key Conventions
 
 ### Language & Locale
