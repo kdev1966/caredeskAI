@@ -11,9 +11,9 @@ pub fn create_consultation(state: State<DbState>, session_store: State<SessionSt
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
     db.execute(
-        "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, blood_pressure, weight, temperature, heart_rate)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-        rusqlite::params![data.patient_id, data.doctor_id, data.appointment_id, data.diagnosis, data.prescription, data.notes, data.blood_pressure, data.weight, data.temperature, data.heart_rate],
+        "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis, icd10_code, prescription, notes, blood_pressure, weight, temperature, heart_rate)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        rusqlite::params![data.patient_id, data.doctor_id, data.appointment_id, data.diagnosis, data.icd10_code, data.prescription, data.notes, data.blood_pressure, data.weight, data.temperature, data.heart_rate],
     )
     .map_err(|e| e.to_string())?;
 
@@ -28,7 +28,7 @@ pub fn create_consultation(state: State<DbState>, session_store: State<SessionSt
 
     let id = db.last_insert_rowid();
     db.query_row(
-        "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at, blood_pressure, weight, temperature, heart_rate FROM consultation WHERE id = ?1",
+        "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, icd10_code, prescription, notes, created_at, updated_at, blood_pressure, weight, temperature, heart_rate FROM consultation WHERE id = ?1",
         rusqlite::params![id],
         |row| {
             Ok(Consultation {
@@ -37,14 +37,15 @@ pub fn create_consultation(state: State<DbState>, session_store: State<SessionSt
                 doctor_id: row.get(2)?,
                 appointment_id: row.get(3)?,
                 diagnosis: row.get(4)?,
-                prescription: row.get(5)?,
-                notes: row.get(6)?,
-                created_at: row.get(7)?,
-                updated_at: row.get(8)?,
-                blood_pressure: row.get(9)?,
-                weight: row.get(10)?,
-                temperature: row.get(11)?,
-                heart_rate: row.get(12)?,
+                icd10_code: row.get(5)?,
+                prescription: row.get(6)?,
+                notes: row.get(7)?,
+                created_at: row.get(8)?,
+                updated_at: row.get(9)?,
+                blood_pressure: row.get(10)?,
+                weight: row.get(11)?,
+                temperature: row.get(12)?,
+                heart_rate: row.get(13)?,
                 patient_name: None,
             })
         },
@@ -67,7 +68,7 @@ pub fn get_patient_consultations(state: State<DbState>, patient_id: i64, page: i
 
     let mut stmt = db
         .prepare(
-            "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, prescription, notes, created_at, updated_at, blood_pressure, weight, temperature, heart_rate
+            "SELECT id, patient_id, doctor_id, appointment_id, diagnosis, icd10_code, prescription, notes, created_at, updated_at, blood_pressure, weight, temperature, heart_rate
              FROM consultation WHERE patient_id = ?1 ORDER BY created_at DESC LIMIT ?2 OFFSET ?3",
         )
         .map_err(|e| e.to_string())?;
@@ -80,14 +81,15 @@ pub fn get_patient_consultations(state: State<DbState>, patient_id: i64, page: i
                 doctor_id: row.get(2)?,
                 appointment_id: row.get(3)?,
                 diagnosis: row.get(4)?,
-                prescription: row.get(5)?,
-                notes: row.get(6)?,
-                created_at: row.get(7)?,
-                updated_at: row.get(8)?,
-                blood_pressure: row.get(9)?,
-                weight: row.get(10)?,
-                temperature: row.get(11)?,
-                heart_rate: row.get(12)?,
+                icd10_code: row.get(5)?,
+                prescription: row.get(6)?,
+                notes: row.get(7)?,
+                created_at: row.get(8)?,
+                updated_at: row.get(9)?,
+                blood_pressure: row.get(10)?,
+                weight: row.get(11)?,
+                temperature: row.get(12)?,
+                heart_rate: row.get(13)?,
                 patient_name: None,
             })
         })
@@ -118,7 +120,7 @@ pub fn list_doctor_consultations(
 
     let mut stmt = db
         .prepare(
-            "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.prescription, c.notes, c.created_at, c.updated_at,
+            "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.icd10_code, c.prescription, c.notes, c.created_at, c.updated_at,
                     c.blood_pressure, c.weight, c.temperature, c.heart_rate,
                     p.last_name || ' ' || p.first_name AS patient_name
              FROM consultation c LEFT JOIN patient p ON p.id = c.patient_id
@@ -134,15 +136,16 @@ pub fn list_doctor_consultations(
                 doctor_id: row.get(2)?,
                 appointment_id: row.get(3)?,
                 diagnosis: row.get(4)?,
-                prescription: row.get(5)?,
-                notes: row.get(6)?,
-                created_at: row.get(7)?,
-                updated_at: row.get(8)?,
-                blood_pressure: row.get(9)?,
-                weight: row.get(10)?,
-                temperature: row.get(11)?,
-                heart_rate: row.get(12)?,
-                patient_name: row.get(13)?,
+                icd10_code: row.get(5)?,
+                prescription: row.get(6)?,
+                notes: row.get(7)?,
+                created_at: row.get(8)?,
+                updated_at: row.get(9)?,
+                blood_pressure: row.get(10)?,
+                weight: row.get(11)?,
+                temperature: row.get(12)?,
+                heart_rate: row.get(13)?,
+                patient_name: row.get(14)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -190,7 +193,7 @@ pub fn search_consultations(
 
     let mut stmt = db
         .prepare(
-            "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.prescription, c.notes, c.created_at, c.updated_at,
+            "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.icd10_code, c.prescription, c.notes, c.created_at, c.updated_at,
                     c.blood_pressure, c.weight, c.temperature, c.heart_rate,
                     p.last_name || ' ' || p.first_name AS patient_name
              FROM consultation c
@@ -210,15 +213,16 @@ pub fn search_consultations(
                 doctor_id: row.get(2)?,
                 appointment_id: row.get(3)?,
                 diagnosis: row.get(4)?,
-                prescription: row.get(5)?,
-                notes: row.get(6)?,
-                created_at: row.get(7)?,
-                updated_at: row.get(8)?,
-                blood_pressure: row.get(9)?,
-                weight: row.get(10)?,
-                temperature: row.get(11)?,
-                heart_rate: row.get(12)?,
-                patient_name: row.get(13)?,
+                icd10_code: row.get(5)?,
+                prescription: row.get(6)?,
+                notes: row.get(7)?,
+                created_at: row.get(8)?,
+                updated_at: row.get(9)?,
+                blood_pressure: row.get(10)?,
+                weight: row.get(11)?,
+                temperature: row.get(12)?,
+                heart_rate: row.get(13)?,
+                patient_name: row.get(14)?,
             })
         })
         .map_err(|e| e.to_string())?

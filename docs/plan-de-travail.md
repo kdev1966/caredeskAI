@@ -173,7 +173,14 @@ Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
       *Impératif :* abréviations et tournures réellement employées en Tunisie, fautes de frappe comprises
 - [ ] **C.4** Comparer Luth-1.7B, Qwen3-4B et Chocolatine-3B sur ce jeu
       *Fin :* un tableau justesse × débit × empreinte, et un modèle retenu
-- [ ] **C.5** Commande Tauri + proposition affichée dans le formulaire de consultation
+- [x] **C.5** Propositions affichées dans le formulaire de consultation
+      Colonne `consultation.icd10_code` (nullable, et elle le restera), composant
+      `Icd10Suggestions`, parité côté serveur LAN.
+      *Trois décisions issues des mesures :* **plusieurs** propositions et non une —
+      le top 3 couvre 100 % des cas solubles contre 82 % pour le premier choix ;
+      **déclenchement manuel** — une proposition coûte plusieurs secondes, la lancer à
+      chaque frappe rendrait la saisie pénible ; **rien de pré-sélectionné** — le code
+      n'est enregistré que si le médecin le désigne.
       *Impératif :* proposition affichée comme telle, validée par le médecin, jamais enregistrée seule
 - [ ] **C.6** Journaliser les propositions acceptées et refusées — c'est la mesure de qualité en service
 

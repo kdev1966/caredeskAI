@@ -604,7 +604,7 @@ async fn post_consultation(
     };
 
     if let Err(e) = conn.execute(
-        "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis, prescription, notes) \
+        "INSERT INTO consultation (patient_id, doctor_id, appointment_id, diagnosis, icd10_code, prescription, notes) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         rusqlite::params![
             body.patient_id, body.doctor_id, body.appointment_id,
@@ -684,7 +684,7 @@ async fn get_consultations_doctor(
         .unwrap_or(0);
 
     let mut stmt = try_db!(conn.prepare(
-        "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, \
+        "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.icd10_code, \
          c.prescription, c.notes, c.created_at, c.updated_at, \
          p.last_name || ' ' || p.first_name AS patient_name \
          FROM consultation c LEFT JOIN patient p ON p.id = c.patient_id \
@@ -699,11 +699,12 @@ async fn get_consultations_doctor(
                 "doctor_id": row.get::<_, i64>(2)?,
                 "appointment_id": row.get::<_, Option<i64>>(3)?,
                 "diagnosis": row.get::<_, Option<String>>(4)?,
-                "prescription": row.get::<_, Option<String>>(5)?,
-                "notes": row.get::<_, Option<String>>(6)?,
-                "created_at": row.get::<_, String>(7)?,
-                "updated_at": row.get::<_, String>(8)?,
-                "patient_name": row.get::<_, Option<String>>(9)?,
+                "icd10_code": row.get::<_, Option<String>>(5)?,
+                "prescription": row.get::<_, Option<String>>(6)?,
+                "notes": row.get::<_, Option<String>>(7)?,
+                "created_at": row.get::<_, String>(8)?,
+                "updated_at": row.get::<_, String>(9)?,
+                "patient_name": row.get::<_, Option<String>>(10)?,
             }))
         }))
         .filter_map(|r| r.ok())
@@ -768,7 +769,7 @@ async fn get_consultations_search(
         .unwrap_or(0);
 
     let mut stmt = try_db!(conn.prepare(
-        "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, \
+        "SELECT c.id, c.patient_id, c.doctor_id, c.appointment_id, c.diagnosis, c.icd10_code, \
          c.prescription, c.notes, c.created_at, c.updated_at, \
          p.last_name || ' ' || p.first_name AS patient_name \
          FROM consultation c \

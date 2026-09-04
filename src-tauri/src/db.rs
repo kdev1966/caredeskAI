@@ -395,6 +395,9 @@ pub fn init_db(db_path: &PathBuf) -> Connection {
         ").expect("Duration migration v0.7a failed");
     }
 
+    // v0.9 : code CIM-10 validé par le médecin sur la consultation
+    let _ = conn.execute("ALTER TABLE consultation ADD COLUMN icd10_code TEXT", []);
+
     // v0.8 : peupler l'index FTS5 des consultations pour les bases existantes.
     // 'rebuild' reconstruit l'index depuis la table de contenu ; sur une base neuve
     // (consultation vide) c'est un no-op.

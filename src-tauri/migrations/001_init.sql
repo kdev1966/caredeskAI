@@ -88,6 +88,10 @@ CREATE TABLE IF NOT EXISTS consultation (
     doctor_id INTEGER NOT NULL REFERENCES user(id),
     appointment_id INTEGER REFERENCES appointment(id),
     diagnosis TEXT,
+    -- Code CIM-10 validé par le médecin. Nullable et le restera : un
+    -- diagnostic n'a pas à être codé pour être valable, et coder de force
+    -- produirait des données fausses plutôt qu'absentes.
+    icd10_code TEXT,
     prescription TEXT,
     notes TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
