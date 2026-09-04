@@ -18,6 +18,8 @@ candle-transformers = "=0.11.0"
 # ATTENTION : les features par defaut de `tokenizers` tirent onig (liaison C)
 # et esaxx_fast (C++). Elles contrediraient l'engagement « Rust pur » du moteur
 # sans que rien ne le signale. `fancy-regex` est l'alternative en Rust.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
 # Decodage contraint. Versions alignees sur llguidance : toktrie_hf_tokenizers
 # construit l'environnement de jetons exact a partir du tokenizer HF.

@@ -11,15 +11,13 @@
 //!    pas en orphelin sur le poste.
 
 mod bench;
+mod protocol;
 mod constrain;
 mod eval;
 mod generate;
 mod model;
 
 use std::io::{self, BufRead, Write};
-
-/// Version du protocole. L'application refuse un moteur qu'elle ne reconnaît pas.
-const PROTOCOL_VERSION: u32 = 1;
 
 fn main() {
     // Mode diagnostic : lit l'en-tête d'un GGUF et sort. Ne charge aucun poids.
@@ -104,37 +102,153 @@ fn main() {
         std::process::exit(load_and_report(&args[2]));
     }
 
+    servir();
+}
+
+/// Boucle de service : une requête par ligne, un événement par ligne.
+///
+/// Sort sur EOF de stdin — si CareDesk meurt brutalement, le tube se ferme et le
+/// moteur ne survit pas en orphelin sur le poste.
+fn servir() {
+    use protocol::{lire_requete, Choix, Evenement, Requete, PROTOCOL_VERSION};
+
     let stdin = io::stdin();
     let mut stdout = io::stdout();
 
-    // Poignée de main : l'application lit cette ligne avant toute requête.
-    let _ = writeln!(
-        stdout,
-        r#"{{"ev":"hello","protocol":{},"engine":"caredesk-infer","version":"{}","avx":{},"f16c":{}}}"#,
-        PROTOCOL_VERSION,
-        env!("CARGO_PKG_VERSION"),
-        candle_core::utils::with_avx(),
-        candle_core::utils::with_f16c()
-    );
-    let _ = stdout.flush();
+    let emettre = |e: protocol::Evenement, out: &mut io::Stdout| {
+        let _ = writeln!(out, "{}", e.ligne());
+        let _ = out.flush();
+    };
 
-    // Boucle principale. `lines()` se termine sur EOF : c'est le chien de garde.
-    for line in stdin.lock().lines() {
-        let line = match line {
+    emettre(
+        Evenement::Hello {
+            protocol: PROTOCOL_VERSION,
+            engine: "caredesk-infer",
+            version: env!("CARGO_PKG_VERSION"),
+            avx: candle_core::utils::with_avx(),
+            f16c: candle_core::utils::with_f16c(),
+        },
+        &mut stdout,
+    );
+
+    let mut moteur: Option<generate::Generator> = None;
+
+    for ligne in stdin.lock().lines() {
+        let ligne = match ligne {
             Ok(l) => l,
-            Err(_) => break, // tube rompu — on sort
+            Err(_) => break, // tube rompu
         };
-        if line.trim().is_empty() {
+        if ligne.trim().is_empty() {
             continue;
         }
-        // Le traitement des requêtes arrive au jalon 0.3.
-        let _ = writeln!(
-            stdout,
-            r#"{{"ev":"error","code":"not_implemented","detail":"jalon 0.2 — squelette"}}"#
-        );
-        let _ = stdout.flush();
+
+        let requete = match lire_requete(&ligne) {
+            Ok(r) => r,
+            Err(detail) => {
+                // Une requête illisible est refusée, jamais ignorée : sans
+                // réponse, l'application attendrait indéfiniment.
+                emettre(
+                    Evenement::Error { id: String::new(), code: "requete_illisible", detail },
+                    &mut stdout,
+                );
+                continue;
+            }
+        };
+        let id = requete.id().to_string();
+
+        let evenement = match requete {
+            Requete::Ping { id } => Evenement::Pong { id },
+
+            Requete::Load { id, model, tokenizer, mem_budget_mb } => {
+                let chemin = std::path::PathBuf::from(&model);
+                // Le budget est verifie AVANT le chargement : refuser proprement
+                // vaut mieux que faire pagineer un poste de cabinet.
+                match model::inspect(&chemin) {
+                    Err(e) => Evenement::Error { id, code: "modele_illisible", detail: e.to_string() },
+                    Ok(info) => {
+                        let estime = info.estimated_rss_mb();
+                        match mem_budget_mb {
+                            Some(budget) if estime > budget => Evenement::Error {
+                                id,
+                                code: "budget_memoire_depasse",
+                                detail: format!(
+                                    "le modèle demande environ {estime} Mo, le budget est de {budget} Mo"
+                                ),
+                            },
+                            _ => {
+                                let debut = std::time::Instant::now();
+                                match generate::Generator::load(
+                                    &chemin,
+                                    std::path::Path::new(&tokenizer),
+                                ) {
+                                    Ok(g) => {
+                                        let architecture = g.info.architecture.clone();
+                                        moteur = Some(g);
+                                        Evenement::Ready {
+                                            id,
+                                            loaded_ms: debut.elapsed().as_millis() as u64,
+                                            architecture,
+                                            rss_estimate_mb: estime,
+                                        }
+                                    }
+                                    Err(e) => Evenement::Error {
+                                        id,
+                                        code: "chargement_impossible",
+                                        detail: e.to_string(),
+                                    },
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Requete::Rank { id, prompt, allowed } => match moteur.as_mut() {
+                None => Evenement::Error { id, code: "aucun_modele", detail: "charger un modèle d'abord".into() },
+                Some(g) => {
+                    let refs: Vec<&str> = allowed.iter().map(String::as_str).collect();
+                    let debut = std::time::Instant::now();
+                    match g.classer_candidats(&prompt, &refs) {
+                        Ok(classement) => Evenement::Ranked {
+                            id,
+                            choices: classement
+                                .into_iter()
+                                .map(|(value, score)| Choix { value, score })
+                                .collect(),
+                            ms: debut.elapsed().as_millis() as u64,
+                        },
+                        Err(e) => Evenement::Error { id, code: "classement_impossible", detail: e.to_string() },
+                    }
+                }
+            },
+
+            Requete::Generate { id, prompt, allowed, max_tokens } => match moteur.as_mut() {
+                None => Evenement::Error { id, code: "aucun_modele", detail: "charger un modèle d'abord".into() },
+                Some(g) => {
+                    let refs: Vec<&str> = allowed.iter().map(String::as_str).collect();
+                    let debut = std::time::Instant::now();
+                    match g.generate_constrained(&prompt, &refs, max_tokens.unwrap_or(24)) {
+                        Ok((texte, stats)) => Evenement::Done {
+                            id,
+                            text: texte.trim().to_string(),
+                            tokens: stats.generated_tokens,
+                            ms: debut.elapsed().as_millis() as u64,
+                        },
+                        Err(e) => Evenement::Error { id, code: "generation_impossible", detail: e.to_string() },
+                    }
+                }
+            },
+
+            Requete::Unload { id } => {
+                moteur = None;
+                Evenement::Unloaded { id }
+            }
+        };
+
+        let _ = id;
+        emettre(evenement, &mut stdout);
     }
-    // EOF atteint : le parent a fermé le tube ou s'est arrêté. On sort proprement.
+    // EOF : le parent a fermé le tube ou s'est arrêté. On sort proprement.
 }
 
 /// Lit l'en-tête d'un modèle et rend un compte rendu lisible.
@@ -327,14 +441,3 @@ fn rank_and_report(modele: &str, tokenizer: &str, question: &str, valeurs: &str)
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::PROTOCOL_VERSION;
-
-    #[test]
-    fn protocol_version_est_fixee() {
-        // Garde-fou : toute évolution du protocole doit être délibérée,
-        // et accompagnée de la mise à jour du superviseur côté application.
-        assert_eq!(PROTOCOL_VERSION, 1);
-    }
-}

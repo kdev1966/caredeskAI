@@ -7,6 +7,8 @@ pub mod consultation;
 #[cfg(feature = "pro")]
 pub mod document;
 #[cfg(feature = "pro")]
+pub mod ai;
+#[cfg(feature = "pro")]
 pub mod icd10;
 pub mod payment;
 pub mod cabinet;

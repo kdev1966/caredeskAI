@@ -1,4 +1,6 @@
 mod commands;
+#[cfg(feature = "pro")]
+mod infer_client;
 mod db;
 mod models;
 #[cfg(feature = "pro")]
@@ -45,6 +47,32 @@ pub fn run() {
                     }
                 }
             }
+            // Le superviseur du moteur d'inference. Il n'engendre rien au
+            // demarrage : le processus n'existe qu'a la premiere demande, et
+            // s'eteint apres inactivite. Au repos, le cout est nul.
+            #[cfg(feature = "pro")]
+            {
+                let binaire = app
+                    .path()
+                    .resource_dir()
+                    .map(|d| d.join("caredesk-infer"))
+                    .unwrap_or_else(|_| std::path::PathBuf::from("caredesk-infer"));
+                app.manage(infer_client::Superviseur::new(binaire));
+
+                // Faucheur d'inactivite. Sans lui, un moteur charge pour une
+                // seule proposition resterait resident toute la journee — et
+                // c'est precisement ce que l'architecture en sidecar promet
+                // d'eviter : au repos, le cout memoire doit etre nul.
+                let veilleur = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                    let s = veilleur.state::<infer_client::Superviseur>();
+                    if s.eteindre_si_inactif() {
+                        log::info!("moteur d'inférence éteint pour inactivité");
+                    }
+                });
+            }
+
             app.manage(SessionStore::new());
 
             #[cfg(feature = "pro")]
@@ -163,6 +191,11 @@ pub fn run() {
                     commands::consultation::get_patient_consultations,
                     commands::consultation::list_doctor_consultations,
                     commands::consultation::search_consultations,
+                    // IA (Pro)
+                    commands::ai::get_ai_status,
+                    commands::ai::rearm_ai,
+                    commands::ai::stop_ai,
+                    commands::ai::suggest_icd10,
                     // CIM-10 (Pro)
                     commands::icd10::search_icd10,
                     commands::icd10::get_icd10_status,

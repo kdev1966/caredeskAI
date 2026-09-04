@@ -125,13 +125,13 @@ Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
 
 *Ne commence qu'après un verdict positif en 0.7.*
 
-- [ ] **B.1** Protocole JSON-Lines sur stdin/stdout (`load`, `generate`, `cancel`, événements)
+- [x] **B.1** Protocole JSON-Lines sur stdin/stdout (`load`, `generate`, `cancel`, événements)
       *Impératif :* tubes anonymes, **jamais de socket TCP même local**
 - [ ] **B.2** Superviseur côté application (`infer_client.rs`)
   - [ ] **B.2.1** Engendrer et dialoguer via `tauri_plugin_shell::ShellExt`
   - [ ] **B.2.2** Chien de garde : le moteur sort sur EOF de stdin si le parent meurt
-  - [ ] **B.2.3** Disjoncteur : trois sorties anormales → arrêt des redémarrages + état visible
-  - [ ] **B.2.4** Extinction sur inactivité, avec fenêtre configurable
+  - [x] **B.2.3** Disjoncteur : trois sorties anormales → arrêt des redémarrages + état visible
+  - [x] **B.2.4** Extinction sur inactivité, avec fenêtre configurable
   - [ ] **B.2.5** Plafond mémoire OS (objet de travail Windows)
   - [ ] **B.2.6** Priorité d'ordonnancement basse
 - [ ] **B.3** Empaquetage : `externalBin`, nommage par triplet cible, script de compilation croisée
