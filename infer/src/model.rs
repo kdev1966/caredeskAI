@@ -76,6 +76,13 @@ pub struct ModelInfo {
     /// Taille du vocabulaire, déduite de la liste de jetons de l'en-tête.
     /// Vaut 0 si l'en-tête ne la déclare pas.
     pub vocab_size: u64,
+    /// Jeton de fin de séquence déclaré par le modèle. La boucle de génération
+    /// s'arrête dessus ; sans lui elle irait jusqu'à la limite de jetons.
+    pub eos_token_id: Option<u32>,
+    /// Gabarit de conversation embarqué dans le GGUF. On ne l'interprète pas —
+    /// cela demanderait un moteur de gabarits — mais on s'en sert pour vérifier
+    /// que le formatage écrit à la main correspond à ce que le modèle attend.
+    pub chat_template: Option<String>,
 }
 
 impl ModelInfo {
@@ -149,6 +156,17 @@ fn read_metadata(content: &gguf_file::Content, path: &Path) -> Result<ModelInfo>
         .map(|v| v.len() as u64)
         .unwrap_or(0);
 
+    let eos_token_id = content
+        .metadata
+        .get("tokenizer.ggml.eos_token_id")
+        .and_then(|v| v.to_u32().ok());
+
+    let chat_template = content
+        .metadata
+        .get("tokenizer.chat_template")
+        .and_then(|v| v.to_string().ok())
+        .map(|s| s.to_owned());
+
     let file_size_mb = std::fs::metadata(path)?.len() / (1024 * 1024);
 
     Ok(ModelInfo {
@@ -159,6 +177,8 @@ fn read_metadata(content: &gguf_file::Content, path: &Path) -> Result<ModelInfo>
         block_count,
         embedding_length,
         vocab_size,
+        eos_token_id,
+        chat_template,
     })
 }
 
@@ -232,6 +252,8 @@ mod tests {
             block_count: 28,
             embedding_length: 2048,
             vocab_size: 151_936,
+            eos_token_id: Some(151_645),
+            chat_template: None,
         };
         // Le garde-fou doit toujours majorer, jamais minorer.
         assert!(info.estimated_rss_mb() > info.file_size_mb);
@@ -247,6 +269,8 @@ mod tests {
             block_count: 4,
             embedding_length: 512,
             vocab_size: 0, // en-tête muet sur le vocabulaire
+            eos_token_id: None,
+            chat_template: None,
         };
         // 100 (fichier) + 256 (forfait, vocabulaire inconnu) + 50 (transitoires)
         assert_eq!(info.estimated_rss_mb(), 406);

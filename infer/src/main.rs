@@ -10,6 +10,7 @@
 //!    Si CareDesk meurt brutalement, le tube se ferme et le moteur ne survit
 //!    pas en orphelin sur le poste.
 
+mod generate;
 mod model;
 
 use std::io::{self, BufRead, Write};
@@ -45,6 +46,29 @@ fn main() {
             }
         }
     }
+    // Mode conversation : une invite, une reponse, et les chiffres qui comptent.
+    //   caredesk-infer --chat <modele.gguf> <tokenizer.json> "<question>"
+    if args.len() == 5 && args[1] == "--chat" {
+        std::process::exit(chat_and_report(&args[2], &args[3], &args[4]));
+    }
+    if args.len() == 3 && args[1] == "--template" {
+        match model::inspect(std::path::Path::new(&args[2])) {
+            Ok(info) => match info.chat_template {
+                Some(t) => {
+                    println!("{t}");
+                    std::process::exit(0);
+                }
+                None => {
+                    eprintln!("aucun gabarit de conversation dans ce GGUF");
+                    std::process::exit(1);
+                }
+            },
+            Err(e) => {
+                eprintln!("échec : {e}");
+                std::process::exit(1);
+            }
+        }
+    }
     if args.len() == 3 && args[1] == "--load" {
         std::process::exit(load_and_report(&args[2]));
     }
@@ -55,9 +79,11 @@ fn main() {
     // Poignée de main : l'application lit cette ligne avant toute requête.
     let _ = writeln!(
         stdout,
-        r#"{{"ev":"hello","protocol":{},"engine":"caredesk-infer","version":"{}"}}"#,
+        r#"{{"ev":"hello","protocol":{},"engine":"caredesk-infer","version":"{}","avx":{},"f16c":{}}}"#,
         PROTOCOL_VERSION,
-        env!("CARGO_PKG_VERSION")
+        env!("CARGO_PKG_VERSION"),
+        candle_core::utils::with_avx(),
+        candle_core::utils::with_f16c()
     );
     let _ = stdout.flush();
 
@@ -91,6 +117,8 @@ fn inspect_and_report(path: &str) -> i32 {
             println!("couches           {}", info.block_count);
             println!("dim. embedding    {}", info.embedding_length);
             println!("vocabulaire       {} jetons", info.vocab_size);
+            println!("jeton de fin      {}", info.eos_token_id.map(|i| i.to_string()).unwrap_or_else(|| "non declare".into()));
+            println!("gabarit embarque  {}", if info.chat_template.is_some() { "oui" } else { "non" });
             println!("contexte natif    {} jetons", info.context_length);
             println!("mémoire estimée   {} Mo (garde-fou, pas une mesure)", info.estimated_rss_mb());
             0
@@ -130,6 +158,63 @@ fn load_and_report(path: &str) -> i32 {
         }
         Err(e) => {
             eprintln!("échec : {e}");
+            1
+        }
+    }
+}
+
+/// Une invite, une réponse, et les mesures du jalon 0.6.
+fn chat_and_report(modele: &str, tokenizer: &str, question: &str) -> i32 {
+    let debut_chargement = std::time::Instant::now();
+    let mut moteur = match generate::Generator::load(
+        std::path::Path::new(modele),
+        std::path::Path::new(tokenizer),
+    ) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("échec du chargement : {e}");
+            return 1;
+        }
+    };
+    let chargement = debut_chargement.elapsed();
+
+    // Le formatage de l'invite doit correspondre au gabarit du modèle.
+    if let Err(e) = generate::verifier_gabarit(&moteur.info) {
+        eprintln!("avertissement — gabarit : {e}");
+    }
+
+    let invite = generate::chat_prompt(
+        Some("Tu es l'assistant d'un cabinet médical en Tunisie. Réponds en français, brièvement."),
+        question,
+    );
+
+    match moteur.generate(&invite, 128, None) {
+        Ok((texte, stats)) => {
+            println!("── réponse ──────────────────────────────");
+            println!("{}", texte.trim());
+                    println!("── mesures ──────────────────────────────");
+            // Les noyaux quantifies de candle sont gates derriere target_feature.
+            // Compile sans drapeau, le binaire retombe sur un chemin scalaire.
+            println!(
+                "noyaux            avx={} f16c={} neon={}",
+                candle_core::utils::with_avx(),
+                candle_core::utils::with_f16c(),
+                candle_core::utils::with_neon()
+            );
+            println!("chargement        {:.2} s", chargement.as_secs_f64());
+            println!("jetons d'invite   {}", stats.prompt_tokens);
+            println!(
+                "traitement invite {:.2} s  ({:.1} jetons/s)",
+                stats.prefill.as_secs_f64(),
+                stats.prompt_tokens as f64 / stats.prefill.as_secs_f64().max(1e-9)
+            );
+            println!("jetons produits   {}", stats.generated_tokens);
+            println!("génération        {:.2} s", stats.decode.as_secs_f64());
+            println!("DÉBIT             {:.2} jetons/s", stats.tokens_per_second());
+            0
+        }
+        Err(e) => {
+            eprintln!("échec de la génération : {e}");
             1
         }
     }

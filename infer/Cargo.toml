@@ -15,4 +15,8 @@ path = "src/main.rs"
 # Toute evolution doit etre deliberee et couverte par les tests.
 candle-core = "=0.11.0"
 candle-transformers = "=0.11.0"
+# ATTENTION : les features par defaut de `tokenizers` tirent onig (liaison C)
+# et esaxx_fast (C++). Elles contrediraient l'engagement « Rust pur » du moteur
+# sans que rien ne le signale. `fancy-regex` est l'alternative en Rust.
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
 # llguidance (decodage contraint) arrive au jalon 0.5.
