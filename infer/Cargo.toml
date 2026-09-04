@@ -1,0 +1,25 @@
+[package]
+name = "caredesk-infer"
+version = "0.1.0"
+description = "CareDesk — moteur d'inférence local (sidecar)"
+edition = "2021"
+# llguidance exige 1.87. Cette contrainte reste confinée à ce paquet.
+rust-version = "1.87"
+
+[[bin]]
+name = "caredesk-infer"
+path = "src/main.rs"
+
+[dependencies]
+# Versions epinglees a l'exacte : candle est en 0.x, les montees cassent.
+# Toute evolution doit etre deliberee et couverte par les tests.
+candle-core = "=0.11.0"
+candle-transformers = "=0.11.0"
+# ATTENTION : les features par defaut de `tokenizers` tirent onig (liaison C)
+# et esaxx_fast (C++). Elles contrediraient l'engagement « Rust pur » du moteur
+# sans que rien ne le signale. `fancy-regex` est l'alternative en Rust.
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
+# Decodage contraint. Versions alignees sur llguidance : toktrie_hf_tokenizers
+# construit l'environnement de jetons exact a partir du tokenizer HF.
+llguidance = "=1.8.0"
+toktrie_hf_tokenizers = "=1.8.0"

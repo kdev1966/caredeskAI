@@ -1,0 +1,11 @@
+# Espace de travail à deux membres.
+#
+#   caredesk        l'application Tauri — rust-version 1.77.2, inchangée
+#   caredesk-infer  le moteur d'inférence en sidecar — rust-version 1.87
+#
+# La séparation est délibérée : la version minimale de Rust exigée par les
+# dépendances d'inférence (llguidance ≥ 1.87) ne doit PAS remonter sur
+# l'application. `cargo build -p caredesk` ne compile pas le moteur.
+[workspace]
+resolver = "2"
+members = ["src-tauri", "infer"]
