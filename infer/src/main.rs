@@ -10,12 +10,45 @@
 //!    Si CareDesk meurt brutalement, le tube se ferme et le moteur ne survit
 //!    pas en orphelin sur le poste.
 
+mod model;
+
 use std::io::{self, BufRead, Write};
 
 /// Version du protocole. L'application refuse un moteur qu'elle ne reconnaît pas.
 const PROTOCOL_VERSION: u32 = 1;
 
 fn main() {
+    // Mode diagnostic : lit l'en-tête d'un GGUF et sort. Ne charge aucun poids.
+    //   caredesk-infer --inspect models/Luth-1.7B-Instruct-Q8_0.gguf
+    //
+    // Le protocole complet arrive au jalon B.1 ; en attendant, cette entrée
+    // permet de valider le chargement sans préjuger de la forme des requêtes.
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() == 3 && args[1] == "--inspect" {
+        std::process::exit(inspect_and_report(&args[2]));
+    }
+    // Mode chargement : engage réellement les poids et chronomètre l'opération.
+    // Première brique du banc de mesure du jalon 0.6 — le temps de chargement à
+    // froid décide la fenêtre d'inactivité du superviseur.
+    //   caredesk-infer --load models/Luth-1.7B-Instruct-Q8_0.gguf
+    if args.len() == 3 && args[1] == "--keys" {
+        match model::metadata_keys(std::path::Path::new(&args[2])) {
+            Ok(keys) => {
+                for k in keys {
+                    println!("{k}");
+                }
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("échec : {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    if args.len() == 3 && args[1] == "--load" {
+        std::process::exit(load_and_report(&args[2]));
+    }
+
     let stdin = io::stdin();
     let mut stdout = io::stdout();
 
@@ -45,6 +78,61 @@ fn main() {
         let _ = stdout.flush();
     }
     // EOF atteint : le parent a fermé le tube ou s'est arrêté. On sort proprement.
+}
+
+/// Lit l'en-tête d'un modèle et rend un compte rendu lisible.
+/// Rend 0 en cas de succès, 1 sinon — pour être utilisable depuis un script.
+fn inspect_and_report(path: &str) -> i32 {
+    match model::inspect(std::path::Path::new(path)) {
+        Ok(info) => {
+            println!("architecture      {}", info.architecture);
+            println!("tenseurs          {}", info.tensor_count);
+            println!("taille fichier    {} Mo", info.file_size_mb);
+            println!("couches           {}", info.block_count);
+            println!("dim. embedding    {}", info.embedding_length);
+            println!("vocabulaire       {} jetons", info.vocab_size);
+            println!("contexte natif    {} jetons", info.context_length);
+            println!("mémoire estimée   {} Mo (garde-fou, pas une mesure)", info.estimated_rss_mb());
+            0
+        }
+        Err(e) => {
+            eprintln!("échec : {e}");
+            1
+        }
+    }
+}
+
+/// Charge les poids en mémoire et rend compte du temps écoulé.
+///
+/// Pour la mémoire résidente, mesurer depuis l'extérieur — le moteur n'embarque
+/// pas de dépendance pour s'ausculter lui-même :
+///   /usr/bin/time -l caredesk-infer --load <modele>
+fn load_and_report(path: &str) -> i32 {
+    let path = std::path::Path::new(path);
+    let device = candle_core::Device::Cpu;
+
+    let debut = std::time::Instant::now();
+    match model::load(path, &device) {
+        Ok((_weights, info)) => {
+            let ecoule = debut.elapsed();
+            println!("architecture      {}", info.architecture);
+            println!("tenseurs          {}", info.tensor_count);
+            println!("taille fichier    {} Mo", info.file_size_mb);
+            println!(
+                "chargement froid  {:.2} s",
+                ecoule.as_secs_f64()
+            );
+            println!(
+                "debit lecture     {:.0} Mo/s",
+                info.file_size_mb as f64 / ecoule.as_secs_f64()
+            );
+            0
+        }
+        Err(e) => {
+            eprintln!("échec : {e}");
+            1
+        }
+    }
 }
 
 #[cfg(test)]

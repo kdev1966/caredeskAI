@@ -11,5 +11,8 @@ name = "caredesk-infer"
 path = "src/main.rs"
 
 [dependencies]
-# Volontairement vide au jalon 0.2 : candle, llguidance et tokenizers
-# arrivent en 0.3 et 0.5, une fois le squelette validé.
+# Versions epinglees a l'exacte : candle est en 0.x, les montees cassent.
+# Toute evolution doit etre deliberee et couverte par les tests.
+candle-core = "=0.11.0"
+candle-transformers = "=0.11.0"
+# llguidance (decodage contraint) arrive au jalon 0.5.

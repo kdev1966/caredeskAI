@@ -20,6 +20,9 @@ src-tauri/target/
 # Local development only
 prompts/
 
+# Poids de modeles GGUF (plusieurs Go, jamais dans git)
+/models/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
