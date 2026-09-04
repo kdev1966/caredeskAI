@@ -408,7 +408,17 @@ impl Generator {
         // La passe coûteuse, payée une fois pour tous les candidats.
         let entree = Tensor::new(ids.as_slice(), &self.device)?.unsqueeze(0)?;
         let logits_initiaux = self.model.forward(&entree, 0)?.squeeze(0)?;
-        let etat = self.model.clone();
+
+        // Le clone d'état n'est payé que si au moins un candidat fait plusieurs
+        // jetons. Sur une énumération de codes courts, il ne l'est jamais.
+        let besoin_de_brancher = valeurs.iter().any(|v| {
+            self.tokenizer
+                .encode(*v, false)
+                .map(|e| e.get_ids().len() > 1)
+                .unwrap_or(true)
+        });
+        // Aucun candidat multi-jetons : on évite les 0,7 s et les gigaoctets.
+        let etat = besoin_de_brancher.then(|| self.model.clone());
 
         let mut scores = Vec::with_capacity(valeurs.len());
         for valeur in valeurs {
@@ -421,7 +431,25 @@ impl Generator {
                 continue;
             }
 
-            let mut modele = etat.clone();
+            // Un candidat d'un seul jeton se lit directement dans les logits de
+            // la passe d'invite : aucun clone, donc 0,7 s économisée. Beaucoup de
+            // codes CIM-10 courts — « I10 », « R05 », « J00 » — sont dans ce cas.
+            if jetons.len() == 1 {
+                let score = log_vraisemblance(&logits_initiaux, jetons[0])?;
+                scores.push((valeur.to_string(), score));
+                continue;
+            }
+
+            // Au-delà, il faut brancher : chaque candidat poursuit sa propre
+            // suite de jetons. Le clone est ici incompressible — et coûteux.
+            let Some(base) = &etat else {
+                // Impossible : `besoin_de_brancher` est vrai dès qu'un candidat
+                // fait plus d'un jeton, et nous en tenons un.
+                return Err(Error::Tokenizer(
+                    "état de branchement absent alors qu'un candidat l'exige".into(),
+                ));
+            };
+            let mut modele = base.clone();
             let mut logits = logits_initiaux.clone();
             let mut cumul = 0f64;
 
