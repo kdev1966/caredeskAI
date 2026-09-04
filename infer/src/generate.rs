@@ -5,6 +5,7 @@
 //! confronte notre formatage à celui que le GGUF déclare, pour que l'écart se
 //! voie au test plutôt qu'en production.
 
+use crate::constrain::{self, Contraintes};
 use crate::model::{self, ModelInfo};
 use candle_core::{Device, Tensor};
 use candle_transformers::generation::LogitsProcessor;
@@ -18,6 +19,7 @@ pub enum Error {
     Model(model::Error),
     Candle(candle_core::Error),
     Tokenizer(String),
+    Contrainte(constrain::Error),
 }
 
 impl std::fmt::Display for Error {
@@ -26,6 +28,7 @@ impl std::fmt::Display for Error {
             Error::Model(e) => write!(f, "{e}"),
             Error::Candle(e) => write!(f, "calcul : {e}"),
             Error::Tokenizer(e) => write!(f, "tokenisation : {e}"),
+            Error::Contrainte(e) => write!(f, "{e}"),
         }
     }
 }
@@ -33,6 +36,11 @@ impl std::error::Error for Error {}
 impl From<model::Error> for Error {
     fn from(e: model::Error) -> Self {
         Error::Model(e)
+    }
+}
+impl From<constrain::Error> for Error {
+    fn from(e: constrain::Error) -> Self {
+        Error::Contrainte(e)
     }
 }
 impl From<candle_core::Error> for Error {
@@ -109,15 +117,18 @@ pub struct Generator {
     /// `<|im_end|>` résolu par le tokenizer : selon les conversions, les deux ne
     /// coïncident pas toujours, et rater l'arrêt coûte une génération entière.
     eos_ids: Vec<u32>,
+    /// Fabrique de parseurs, construite une fois : l'arbre de jetons est coûteux
+    /// à bâtir, la grammaire ne l'est pas.
+    contraintes: Contraintes,
     pub info: ModelInfo,
 }
 
 impl Generator {
-    pub fn load(modele: &Path, tokenizer: &Path) -> Result<Self> {
+    pub fn load(modele: &Path, tokenizer_path: &Path) -> Result<Self> {
         let device = Device::Cpu;
         let (model, info) = model::load(modele, &device)?;
         let tokenizer =
-            Tokenizer::from_file(tokenizer).map_err(|e| Error::Tokenizer(e.to_string()))?;
+            Tokenizer::from_file(tokenizer_path).map_err(|e| Error::Tokenizer(e.to_string()))?;
 
         let mut eos_ids = Vec::new();
         if let Some(id) = info.eos_token_id {
@@ -129,11 +140,18 @@ impl Generator {
             }
         }
 
+        let contraintes = Contraintes::new(
+            tokenizer_path,
+            info.vocab_size as usize,
+            info.eos_token_id,
+        )?;
+
         Ok(Self {
             model,
             tokenizer,
             device,
             eos_ids,
+            contraintes,
             info,
         })
     }
@@ -200,6 +218,75 @@ impl Generator {
             },
         ))
     }
+
+    /// Génère en n'autorisant **que** les valeurs d'une énumération fermée.
+    ///
+    /// C'est la forme dont le codage CIM-10 a besoin : le modèle ne choisit pas
+    /// ses mots, il choisit une entrée dans une liste que nous contrôlons. Une
+    /// valeur hors liste n'est pas filtrée après coup — elle est inatteignable.
+    pub fn generate_constrained(
+        &mut self,
+        prompt: &str,
+        valeurs: &[&str],
+        max_tokens: usize,
+    ) -> Result<(String, Stats)> {
+        self.model.clear_kv_cache();
+        let mut session = self.contraintes.enumeration(valeurs)?;
+
+        let encodage = self
+            .tokenizer
+            .encode(prompt, true)
+            .map_err(|e| Error::Tokenizer(e.to_string()))?;
+        let mut ids: Vec<u32> = encodage.get_ids().to_vec();
+        let prompt_tokens = ids.len();
+
+        // Décodage déterministe : la contrainte fait le travail, le hasard n'a
+        // rien à apporter et nuirait à la reproductibilité.
+        let mut processeur = LogitsProcessor::new(42, None, None);
+        let mut produits: Vec<u32> = Vec::new();
+
+        let debut_prefill = Instant::now();
+        let entree = Tensor::new(ids.as_slice(), &self.device)?.unsqueeze(0)?;
+        let mut logits = self.model.forward(&entree, 0)?.squeeze(0)?;
+        let prefill = debut_prefill.elapsed();
+
+        let debut_decode = Instant::now();
+        for _ in 0..max_tokens {
+            // Le masque est appliqué aux logits, pas via sample_f — voir la
+            // note du module `constrain`.
+            let contraints = session.masquer(&logits, &self.device)?;
+            let jeton = processeur.sample(&contraints)?;
+
+            if self.eos_ids.contains(&jeton) {
+                break;
+            }
+            produits.push(jeton);
+            ids.push(jeton);
+            session.consommer(jeton)?;
+            if session.termine() {
+                break;
+            }
+
+            let entree = Tensor::new(&[jeton], &self.device)?.unsqueeze(0)?;
+            logits = self.model.forward(&entree, ids.len() - 1)?.squeeze(0)?;
+        }
+        let decode = debut_decode.elapsed();
+
+        let texte = self
+            .tokenizer
+            .decode(&produits, true)
+            .map_err(|e| Error::Tokenizer(e.to_string()))?;
+
+        Ok((
+            texte,
+            Stats {
+                prompt_tokens,
+                generated_tokens: produits.len(),
+                prefill,
+                decode,
+            },
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -245,6 +332,48 @@ mod tests {
             decode: Duration::from_secs(2),
         };
         assert!((s.tokens_per_second() - 10.0).abs() < 1e-9);
+    }
+
+    fn modeles_de_dev() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent()?;
+        let m = base.join("models").join("Luth-1.7B-Instruct-Q8_0.gguf");
+        let t = base.join("models").join("Luth-1.7B-Instruct-tokenizer.json");
+        (m.exists() && t.exists()).then_some((m, t))
+    }
+
+    /// **La propriété qui justifie toute l'architecture.**
+    ///
+    /// On pose une question dont la bonne réponse n'est dans aucune des valeurs
+    /// autorisées. Le modèle *voudrait* répondre autre chose ; il ne le peut pas.
+    /// La sortie reste dans la liste, non parce qu'on l'a filtrée après coup,
+    /// mais parce qu'aucun autre jeton n'était atteignable au tirage.
+    ///
+    /// Le corollaire est tout aussi important et doit rester visible : la
+    /// contrainte garantit la **forme**, jamais la **justesse**. C'est pourquoi
+    /// toute sortie reste une proposition validée par le médecin.
+    #[test]
+    fn la_contrainte_tient_meme_quand_la_bonne_reponse_est_absente() {
+        let Some((m, t)) = modeles_de_dev() else {
+            eprintln!("modèle de développement absent — test ignoré");
+            return;
+        };
+        let mut moteur = Generator::load(&m, &t).expect("chargement");
+        let valeurs = ["angine bactérienne", "rhinite allergique", "sinusite chronique"];
+        let invite = chat_prompt(None, "Quelle est la capitale de la Tunisie ?");
+
+        let (texte, _) = moteur
+            .generate_constrained(&invite, &valeurs, 32)
+            .expect("génération contrainte");
+
+        let reponse = texte.trim();
+        assert!(
+            valeurs.contains(&reponse),
+            "la contrainte a fui : « {reponse} » n'est pas dans la liste"
+        );
+        assert!(
+            !reponse.to_lowercase().contains("tunis"),
+            "le modèle a produit la vraie réponse malgré la contrainte : {reponse}"
+        );
     }
 
     #[test]

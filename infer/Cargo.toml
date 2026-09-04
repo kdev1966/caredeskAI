@@ -19,4 +19,7 @@ candle-transformers = "=0.11.0"
 # et esaxx_fast (C++). Elles contrediraient l'engagement « Rust pur » du moteur
 # sans que rien ne le signale. `fancy-regex` est l'alternative en Rust.
 tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
-# llguidance (decodage contraint) arrive au jalon 0.5.
+# Decodage contraint. Versions alignees sur llguidance : toktrie_hf_tokenizers
+# construit l'environnement de jetons exact a partir du tokenizer HF.
+llguidance = "=1.8.0"
+toktrie_hf_tokenizers = "=1.8.0"

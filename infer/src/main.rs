@@ -10,6 +10,7 @@
 //!    Si CareDesk meurt brutalement, le tube se ferme et le moteur ne survit
 //!    pas en orphelin sur le poste.
 
+mod constrain;
 mod generate;
 mod model;
 
@@ -50,6 +51,12 @@ fn main() {
     //   caredesk-infer --chat <modele.gguf> <tokenizer.json> "<question>"
     if args.len() == 5 && args[1] == "--chat" {
         std::process::exit(chat_and_report(&args[2], &args[3], &args[4]));
+    }
+    // Mode selection contrainte : le modele ne peut repondre QUE par l'une des
+    // valeurs fournies. C'est la forme du codage CIM-10.
+    //   caredesk-infer --pick <modele> <tokenizer> "<question>" "val1|val2|val3"
+    if args.len() == 6 && args[1] == "--pick" {
+        std::process::exit(pick_and_report(&args[2], &args[3], &args[4], &args[5]));
     }
     if args.len() == 3 && args[1] == "--template" {
         match model::inspect(std::path::Path::new(&args[2])) {
@@ -215,6 +222,51 @@ fn chat_and_report(modele: &str, tokenizer: &str, question: &str) -> i32 {
         }
         Err(e) => {
             eprintln!("échec de la génération : {e}");
+            1
+        }
+    }
+}
+
+/// Selection contrainte a une enumeration fermee.
+fn pick_and_report(modele: &str, tokenizer: &str, question: &str, valeurs: &str) -> i32 {
+    let choix: Vec<&str> = valeurs.split('|').map(|s| s.trim()).collect();
+
+    let mut moteur = match generate::Generator::load(
+        std::path::Path::new(modele),
+        std::path::Path::new(tokenizer),
+    ) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("échec du chargement : {e}");
+            return 1;
+        }
+    };
+
+    let invite = generate::chat_prompt(
+        Some("Tu es l'assistant d'un cabinet médical. Réponds par une seule valeur, sans phrase."),
+        question,
+    );
+
+    match moteur.generate_constrained(&invite, &choix, 32) {
+        Ok((texte, stats)) => {
+            let reponse = texte.trim();
+            println!("── sélection ────────────────────────────");
+            println!("valeurs autorisées {}", choix.join(", "));
+            println!("réponse            {reponse}");
+            // La garantie du décodage contraint : la sortie EST dans la liste.
+            let dans_la_liste = choix.contains(&reponse);
+            println!(
+                "dans la liste      {}",
+                if dans_la_liste { "oui" } else { "NON — anomalie" }
+            );
+            println!("── mesures ──────────────────────────────");
+            println!("jetons produits   {}", stats.generated_tokens);
+            println!("génération        {:.2} s", stats.decode.as_secs_f64());
+            println!("DÉBIT             {:.2} jetons/s", stats.tokens_per_second());
+            if dans_la_liste { 0 } else { 2 }
+        }
+        Err(e) => {
+            eprintln!("échec : {e}");
             1
         }
     }
