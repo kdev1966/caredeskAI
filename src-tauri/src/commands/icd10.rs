@@ -178,7 +178,50 @@ pub fn search_icd10(
 /// de l'invite est le goulot mesuré au banc 0.6 : environ 21 jetons/s, soit à peu
 /// près une demi-seconde par candidat. Seule la tâche **C.3**, avec de vrais
 /// diagnostics, peut trancher entre justesse et latence.
-const CANDIDATS_PAR_DEFAUT: i64 = 10;
+const CANDIDATS_PAR_DEFAUT: i64 = 5;
+
+/// Abrège les libellés **sans jamais rendre deux candidats confondables**.
+///
+/// Les libellés officiels portent des qualificatifs qui n'aident pas à choisir :
+/// « Amygdalite aiguë, sans précision » se distingue de ses voisines par
+/// « Amygdalite aiguë », pas par « sans précision ». Les couper allège l'invite,
+/// et l'invite est le goulot mesuré.
+///
+/// **Mais abréger une nomenclature médicale peut en changer le sens.** La règle
+/// est donc conditionnelle : on propose la forme courte, puis on vérifie qu'elle
+/// reste **unique dans l'ensemble soumis**. Les libellés qui deviendraient
+/// identiques à un autre reprennent leur forme complète — eux seuls.
+///
+/// L'ensemble soumis est le seul cadre qui compte : le modèle ne choisit
+/// qu'entre ces candidats-là. Deux libellés qui se confondraient ailleurs dans
+/// la CIM-10 mais pas ici ne posent aucun problème.
+pub fn abreger_libelles(candidats: &[Icd10Entry]) -> Vec<String> {
+    let courts: Vec<String> = candidats
+        .iter()
+        .map(|c| {
+            let court = c.libelle.split(',').next().unwrap_or(&c.libelle).trim();
+            if court.is_empty() {
+                c.libelle.clone()
+            } else {
+                court.to_string()
+            }
+        })
+        .collect();
+
+    // Une forme courte n'est retenue que si elle n'est portée qu'une fois.
+    courts
+        .iter()
+        .enumerate()
+        .map(|(i, court)| {
+            let unique = courts.iter().filter(|autre| *autre == court).count() == 1;
+            if unique {
+                court.clone()
+            } else {
+                candidats[i].libelle.clone()
+            }
+        })
+        .collect()
+}
 
 /// Ce qu'il faut soumettre au moteur pour obtenir une proposition de code.
 ///
@@ -231,9 +274,10 @@ pub fn composer(candidates: Vec<Icd10Entry>, diagnostic: &str) -> CodingRequest 
         };
     }
 
+    let libelles = abreger_libelles(&candidates);
     let mut prompt = String::from("Codes disponibles :\n");
-    for c in &candidates {
-        prompt.push_str(&format!("{} {}\n", c.code, c.libelle));
+    for (c, libelle) in candidates.iter().zip(&libelles) {
+        prompt.push_str(&format!("{} {}\n", c.code, libelle));
     }
     prompt.push_str(&format!(
         "\nDiagnostic du médecin : {}\nQuel code ?",
@@ -558,6 +602,50 @@ mod tests {
             "invite sans libellé — le modèle choisirait au hasard : {}",
             r.prompt
         );
+    }
+
+    #[test]
+    fn abreger_retire_les_qualificatifs_inutiles() {
+        let c = entrees(&[
+            ("J03.9", "Amygdalite aiguë, sans précision"),
+            ("I10", "Hypertension essentielle (primitive)"),
+        ]);
+        assert_eq!(
+            abreger_libelles(&c),
+            vec!["Amygdalite aiguë", "Hypertension essentielle (primitive)"]
+        );
+    }
+
+    /// **Le garde-fou qui rend l'abréviation acceptable.**
+    ///
+    /// Deux libellés dont les formes courtes se confondraient rendraient le
+    /// choix du modèle arbitraire — et personne ne s'en apercevrait, puisque la
+    /// réponse resterait dans la liste.
+    #[test]
+    fn abreger_ne_confond_jamais_deux_candidats() {
+        let c = entrees(&[
+            ("J03.0", "Amygdalite aiguë, à streptocoques"),
+            ("J03.8", "Amygdalite aiguë, due à d'autres micro-organismes"),
+            ("R50.9", "Fièvre, sans précision"),
+        ]);
+        let l = abreger_libelles(&c);
+        // Les deux amygdalites reprennent leur forme complète, elles seules.
+        assert_eq!(l[0], "Amygdalite aiguë, à streptocoques");
+        assert_eq!(l[1], "Amygdalite aiguë, due à d'autres micro-organismes");
+        // La troisième, sans homonyme, garde sa forme courte.
+        assert_eq!(l[2], "Fièvre");
+        assert_eq!(l.len(), 3);
+        // Et l'ensemble reste discriminant.
+        let mut tries = l.clone();
+        tries.sort();
+        tries.dedup();
+        assert_eq!(tries.len(), 3, "deux candidats sont devenus indiscernables");
+    }
+
+    #[test]
+    fn abreger_ne_produit_jamais_un_libelle_vide() {
+        let c = entrees(&[("X00", ", sans précision")]);
+        assert_eq!(abreger_libelles(&c), vec![", sans précision"]);
     }
 
     #[test]

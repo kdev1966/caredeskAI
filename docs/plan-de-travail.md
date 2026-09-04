@@ -391,8 +391,23 @@ deviendra peut-être superflu » — **est infirmé**. Le pré-filtrage rend l'a
 (14 000 codes ne tiennent dans aucune invite), il ne la rend pas *rapide*. Et les candidats changeant
 d'un patient à l'autre, le catalogue n'est plus un préfixe fixe.
 
+### Invite raccourcie — mesuré
+
+Deux leviers appliqués ensemble : cinq candidats au lieu de vingt, et abréviation conditionnelle des
+libellés.
+
+| Invite | Réponse | Total (chargement compris) |
+|---|---|---|
+| 20 candidats, libellés officiels | `J03.0` | 22,47 s |
+| **5 candidats, libellés abrégés** | `J03.0` | **12,69 s** |
+
+**1,8× plus rapide de bout en bout, justesse conservée.** L'abréviation ne coupe un libellé que si la
+forme courte **reste unique dans l'ensemble soumis** ; sinon les libellés concernés reprennent leur
+forme complète, eux seuls. Le modèle ne choisissant qu'entre ces candidats-là, c'est le seul cadre où
+la confusion compterait. Deux tests verrouillent la règle.
+
 **Voies retenues, dans cet ordre :**
-1. **Raccourcir l'invite** — cinq candidats, libellés brefs. Avec prudence : abréger une nomenclature
+1. **Raccourcir l'invite** ✅ *fait* — cinq candidats, libellés brefs. Avec prudence : abréger une nomenclature
    médicale peut en changer le sens.
 2. **Mesurer sur le matériel cible.** `scripts/bench-infer.sh` tourne partout ; le chiffre d'un poste
    de cabinet réel vaut mieux que mon extrapolation.
