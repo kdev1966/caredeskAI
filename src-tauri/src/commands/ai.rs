@@ -4,7 +4,7 @@
 //! construit les invites depuis SQLite et interprète les sorties ; le sidecar
 //! reçoit un contexte et une grammaire, et rend des jetons.
 
-use crate::commands::icd10;
+use crate::commands::nomenclature;
 use crate::db::DbState;
 use crate::infer_client::{EtatMoteur, Superviseur};
 use serde::Serialize;
@@ -15,6 +15,8 @@ use tauri::State;
 pub struct PropositionCode {
     pub code: String,
     pub libelle: String,
+    /// Code CIM-10 correspondant, quand la nomenclature l'aligne.
+    pub code_cim10: Option<String>,
     /// Log-vraisemblance moyennée par jeton. Négative, plus proche de zéro
     /// signifiant plus vraisemblable.
     pub score: f64,
@@ -39,7 +41,7 @@ pub fn stop_ai(superviseur: State<Superviseur>) -> EtatMoteur {
     superviseur.etat()
 }
 
-/// Propose des codes CIM-10 pour un diagnostic, **classés par vraisemblance**.
+/// Propose des codes de nomenclature pour un diagnostic, **classés par vraisemblance**.
 ///
 /// L'évaluation du 2026-09-04 a établi que le bon code figure dans les trois
 /// premiers pour la totalité des cas que le pré-filtrage rend solubles, alors
@@ -50,13 +52,13 @@ pub fn stop_ai(superviseur: State<Superviseur>) -> EtatMoteur {
 /// Rien n'est enregistré. La sortie est une proposition, la validation
 /// appartient au médecin.
 #[tauri::command]
-pub fn suggest_icd10(
+pub fn suggest_diagnostic_codes(
     state: State<DbState>,
     superviseur: State<Superviseur>,
     diagnosis: String,
     limit: Option<i64>,
 ) -> Result<Vec<PropositionCode>, String> {
-    let demande = icd10::build_coding_request(state, diagnosis, limit)?;
+    let demande = nomenclature::build_coding_request(state, diagnosis, limit)?;
     if demande.allowed.is_empty() {
         // Aucun candidat : le moteur n'est même pas sollicité. Une énumération
         // vide n'autoriserait aucune sortie.
@@ -65,7 +67,7 @@ pub fn suggest_icd10(
 
     let reponse = superviseur.demander(&serde_json::json!({
         "op": "rank",
-        "id": "suggest_icd10",
+        "id": "suggest_diagnostic_codes",
         "prompt": demande.prompt,
         "allowed": demande.allowed,
     }))?;
@@ -94,9 +96,15 @@ pub fn suggest_icd10(
                 .find(|e| e.code == code)
                 .map(|e| e.libelle.clone())
                 .unwrap_or_default();
+            let code_cim10 = demande
+                .candidates
+                .iter()
+                .find(|e| e.code == code)
+                .and_then(|e| e.code_cim10.clone());
             Some(PropositionCode {
                 code,
                 libelle,
+                code_cim10,
                 score: c["score"].as_f64().unwrap_or(f64::NEG_INFINITY),
             })
         })

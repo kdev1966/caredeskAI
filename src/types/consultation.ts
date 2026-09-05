@@ -4,7 +4,7 @@ export interface Consultation {
   doctor_id: number;
   appointment_id: number | null;
   diagnosis: string | null;
-  icd10_code: string | null;
+  code_diagnostic: string | null;
   prescription: string | null;
   notes: string | null;
   created_at: string;
@@ -21,7 +21,7 @@ export interface CreateConsultation {
   doctor_id: number;
   appointment_id?: number;
   diagnosis?: string;
-  icd10_code?: string;
+  code_diagnostic?: string;
   prescription?: string;
   notes?: string;
   blood_pressure?: string;

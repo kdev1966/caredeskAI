@@ -88,10 +88,10 @@ CREATE TABLE IF NOT EXISTS consultation (
     doctor_id INTEGER NOT NULL REFERENCES user(id),
     appointment_id INTEGER REFERENCES appointment(id),
     diagnosis TEXT,
-    -- Code CIM-10 validé par le médecin. Nullable et le restera : un
+    -- Code de nomenclature validé par le médecin. Nullable et le restera : un
     -- diagnostic n'a pas à être codé pour être valable, et coder de force
     -- produirait des données fausses plutôt qu'absentes.
-    icd10_code TEXT,
+    code_diagnostic TEXT,
     prescription TEXT,
     notes TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -219,13 +219,28 @@ CREATE TRIGGER IF NOT EXISTS consultation_fts_delete AFTER DELETE ON consultatio
     VALUES ('delete', OLD.id, OLD.diagnosis, OLD.notes);
 END;
 
--- ── Classification CIM-10 ───────────────────────────────────────────────────
--- La table est livrée VIDE. Elle est peuplée par un import depuis une source
--- officielle (voir commands/icd10.rs), sur le modèle de la base médicamenteuse.
--- Aucun code n'est écrit en dur dans le schéma : une classification médicale
--- saisie à la main serait une source d'erreurs dans des dossiers patients.
-CREATE TABLE IF NOT EXISTS icd10 (
+-- ── Nomenclature de diagnostic ──────────────────────────────────────────────
+-- Table VOLONTAIREMENT NEUTRE : elle ne présuppose aucune classification.
+--
+-- Le produit retient la CISP-2 — Classification Internationale des Soins
+-- Primaires, licence LOv2 — parce qu'elle est écrite dans le vocabulaire de la
+-- consultation et non dans celui de la facturation hospitalière : elle a une
+-- rubrique « Angine aiguë » là où la CIM-10 dit « amygdalite » et la CIM-11
+-- « angine de poitrine ». Mais rien ici ne l'impose : la colonne `nomenclature`
+-- permet à un cabinet d'en charger une autre.
+--
+-- La table est livrée VIDE. Aucun code médical n'est écrit en dur dans le
+-- schéma : une nomenclature saisie à la main serait une source d'erreurs dans
+-- des dossiers patients.
+CREATE TABLE IF NOT EXISTS diagnostic_code (
     code        TEXT PRIMARY KEY,
+    -- Nomenclature d'origine, p. ex. « CISP-2 ». Sans elle, deux imports
+    -- successifs produiraient un mélange indétectable.
+    nomenclature TEXT NOT NULL DEFAULT '',
+    -- Code CIM-10 correspondant, quand la nomenclature fournit l'alignement.
+    -- La CISP-2 en donne 9 918, ce qui permet de produire un code CIM-10 sans
+    -- jamais dépendre d'une classification sous licence restrictive.
+    code_cim10  TEXT,
     libelle     TEXT NOT NULL,
     -- Forme normalisée du libellé : c'est ELLE qui est indexée.
     -- `remove_diacritics` du tokenizer traite les accents, mais pas les
@@ -240,7 +255,7 @@ CREATE TABLE IF NOT EXISTS icd10 (
 -- Provenance de la classification chargée, sur le modèle de medications_meta.
 -- Sans cette trace, personne ne peut dire quelle version d'une nomenclature
 -- médicale a produit un codage archivé.
-CREATE TABLE IF NOT EXISTS icd10_meta (
+CREATE TABLE IF NOT EXISTS nomenclature_meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
@@ -252,25 +267,25 @@ CREATE TABLE IF NOT EXISTS icd10_meta (
 -- « diphtérique » — et un médecin qui tape « aigue » ou « oesophagite » entre
 -- deux patients doit trouver. Le niveau 2 traite aussi les caractères hors
 -- latin-1, contrairement au niveau 1.
-CREATE VIRTUAL TABLE IF NOT EXISTS icd10_fts USING fts5(
+CREATE VIRTUAL TABLE IF NOT EXISTS diagnostic_code_fts USING fts5(
     code,
     libelle_norm,
-    content='icd10',
+    content='diagnostic_code',
     content_rowid='rowid',
     tokenize='unicode61 remove_diacritics 2'
 );
 
-CREATE TRIGGER IF NOT EXISTS icd10_fts_insert AFTER INSERT ON icd10 BEGIN
-    INSERT INTO icd10_fts(rowid, code, libelle_norm) VALUES (NEW.rowid, NEW.code, NEW.libelle_norm);
+CREATE TRIGGER IF NOT EXISTS diagnostic_code_fts_insert AFTER INSERT ON diagnostic_code BEGIN
+    INSERT INTO diagnostic_code_fts(rowid, code, libelle_norm) VALUES (NEW.rowid, NEW.code, NEW.libelle_norm);
 END;
 
-CREATE TRIGGER IF NOT EXISTS icd10_fts_update AFTER UPDATE ON icd10 BEGIN
-    INSERT INTO icd10_fts(icd10_fts, rowid, code, libelle_norm) VALUES ('delete', OLD.rowid, OLD.code, OLD.libelle_norm);
-    INSERT INTO icd10_fts(rowid, code, libelle_norm) VALUES (NEW.rowid, NEW.code, NEW.libelle_norm);
+CREATE TRIGGER IF NOT EXISTS diagnostic_code_fts_update AFTER UPDATE ON diagnostic_code BEGIN
+    INSERT INTO diagnostic_code_fts(diagnostic_code_fts, rowid, code, libelle_norm) VALUES ('delete', OLD.rowid, OLD.code, OLD.libelle_norm);
+    INSERT INTO diagnostic_code_fts(rowid, code, libelle_norm) VALUES (NEW.rowid, NEW.code, NEW.libelle_norm);
 END;
 
-CREATE TRIGGER IF NOT EXISTS icd10_fts_delete AFTER DELETE ON icd10 BEGIN
-    INSERT INTO icd10_fts(icd10_fts, rowid, code, libelle_norm) VALUES ('delete', OLD.rowid, OLD.code, OLD.libelle_norm);
+CREATE TRIGGER IF NOT EXISTS diagnostic_code_fts_delete AFTER DELETE ON diagnostic_code BEGIN
+    INSERT INTO diagnostic_code_fts(diagnostic_code_fts, rowid, code, libelle_norm) VALUES ('delete', OLD.rowid, OLD.code, OLD.libelle_norm);
 END;
 
 -- Modèles de prescription

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { Icd10Suggestions } from "@/components/Icd10Suggestions";
+import { CodeSuggestions } from "@/components/CodeSuggestions";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDate, formatTime, toISODate } from "@/lib/format";
@@ -192,9 +192,9 @@ export default function PatientView() {
   const [showForm, setShowForm] = useState(false);
   const [savedConsultation, setSavedConsultation] = useState<Consultation | null>(null);
   const [templates, setTemplates] = useState<PrescriptionTemplate[]>([]);
-  // Code CIM-10 retenu par le medecin. Hors du formulaire principal : il n'est
+  // Code de nomenclature retenu par le medecin. Hors du formulaire principal : il n'est
   // pas saisi, il est choisi parmi des propositions — et peut rester nul.
-  const [icd10Code, setIcd10Code] = useState<string | null>(null);
+  const [codeDiagnostic, setCodeDiagnostic] = useState<string | null>(null);
   const [form, setForm] = useState({
     diagnosis: "",
     notes: "",
@@ -317,7 +317,7 @@ export default function PatientView() {
         doctor_id: user.id,
         appointment_id: todayApt?.id ?? undefined,
         diagnosis: form.diagnosis || undefined,
-        icd10_code: icd10Code ?? undefined,
+        code_diagnostic: codeDiagnostic ?? undefined,
         prescription,
         notes: form.notes || undefined,
         blood_pressure: form.blood_pressure || undefined,
@@ -335,7 +335,7 @@ export default function PatientView() {
       setConsultations((prev) => [created, ...prev]);
       setShowForm(false);
       setForm({ diagnosis: "", notes: "", blood_pressure: "", weight: "", temperature: "", heart_rate: "" });
-      setIcd10Code(null);
+      setCodeDiagnostic(null);
       setMedications([{ ...EMPTY_MED }]);
       toast.success("Consultation enregistrée.");
       load();
@@ -610,10 +610,10 @@ export default function PatientView() {
                 placeholder="Diagnostic..."
               />
               {IS_PRO && (
-                <Icd10Suggestions
+                <CodeSuggestions
                   diagnosis={form.diagnosis}
-                  selected={icd10Code}
-                  onSelect={setIcd10Code}
+                  selected={codeDiagnostic}
+                  onSelect={setCodeDiagnostic}
                 />
               )}
             </div>

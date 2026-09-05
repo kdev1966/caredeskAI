@@ -505,6 +505,39 @@ Le jeu fictif reste un **signal, pas un verdict** : du vrai français de médeci
 
 ---
 
+## ✅ Nomenclature retenue : la CISP-2 — décidé le 2026-09-05
+
+Après avoir examiné trois classifications, le produit retient la **CISP-2**, Classification
+Internationale des Soins Primaires, publiée par l'ANS sous **Licence Ouverte v2**.
+
+| | CIM-10 FR PMSI | CIM-11 | **CISP-2** |
+|---|---|---|---|
+| Licence | CC BY-**NC**-ND | CC BY-**ND** | **LOv2 — libre, commercial et dérivés autorisés** |
+| Livrable avec le produit | non | non | **oui, avec attribution** |
+| Rubriques | 11 672 | 34 492 | **1 433** |
+| `angine strepto` | `I20` angine de **poitrine** | `BA40` angine de **poitrine** | **`R72` streptococcie pharyngée** |
+| Synonymes officiels | inclusions ClaML | aucun dans les fichiers | **2 591** |
+| Alignement CIM-10 | — | — | **211 univoques** |
+
+**Trois raisons, toutes vérifiées par la mesure.** Son vocabulaire est celui de la consultation, pas
+de la facturation hospitalière. Sa licence permet de la livrer avec le produit. Et sa taille est
+celle d'une pratique généraliste.
+
+**Renommage effectué.** `icd10` → `diagnostic_code`, `icd10_meta` → `nomenclature_meta`,
+`consultation.icd10_code` → `code_diagnostic`, `search_icd10` → `search_diagnostic_codes`,
+`Icd10Suggestions` → `CodeSuggestions`. La table porte désormais une colonne `nomenclature` : un
+cabinet peut en charger une autre sans que deux imports se mélangent silencieusement.
+
+**Point de rigueur sur les alignements.** Une rubrique de soins primaires est large — « angine
+aiguë » recouvre une quinzaine de codes CIM-10. Le convertisseur **ne retient l'alignement que
+lorsqu'il est univoque** (211 sur 686 possibles). Afficher un code choisi parmi quinze lui donnerait
+l'autorité d'un code juste, et personne ne verrait l'erreur.
+
+**Ce qui reste :** les abréviations. `HTA`, `IU` ne figurent dans aucune nomenclature. Une trentaine
+d'équivalences à écrire, sans ambiguïté et sans licence.
+
+---
+
 ## ⚠ Licence de la CIM-10 FR — constat du 2026-09-05
 
 La CIM-10 FR à usage PMSI est publiée par l'ANS sur son Serveur Multi-Terminologies sous

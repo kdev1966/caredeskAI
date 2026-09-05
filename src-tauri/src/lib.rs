@@ -195,12 +195,12 @@ pub fn run() {
                     commands::ai::get_ai_status,
                     commands::ai::rearm_ai,
                     commands::ai::stop_ai,
-                    commands::ai::suggest_icd10,
-                    // CIM-10 (Pro)
-                    commands::icd10::search_icd10,
-                    commands::icd10::get_icd10_status,
-                    commands::icd10::import_icd10,
-                    commands::icd10::build_coding_request,
+                    commands::ai::suggest_diagnostic_codes,
+                    // Nomenclature de diagnostic (Pro)
+                    commands::nomenclature::search_diagnostic_codes,
+                    commands::nomenclature::get_nomenclature_status,
+                    commands::nomenclature::import_nomenclature,
+                    commands::nomenclature::build_coding_request,
                     // Document (Pro)
                     commands::document::create_document,
                     commands::document::list_patient_documents,

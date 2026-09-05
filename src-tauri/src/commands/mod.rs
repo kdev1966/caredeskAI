@@ -9,7 +9,7 @@ pub mod document;
 #[cfg(feature = "pro")]
 pub mod ai;
 #[cfg(feature = "pro")]
-pub mod icd10;
+pub mod nomenclature;
 pub mod payment;
 pub mod cabinet;
 #[cfg(feature = "pro")]

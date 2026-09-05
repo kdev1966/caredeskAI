@@ -1,8 +1,14 @@
-//! Pré-filtrage déterministe de la classification CIM-10.
+//! Pré-filtrage déterministe de la nomenclature de diagnostic.
 //!
-//! Cette étape n'emploie aucun modèle. Elle réduit une classification de
-//! plusieurs milliers de codes à une vingtaine de candidats pertinents, à partir
-//! du texte que le médecin a écrit.
+//! Cette étape n'emploie aucun modèle. Elle réduit une nomenclature de
+//! plusieurs centaines ou milliers de codes à une poignée de candidats
+//! pertinents, à partir du texte que le médecin a écrit.
+//!
+//! **Le module ne présuppose aucune classification.** Le produit retient la
+//! CISP-2 — mesuré : « angine strepto » y trouve `R72 streptococcie pharyngée`,
+//! là où la CIM-10 et la CIM-11 renvoyaient toutes deux de l'angine de poitrine.
+//! Mais un cabinet peut en charger une autre, et la colonne `nomenclature` évite
+//! qu'un second import se mélange silencieusement au premier.
 //!
 //! **Pourquoi c'est indispensable.** Un modèle ne peut pas choisir un code s'il
 //! ignore ce que ce code désigne — mesuré au banc du jalon 0.6 : sur vingt codes
@@ -18,10 +24,14 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
-pub struct Icd10Entry {
+pub struct CodeDiagnostic {
     pub code: String,
     pub libelle: String,
     pub chapitre: Option<String>,
+    /// Code CIM-10 correspondant, quand la nomenclature fournit l'alignement.
+    /// Permet à un cabinet qui doit produire un code CIM-10 de le faire sans
+    /// dépendre d'une classification sous licence restrictive.
+    pub code_cim10: Option<String>,
 }
 
 /// Insère un code. Passe obligatoirement par ici — c'est le seul endroit qui
@@ -33,6 +43,8 @@ pub fn inserer(
     libelle: &str,
     chapitre: Option<&str>,
     termes: Option<&str>,
+    nomenclature: &str,
+    code_cim10: Option<&str>,
 ) -> rusqlite::Result<()> {
     // Le libellé affiché reste l'officiel ; l'index porte en plus les termes
     // alternatifs. Le médecin voit la dénomination officielle de ce qu'il
@@ -42,15 +54,25 @@ pub fn inserer(
         _ => libelle.to_string(),
     };
     conn.execute(
-        "INSERT OR REPLACE INTO icd10 (code, libelle, libelle_norm, chapitre)
-         VALUES (?1, ?2, ?3, ?4)",
-        rusqlite::params![code, libelle, normaliser(&indexe), chapitre],
+        "INSERT OR REPLACE INTO diagnostic_code
+             (code, nomenclature, libelle, libelle_norm, chapitre, code_cim10)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        rusqlite::params![
+            code,
+            nomenclature,
+            libelle,
+            normaliser(&indexe),
+            chapitre,
+            code_cim10
+        ],
     )?;
     Ok(())
 }
 
 #[derive(Debug, Serialize)]
-pub struct Icd10Status {
+pub struct NomenclatureStatus {
+    /// Nomenclature effectivement chargée, p. ex. « CISP-2 ». Vide si aucune.
+    pub nomenclature: String,
     /// Faux tant qu'aucune classification n'a été importée. L'interface doit le
     /// dire clairement plutôt que de proposer une recherche qui ne rend rien.
     pub loaded: bool,
@@ -141,11 +163,11 @@ pub fn fts_query_from_text(texte: &str) -> Option<String> {
 
 /// Rend les codes dont le libellé correspond le mieux au texte donné.
 #[tauri::command]
-pub fn search_icd10(
+pub fn search_diagnostic_codes(
     state: State<DbState>,
     query: String,
     limit: Option<i64>,
-) -> Result<Vec<Icd10Entry>, String> {
+) -> Result<Vec<CodeDiagnostic>, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let limite = limit.unwrap_or(20).clamp(1, 100);
 
@@ -155,10 +177,10 @@ pub fn search_icd10(
 
     let mut stmt = db
         .prepare(
-            "SELECT i.code, i.libelle, i.chapitre
-             FROM icd10 i
-             JOIN icd10_fts ON icd10_fts.rowid = i.rowid
-             WHERE icd10_fts MATCH ?1
+            "SELECT i.code, i.libelle, i.chapitre, i.code_cim10
+             FROM diagnostic_code i
+             JOIN diagnostic_code_fts ON diagnostic_code_fts.rowid = i.rowid
+             WHERE diagnostic_code_fts MATCH ?1
              ORDER BY rank
              LIMIT ?2",
         )
@@ -166,10 +188,11 @@ pub fn search_icd10(
 
     let entrees = stmt
         .query_map(rusqlite::params![fts, limite], |row| {
-            Ok(Icd10Entry {
+            Ok(CodeDiagnostic {
                 code: row.get(0)?,
                 libelle: row.get(1)?,
                 chapitre: row.get(2)?,
+                code_cim10: row.get(3)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -203,7 +226,7 @@ const CANDIDATS_PAR_DEFAUT: i64 = 5;
 /// L'ensemble soumis est le seul cadre qui compte : le modèle ne choisit
 /// qu'entre ces candidats-là. Deux libellés qui se confondraient ailleurs dans
 /// la CIM-10 mais pas ici ne posent aucun problème.
-pub fn abreger_libelles(candidats: &[Icd10Entry]) -> Vec<String> {
+pub fn abreger_libelles(candidats: &[CodeDiagnostic]) -> Vec<String> {
     let courts: Vec<String> = candidats
         .iter()
         .map(|c| {
@@ -239,7 +262,7 @@ pub fn abreger_libelles(candidats: &[Icd10Entry]) -> Vec<String> {
 #[derive(Debug, Serialize)]
 pub struct CodingRequest {
     /// Candidats retenus par le pré-filtrage, dans l'ordre du classement FTS5.
-    pub candidates: Vec<Icd10Entry>,
+    pub candidates: Vec<CodeDiagnostic>,
     /// Contenu du message à soumettre. **Porte les libellés** : sans eux, le
     /// modèle choisit à peu près au hasard — mesuré au banc 0.6, faux sans
     /// libellés, juste avec.
@@ -266,14 +289,14 @@ pub fn build_coding_request(
     limit: Option<i64>,
 ) -> Result<CodingRequest, String> {
     let limite = limit.unwrap_or(CANDIDATS_PAR_DEFAUT);
-    let candidates = search_icd10(state, diagnosis.clone(), Some(limite))?;
+    let candidates = search_diagnostic_codes(state, diagnosis.clone(), Some(limite))?;
     Ok(composer(candidates, &diagnosis))
 }
 
 /// Assemble invite et énumération à partir des candidats retenus.
 ///
 /// Séparée de la commande pour être éprouvée sans base de données.
-pub fn composer(candidates: Vec<Icd10Entry>, diagnostic: &str) -> CodingRequest {
+pub fn composer(candidates: Vec<CodeDiagnostic>, diagnostic: &str) -> CodingRequest {
     if candidates.is_empty() {
         return CodingRequest {
             candidates,
@@ -318,13 +341,14 @@ pub fn composer(candidates: Vec<Icd10Entry>, diagnostic: &str) -> CodingRequest 
 /// médicamenteuse. C'est aussi ce qui permet à un cabinet hors ligne de charger
 /// son fichier à la main.
 #[tauri::command]
-pub fn import_icd10(
+pub fn import_nomenclature(
     state: State<DbState>,
     session_store: State<crate::models::auth::SessionStore>,
     token: String,
     path: String,
     source: String,
-) -> Result<Icd10Status, String> {
+    nomenclature: String,
+) -> Result<NomenclatureStatus, String> {
     crate::commands::auth::validate_session_token(&session_store, &token)?;
 
     let contenu = std::fs::read_to_string(&path)
@@ -341,7 +365,7 @@ pub fn import_icd10(
 
     // Remplacement complet : deux classifications mélangées produiraient des
     // propositions incohérentes, sans que rien ne le signale.
-    tx.execute("DELETE FROM icd10", []).map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM diagnostic_code", []).map_err(|e| e.to_string())?;
 
     let mut importes = 0usize;
     let mut ignorees = 0usize;
@@ -355,7 +379,8 @@ pub fn import_icd10(
             (Some(code), Some(libelle)) if !code.is_empty() && !libelle.is_empty() => {
                 let chapitre = champs.get(2).filter(|c| !c.is_empty()).copied();
                 let termes = champs.get(3).filter(|c| !c.is_empty()).copied();
-                inserer(&tx, code, libelle, chapitre, termes)
+                let cim10 = champs.get(4).filter(|c| !c.is_empty()).copied();
+                inserer(&tx, code, libelle, chapitre, termes, &nomenclature, cim10)
                     .map_err(|e| format!("ligne {} : {e}", n + 1))?;
                 importes += 1;
             }
@@ -379,7 +404,7 @@ pub fn import_icd10(
         ("count", &importes.to_string()),
     ] {
         tx.execute(
-            "INSERT OR REPLACE INTO icd10_meta (key, value) VALUES (?1, ?2)",
+            "INSERT OR REPLACE INTO nomenclature_meta (key, value) VALUES (?1, ?2)",
             rusqlite::params![cle, valeur],
         )
         .map_err(|e| e.to_string())?;
@@ -388,29 +413,38 @@ pub fn import_icd10(
     tx.commit().map_err(|e| e.to_string())?;
     drop(db);
 
-    get_icd10_status(state)
+    get_nomenclature_status(state)
 }
 
 /// État de la classification chargée, affiché dans les paramètres à côté de
 /// celui de la base médicamenteuse.
 #[tauri::command]
-pub fn get_icd10_status(state: State<DbState>) -> Result<Icd10Status, String> {
+pub fn get_nomenclature_status(state: State<DbState>) -> Result<NomenclatureStatus, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
 
     let count: i64 = db
-        .query_row("SELECT COUNT(*) FROM icd10", [], |row| row.get(0))
+        .query_row("SELECT COUNT(*) FROM diagnostic_code", [], |row| row.get(0))
         .unwrap_or(0);
 
     let meta = |cle: &str| -> Option<String> {
         db.query_row(
-            "SELECT value FROM icd10_meta WHERE key = ?1",
+            "SELECT value FROM nomenclature_meta WHERE key = ?1",
             rusqlite::params![cle],
             |row| row.get(0),
         )
         .ok()
     };
 
-    Ok(Icd10Status {
+    let nomenclature: String = db
+        .query_row(
+            "SELECT nomenclature FROM diagnostic_code WHERE nomenclature <> '' LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or_default();
+
+    Ok(NomenclatureStatus {
+        nomenclature,
         loaded: count > 0,
         count,
         source: meta("source"),
@@ -441,7 +475,7 @@ mod tests {
             ("R50.9", "Fièvre, sans précision"),
         ];
         for (code, libelle) in echantillon {
-            inserer(conn, code, libelle, None, None).unwrap();
+            inserer(conn, code, libelle, None, None, "test", None).unwrap();
         }
     }
 
@@ -452,9 +486,9 @@ mod tests {
         };
         let mut stmt = conn
             .prepare(
-                "SELECT i.code FROM icd10 i
-                 JOIN icd10_fts ON icd10_fts.rowid = i.rowid
-                 WHERE icd10_fts MATCH ?1 ORDER BY rank LIMIT 20",
+                "SELECT i.code FROM diagnostic_code i
+                 JOIN diagnostic_code_fts ON diagnostic_code_fts.rowid = i.rowid
+                 WHERE diagnostic_code_fts MATCH ?1 ORDER BY rank LIMIT 20",
             )
             .unwrap();
         stmt.query_map(rusqlite::params![fts], |r| r.get::<_, String>(0))
@@ -560,7 +594,7 @@ mod tests {
             let champs: Vec<&str> = ligne.split(';').map(|c| c.trim()).collect();
             if let (Some(code), Some(lib)) = (champs.first(), champs.get(1)) {
                 if !code.is_empty() && !lib.is_empty() {
-                    inserer(&conn, code, lib, champs.get(2).copied(), None).unwrap();
+                    inserer(&conn, code, lib, champs.get(2).copied(), None, "test", None).unwrap();
                     importes += 1;
                 }
             }
@@ -570,13 +604,14 @@ mod tests {
         assert_eq!(chercher(&conn, "streptocoque"), vec!["J03.0"]);
     }
 
-    fn entrees(paires: &[(&str, &str)]) -> Vec<Icd10Entry> {
+    fn entrees(paires: &[(&str, &str)]) -> Vec<CodeDiagnostic> {
         paires
             .iter()
-            .map(|(c, l)| Icd10Entry {
+            .map(|(c, l)| CodeDiagnostic {
                 code: c.to_string(),
                 libelle: l.to_string(),
                 chapitre: None,
+                code_cim10: None,
             })
             .collect()
     }
@@ -680,13 +715,18 @@ mod tests {
             let fts = fts_query_from_text("streptocoque").unwrap();
             let mut stmt = conn
                 .prepare(
-                    "SELECT i.code, i.libelle, i.chapitre FROM icd10 i
-                     JOIN icd10_fts ON icd10_fts.rowid = i.rowid
-                     WHERE icd10_fts MATCH ?1 ORDER BY rank LIMIT 10",
+                    "SELECT i.code, i.libelle, i.chapitre, i.code_cim10 FROM diagnostic_code i
+                     JOIN diagnostic_code_fts ON diagnostic_code_fts.rowid = i.rowid
+                     WHERE diagnostic_code_fts MATCH ?1 ORDER BY rank LIMIT 10",
                 )
                 .unwrap();
             stmt.query_map(rusqlite::params![fts], |r| {
-                Ok(Icd10Entry { code: r.get(0)?, libelle: r.get(1)?, chapitre: r.get(2)? })
+                Ok(CodeDiagnostic {
+                    code: r.get(0)?,
+                    libelle: r.get(1)?,
+                    chapitre: r.get(2)?,
+                    code_cim10: r.get(3)?,
+                })
             })
             .unwrap()
             .filter_map(|r| r.ok())
@@ -696,7 +736,7 @@ mod tests {
         for code in &r.allowed {
             let existe: i64 = conn
                 .query_row(
-                    "SELECT COUNT(*) FROM icd10 WHERE code = ?1",
+                    "SELECT COUNT(*) FROM diagnostic_code WHERE code = ?1",
                     rusqlite::params![code],
                     |row| row.get(0),
                 )
@@ -720,6 +760,8 @@ mod tests {
             "Pharyngite à streptocoques",
             Some("Appareil respiratoire"),
             Some("Angine à streptocoques"),
+            "CISP-2",
+            Some("J02.0"),
         )
         .unwrap();
 
@@ -731,7 +773,7 @@ mod tests {
         // Mais l'affichage reste la denomination officielle : le medecin doit
         // voir ce qu'il valide, pas le terme par lequel il l'a trouve.
         let affiche: String = conn
-            .query_row("SELECT libelle FROM icd10 WHERE code = 'J02.0'", [], |r| r.get(0))
+            .query_row("SELECT libelle FROM diagnostic_code WHERE code = 'J02.0'", [], |r| r.get(0))
             .unwrap();
         assert_eq!(affiche, "Pharyngite à streptocoques");
     }
@@ -739,9 +781,84 @@ mod tests {
     #[test]
     fn sans_termes_alternatifs_le_comportement_est_inchange() {
         let conn = make_test_db();
-        inserer(&conn, "I10", "Hypertension essentielle", None, None).unwrap();
+        inserer(&conn, "I10", "Hypertension essentielle", None, None, "test", None).unwrap();
         assert_eq!(chercher(&conn, "hypertension"), vec!["I10"]);
         assert!(chercher(&conn, "angine").is_empty());
+    }
+
+    /// **Épreuve de bout en bout sur la nomenclature réellement livrée.**
+    ///
+    /// Les tests précédents emploient dix codes que j'ai écrits moi-même. Celui-ci
+    /// charge les 1 433 rubriques de la CISP-2 officielle et vérifie que les
+    /// recherches qui échouaient sur la CIM-10 et la CIM-11 aboutissent ici.
+    #[test]
+    fn la_cisp2_livree_repond_au_vocabulaire_du_medecin() {
+        let csv = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("data")
+            .join("cisp2-2019-05.csv");
+        let Ok(contenu) = std::fs::read_to_string(&csv) else {
+            eprintln!("nomenclature livrée absente — test ignoré");
+            return;
+        };
+
+        let conn = make_test_db();
+        let mut n = 0;
+        for ligne in contenu.lines() {
+            let ligne = ligne.trim();
+            if ligne.is_empty() || ligne.starts_with('#') {
+                continue;
+            }
+            let ch: Vec<&str> = ligne.split(';').collect();
+            if ch.len() < 2 || ch[0].is_empty() || ch[1].is_empty() {
+                continue;
+            }
+            inserer(
+                &conn,
+                ch[0],
+                ch[1],
+                ch.get(2).filter(|c| !c.is_empty()).copied(),
+                ch.get(3).filter(|c| !c.is_empty()).copied(),
+                "CISP-2",
+                ch.get(4).filter(|c| !c.is_empty()).copied(),
+            )
+            .unwrap();
+            n += 1;
+        }
+        assert!(n > 1_000, "nomenclature incomplète : {n} rubriques");
+
+        // Les cas qui renvoyaient de la cardiologie sur les classifications
+        // hospitalières. Le code attendu doit figurer dans les premiers.
+        for (requete, attendu) in [
+            ("angine strepto", "R72"),
+            ("angine", "R76"),
+            ("hypertension", "K86"),
+            ("gastro", "D73"),
+            ("lumbago", "L03"),
+            ("toux", "R05"),
+        ] {
+            let r = chercher(&conn, requete);
+            assert!(
+                r.iter().take(3).any(|c| c == attendu),
+                "« {requete} » : {attendu} absent des trois premiers — obtenu {:?}",
+                &r[..r.len().min(3)]
+            );
+        }
+
+        // Aucun alignement CIM-10 ambigu ne doit être présenté comme certain.
+        let ambigu: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM diagnostic_code WHERE code = 'R76' AND code_cim10 IS NOT NULL",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            ambigu, 0,
+            "R76 « angine aiguë » recouvre une quinzaine de codes CIM-10 : \
+             en afficher un seul lui donnerait une autorité qu'il n'a pas"
+        );
     }
 
     #[test]
@@ -750,7 +867,7 @@ mod tests {
         // en est la seule source.
         let conn = make_test_db();
         let n: i64 = conn
-            .query_row("SELECT COUNT(*) FROM icd10", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM diagnostic_code", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 0);
     }

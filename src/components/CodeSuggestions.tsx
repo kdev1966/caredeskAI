@@ -5,6 +5,8 @@ import { Sparkles, Loader2, AlertTriangle, Check } from "lucide-react";
 interface PropositionCode {
   code: string;
   libelle: string;
+  /** Code CIM-10 correspondant, quand la nomenclature l'aligne. */
+  code_cim10: string | null;
   score: number;
 }
 
@@ -15,7 +17,11 @@ interface Props {
 }
 
 /**
- * Propose des codes CIM-10 pour un diagnostic saisi.
+ * Propose des codes de nomenclature pour un diagnostic saisi.
+ *
+ * Le produit retient la CISP-2 — écrite dans le vocabulaire de la consultation —
+ * mais rien ici n'en dépend : le composant affiche ce que la nomenclature
+ * chargée contient.
  *
  * Trois décisions, toutes issues de mesures et non de préférences :
  *
@@ -29,7 +35,7 @@ interface Props {
  * 3. **Rien n'est pré-sélectionné.** Le code n'est enregistré que si le médecin
  *    le désigne. C'est une proposition, pas une décision.
  */
-export function Icd10Suggestions({ diagnosis, selected, onSelect }: Props) {
+export function CodeSuggestions({ diagnosis, selected, onSelect }: Props) {
   const [propositions, setPropositions] = useState<PropositionCode[] | null>(null);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -38,7 +44,7 @@ export function Icd10Suggestions({ diagnosis, selected, onSelect }: Props) {
     setChargement(true);
     setErreur(null);
     try {
-      const r = await invoke<PropositionCode[]>("suggest_icd10", {
+      const r = await invoke<PropositionCode[]>("suggest_diagnostic_codes", {
         diagnosis,
         limit: 5,
       });
@@ -67,14 +73,14 @@ export function Icd10Suggestions({ diagnosis, selected, onSelect }: Props) {
           disabled={inactif || chargement}
           className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-border
                      bg-muted/40 hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed"
-          title={inactif ? "Saisir d'abord un diagnostic" : "Proposer un code CIM-10"}
+          title={inactif ? "Saisir d'abord un diagnostic" : "Proposer un code"}
         >
           {chargement ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : (
             <Sparkles className="w-3.5 h-3.5" />
           )}
-          {chargement ? "Recherche…" : "Proposer un code CIM-10"}
+          {chargement ? "Recherche…" : "Proposer un code"}
         </button>
 
         {selected && (
@@ -118,7 +124,15 @@ export function Icd10Suggestions({ diagnosis, selected, onSelect }: Props) {
                 >
                   <span className="text-[11px] text-muted-foreground w-3 flex-none">{i + 1}</span>
                   <span className="font-mono text-xs font-medium w-16 flex-none">{p.code}</span>
-                  <span className="text-muted-foreground">{p.libelle}</span>
+                  <span className="text-muted-foreground flex-1">{p.libelle}</span>
+                  {p.code_cim10 && (
+                    <span
+                      className="font-mono text-[10px] text-muted-foreground/70 flex-none"
+                      title="Code CIM-10 correspondant"
+                    >
+                      {p.code_cim10}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

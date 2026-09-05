@@ -1,0 +1,1436 @@
+# CISP-2 — Classification Internationale des Soins Primaires
+# Source : ANS, Licence Ouverte v2 (Etalab). Attribution requise.
+# code;libellé;chapitre;termes de recherche;code CIM-10 aligné
+-30;examen médical complet, bilan de santé détaillé;Procédures;;
+-31;examen médical partiel, bilan de santé partiel;Procédures;;
+-32;test de sensibilité;Procédures;;
+-33;examen microbiologique, Examen immunologique;Procédures;;
+-34;analyse de sang;Procédures;;
+-35;analyse d'urine;Procédures;;
+-36;analyse de selles;Procédures;;
+-37;cytologie, histologie;Procédures;;
+-38;autre analyse de laboratoire non classée ailleurs;Procédures;;
+-39;epreuve fonctionnelle physique;Procédures;;
+-40;endoscopie diagnostique;Procédures;;
+-41;radiologie diagnostique, imagerie;Procédures;;
+-42;tracé électrique;Procédures;;
+-43;autre procédure diagnostique;Procédures;;
+-44;vaccination, médication préventive;Procédures;;
+-45;recommandation, éducation pour la santé, avis, régime;Procédures;;
+-46;discussion avec un dispensateur de soins de santé primaire;Procédures;;
+-47;discussion avec un spécialiste;Procédures;;
+-48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;Procédures;;
+-49;autre procédure préventive;Procédures;;
+-50;médication, prescription, injection, renouvellement de prescription;Procédures;;
+-51;incision, drainage, aspiration de liquide corporel;Procédures;;
+-52;excision, biopsie, cautérisation, débridement;Procédures;;
+-53;cathétérisme, intubation, dilatatation, appareillage;Procédures;;
+-54;réparation, fixation, suture, plâtre, prothèse;Procédures;;
+-55;traitement local, infiltration;Procédures;;
+-56;traitement local, infiltration;Procédures;;
+-57;thérapie manuelle, médecine physique;Procédures;;
+-58;conseil thérapeutique, écoute thérapeutique, psychothérapie;Procédures;;
+-59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;Procédures;;
+-60;résultat d'analyses, Résultat d'examens;Procédures;;
+-61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;Procédures;;
+-62;procédure administrative;Procédures;;
+-63;rencontre de suivi non spécifiée;Procédures;;
+-64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;Procédures;;
+-65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;Procédures;;
+-66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;Procédures;;
+-67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;Procédures;;
+-68;autre référence non classée ailleurs;Procédures;;
+-69;autres motifs de rencontre non classés ailleurs;Procédures;;
+-;Procédures;Chapitre;;
+A01;douleur générale, douleur de sites multiples;Général et non spécifié;douleur de localisation multiple douleur générale ou de sites multiples douleur généralisée chronique;
+A02;frissons;Général et non spécifié;frisson solennel frissons tremblement par frisson;R68.8
+A03;fièvre;Général et non spécifié;fièvre pyrexie;
+A04;fatigue, faiblesse générale;Général et non spécifié;asthénie postvirale épuisement fatigue chronique (syndrome de) fatigue ou faiblesse générale fatigue lassitude léthargie;
+A05;sensation d'être malade;Général et non spécifié;malaise sensation d'être malade;R53
+A06;evanouissement, syncope;Général et non spécifié;collapsus tensionnel évanouissement syncope vagale syncope trou noir;R55
+A07;coma;Général et non spécifié;coma état stuporeux;
+A08;gonflement;Général et non spécifié;boule gonflement non précisé masse NCA;R68.8
+A09;problème de transpiration;Général et non spécifié;hyperhydrose sudation nocturne sueur (problème de) transpiration (problème de);
+A10;saignement, hémorragie non classés ailleurs;Général et non spécifié;hémorragie NCA saignement NCA;R58
+A11;douleur thoracique non classée ailleurs;Général et non spécifié;douleur du thorax NCA douleur thoracique NCA douleur thoracique;R07.4
+A13;préoccupé par un traitement médical, peur d'un traitement médical;Général et non spécifié;préoccupé par ou peur des conséquences d'un traitement médicamenteux ou d'un autre traitement préoccupé par ou peur d'un traitement médical;Z71.1
+A16;nourrisson irritable;Général et non spécifié;nourrisson irritable nourrisson pleurant de trop;R68.1
+A18;préoccupé par son aspect extérieur;Général et non spécifié;préoccupé par son aspect extérieur préoccupé par son image corporelle;R46.8
+A20;demande à propos de l'euthanasie, discussion à propos de l'euthanasie;Général et non spécifié;demande ou discussion a propos de l'euthanasie;Z71.8
+A21;facteur de risque de cancer;Général et non spécifié;facteur de risque de cancer NCA traitement antérieur pour cancer (épisode de);
+A23;facteur de risque non classé ailleurs;Général et non spécifié;contact avec une maladie infectieuse épisode antérieur de maladie cardio-vasculaire facteur de risque d'autres maladies NCA facteur de risque NCA;
+A25;peur de la mort, peur de mourir;Général et non spécifié;peur de la mort peur de mourir;Z71.1
+A26;peur du cancer non classée ailleurs;Général et non spécifié;peur du cancer NCA;Z71.1
+A27;peur d' avoir une autre maladie non classée ailleurs;Général et non spécifié;peur d'avoir une autre maladie NCA;Z71.1
+A28;limitation de la fonction non classée ailleurs, incapacité non classée ailleurs;Général et non spécifié;limitation de la fonction ou incapacité;
+A29;autre symptômes et plaintes général;Général et non spécifié;chute douleur non précisée engourdissement général (symptôme ou plainte) NCA maladresse;
+A30;examen médical complet, bilan de santé détaillé;Général et non spécifié;;
+A31;examen médical partiel, bilan de santé partiel;Général et non spécifié;;
+A32;test de sensibilité;Général et non spécifié;;
+A33;examen microbiologique, Examen immunologique;Général et non spécifié;;
+A34;analyse de sang;Général et non spécifié;;
+A35;analyse d'urine;Général et non spécifié;;
+A36;analyse de selles;Général et non spécifié;;
+A37;cytologie, histologie;Général et non spécifié;;
+A38;autre analyse de laboratoire non classée ailleurs;Général et non spécifié;;
+A39;epreuve fonctionnelle physique;Général et non spécifié;;
+A40;endoscopie diagnostique;Général et non spécifié;;
+A41;radiologie diagnostique, imagerie;Général et non spécifié;;
+A42;tracé électrique;Général et non spécifié;;
+A43;autre procédure diagnostique;Général et non spécifié;;
+A44;vaccination, médication préventive;Général et non spécifié;prophylaxie du paludisme;
+A45;recommandation, éducation pour la santé, avis, régime;Général et non spécifié;;
+A46;discussion avec un dispensateur de soins de santé primaire;Général et non spécifié;;
+A47;discussion avec un spécialiste;Général et non spécifié;;
+A48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;Général et non spécifié;;
+A49;autre procédure préventive;Général et non spécifié;;
+A50;médication, prescription, injection, renouvellement de prescription;Général et non spécifié;;
+A51;incision, drainage, aspiration de liquide corporel;Général et non spécifié;;
+A52;excision, biopsie, cautérisation, débridement;Général et non spécifié;;
+A53;cathétérisme, intubation, dilatatation, appareillage;Général et non spécifié;;
+A54;réparation, fixation, suture, plâtre, prothèse;Général et non spécifié;;
+A55;traitement local, infiltration;Général et non spécifié;;
+A56;traitement local, infiltration;Général et non spécifié;;
+A57;thérapie manuelle, médecine physique;Général et non spécifié;;
+A58;conseil thérapeutique, écoute thérapeutique, psychothérapie;Général et non spécifié;;
+A59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;Général et non spécifié;;
+A60;résultat d'analyses, Résultat d'examens;Général et non spécifié;;
+A61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;Général et non spécifié;;
+A62;procédure administrative;Général et non spécifié;;
+A63;rencontre de suivi non spécifiée;Général et non spécifié;;
+A64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;Général et non spécifié;;
+A65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;Général et non spécifié;;
+A66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;Général et non spécifié;;
+A67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;Général et non spécifié;;
+A68;autre référence non classée ailleurs;Général et non spécifié;;
+A69;autres motifs de rencontre non classés ailleurs;Général et non spécifié;;
+A70;tuberculose;Général et non spécifié;effet tardif de la tuberculose infections tuberculeuses quelle que soit la localisation pleurésie tuberculeuse tuberculose;
+A71;rougeole;Général et non spécifié;complications de la rougeole kératite rougeoleuse rougeole;
+A72;varicelle;Général et non spécifié;complications de la varicelle varicelle;
+A73;paludisme;Général et non spécifié;complications du paludisme paludisme;
+A74;rubéole;Général et non spécifié;complications de la rubéole rubéole congénitale rubéole;
+A75;mononucléose infectieuse;Général et non spécifié;fièvre glandulaire mononucléose infectieuse Pfeiffer (maladie de);
+A76;autre exanthème viral;Général et non spécifié;cinquième maladie exanthème viral NCA fièvre avec éruption fièvre avec rash roséole infantile;
+A77;autre maladie virale, maladie virale non classée ailleurs;Général et non spécifié;adénovirus coxsackie (maladie à) dengue fièvre de la Ross River main-pied-bouche (maladie) vaccine virale autre ou NCA (maladie);
+A78;autre maladie infectieuse, maladie infectieuse non classée ailleurs;Général et non spécifié;brucellose fièvre Q infectieuse (maladie) NCA infection à méningocoques infection de site non précisé Lyme (maladie de) maladie sexuellement transmissible NCA mycoplasme mycose NCA rickettsiose scarlatine toxoplasmose;
+A79;cancer non classé ailleurs;Général et non spécifié;cancer de site inconnu cancer de site primaire inconnu cancer NCA métastase de site primaire incertain métastase lorsque le site primaire est inconnu;
+A80;traumatisme non classé ailleurs, lésion traumatique non classée ailleurs;Général et non spécifié;accident de roulage traumatisme ou lésion traumatique NCA;
+A81;polytraumatisme, lésions multiples;Général et non spécifié;lésion traumatique d'organes multiples lésions internes multiples NCA polytraumatisme ou lésions multiples traumatisme fermé de l'abdomen traumatisme fermé du pelvis traumatisme fermé du thorax;
+A82;effet tardif d'un traumatisme;Général et non spécifié;amputation ancienne cicatrice résultant d'une lésion ancienne déformation par effet tardif de traumatisme effet tardif d'un traumatisme;
+A84;empoisonnement par substance médicinale;Général et non spécifié;effet toxique ou surdosage d'une substance médicinale empoisonnement par substance médicinale intoxication par substance médicinale;
+A85;effet secondaire d'une substance médicinale;Général et non spécifié;acné due à un médicament allergie médicamenteuse allergie résultant de médicament allergie anaphylaxie due à un médicament utilisé à dose correcte colite associée aux antibiotiques effet secondaire de médicaments effet secondaire de substances médicinales effet secondaire d'un médicament effet secondaire d'une substance médicinale effets secondaires goutte d’origine médicamenteuse hyperglycémie médicamenteuse hypotension d'origine médicamenteuse;
+A86;effet toxique d'une substance non médicinale;Général et non spécifié;animaux effet toxique de morsure animale effet toxique d'une substance non médicinale insecte (piqûre de) matériaux industriels monoxyde de carbone (effet toxique du) piqûre d'insecte venimeux plante ou serpent venimeux (effet toxique de) plomb serpent venimeux (effet toxique de);
+A87;complication de traitement médical;Général et non spécifié;choc anesthésique complication d'un traitement médical ou chirurgical effet d'une irradiation médicale hémorragie postopératoire d'une plaie hernie post-chirurgicale immédiate infection nosocomiale irradiation diagnostique ou thérapeutique (problèmes consécutifs à) lésion cutanée due à des radiations thérapeutiques plaie chirurgicale infectée réaction à une immunisation ou à une transfusion;
+A88;effet secondaire de facteur physique;Général et non spécifié;asphyxie par noyade coup de chaleur décalage horaire (syndrome du) effet secondaire de facteur physique effet secondaire de la chaleur effet secondaire de la lumière effet secondaire de la pression effet secondaire des radiations effet secondaire du froid effet secondaire du mouvement engelures immersion (noyade) insolation lésion cutanée due à des radiations mal des transports;
+A89;effet secondaire de matériel prothétique;Général et non spécifié;colostomie douleur ou limitation de la fonction résultant de l'ajustement ou du port de matériel effet secondaire de cathéter effet secondaire de matériel prothétique gastrostomie handicap inconfort du à un matériel prothétique pacemaker prothèse articulaire transplantation d'organe valve cardiaque;
+A90;anomalie congénitale non classée ailleurs, anomalie congénitale multiple;Général et non spécifié;anomalie chromosomique anomalie congénitale NCA ou multiple déformation et anomalie congénitale générale Down (syndrome de) génétique NCA (syndrome) Marfan (syndrome de) neurofibromatose problème congénital NCA retard mental dû à une anomalie congénitale;
+A91;résultat d'investigation anormale non classé ailleurs;Général et non spécifié;anatomopathologie ou imagerie anormale inexpliquée hyperglycémie inexpliquée hyperglycémie isolée hyperglycémie hyperuricémie imagerie anormale inexpliquée résultat d'investigation anormale NCA trouble électrolytique inexpliqué;
+A92;allergie non classée ailleurs, réaction allergique non classée ailleurs;Général et non spécifié;allergie alimentaire allergie non précisée allergie ou réaction allergique NCA choc anaphylactique oedème allergique oedème angioneurotique réaction allergique non précisée;
+A93;nouveau-né prématuré;Général et non spécifié;nouveau-né prématuré;
+A94;autre morbidité périnatale;Général et non spécifié;morbidité périnatale NCA;
+A95;mortalité périnatale;Général et non spécifié;mort périnatale mortalité périnatale;
+A96;mort;Général et non spécifié;mort;
+A97;pas de maladie;Général et non spécifié;pas de maladie (épisode);
+A98;gestion de la santé, médecine préventive;Général et non spécifié;épisode d’entretien de la santé épisode préventif d’ordre génétique gestion de la santé (épisode de) médecine préventive (épisode de) prévention génétique;
+A99;maladie de nature non précisée, condition de nature non précisée, maladie de site non précisé, condition de site non précisé;Général et non spécifié;maladie ou condition de nature ou de site non précisé porteur de maladie NCA porteur sain de maladie infectieuse ou parasitaire surveillance de problème en cours (épisode de) NCA;
+A;Général et non spécifié;Chapitre;;
+ACO;Anomalies congénitales;Composant;;
+B02;ganglion lymphatique augmenté de volume, ganglion lymphatique douloureux;sang, système hématopoiétique et immunologique;adénopathie(s) avec ou sans douleur ou sensibilité ganglion lymphatique augmenté de volume ou douloureux ganglions lymphatiques NCA (symptômes et plaintes concernant les) gonflement d'un ganglion lymphatique;
+B04;symptômes et plaintes concernant le sang;sang, système hématopoiétique et immunologique;concernant le sang (symptôme ou plainte concernant le);R68.8
+B25;peur du SIDA ou du VIH;sang, système hématopoiétique et immunologique;peur du SIDA ou du VIH;Z71.1
+B26;peur du cancer du sang, peur du cancer du système lymphatique;sang, système hématopoiétique et immunologique;peur du cancer du sang peur du cancer du système lymphatique;Z71.1
+B27;peur d'avoir une autre maladie du sang, peur d'avoir une autre maladie des organes lymphatiques;sang, système hématopoiétique et immunologique;peur d'avoir une autre maladie du sang ou des organes lymphatiques;Z71.1
+B28;limitation de la fonction (B), incapacité (B);sang, système hématopoiétique et immunologique;invalidité suite de troubles hématologiques limitation de la fonction ou incapacité;Z73.6
+B29;autre symptômes et plaintes du système lymphatique, autre symptômes et plaintes du système immunologique;sang, système hématopoiétique et immunologique;système lymphatique ou immunologique (symptôme ou plainte du) NCA;R68.8
+B30;examen médical complet, bilan de santé détaillé;sang, système hématopoiétique et immunologique;;
+B31;examen médical partiel, bilan de santé partiel;sang, système hématopoiétique et immunologique;;
+B32;test de sensibilité;sang, système hématopoiétique et immunologique;;
+B33;examen microbiologique, Examen immunologique;sang, système hématopoiétique et immunologique;;
+B34;analyse de sang;sang, système hématopoiétique et immunologique;;
+B35;analyse d'urine;sang, système hématopoiétique et immunologique;;
+B36;analyse de selles;sang, système hématopoiétique et immunologique;;
+B37;cytologie, histologie;sang, système hématopoiétique et immunologique;;
+B38;autre analyse de laboratoire non classée ailleurs;sang, système hématopoiétique et immunologique;;
+B39;epreuve fonctionnelle physique;sang, système hématopoiétique et immunologique;;
+B40;endoscopie diagnostique;sang, système hématopoiétique et immunologique;;
+B41;radiologie diagnostique, imagerie;sang, système hématopoiétique et immunologique;;
+B42;tracé électrique;sang, système hématopoiétique et immunologique;;
+B43;autre procédure diagnostique;sang, système hématopoiétique et immunologique;;
+B44;vaccination, médication préventive;sang, système hématopoiétique et immunologique;;
+B45;recommandation, éducation pour la santé, avis, régime;sang, système hématopoiétique et immunologique;;
+B46;discussion avec un dispensateur de soins de santé primaire;sang, système hématopoiétique et immunologique;;
+B47;discussion avec un spécialiste;sang, système hématopoiétique et immunologique;;
+B48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;sang, système hématopoiétique et immunologique;;
+B49;autre procédure préventive;sang, système hématopoiétique et immunologique;;
+B50;médication, prescription, injection, renouvellement de prescription;sang, système hématopoiétique et immunologique;;
+B51;incision, drainage, aspiration de liquide corporel;sang, système hématopoiétique et immunologique;;
+B52;excision, biopsie, cautérisation, débridement;sang, système hématopoiétique et immunologique;;
+B53;cathétérisme, intubation, dilatatation, appareillage;sang, système hématopoiétique et immunologique;;
+B54;réparation, fixation, suture, plâtre, prothèse;sang, système hématopoiétique et immunologique;;
+B55;traitement local, infiltration;sang, système hématopoiétique et immunologique;;
+B56;traitement local, infiltration;sang, système hématopoiétique et immunologique;;
+B57;thérapie manuelle, médecine physique;sang, système hématopoiétique et immunologique;;
+B58;conseil thérapeutique, écoute thérapeutique, psychothérapie;sang, système hématopoiétique et immunologique;;
+B59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;sang, système hématopoiétique et immunologique;;
+B60;résultat d'analyses, Résultat d'examens;sang, système hématopoiétique et immunologique;;
+B61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;sang, système hématopoiétique et immunologique;;
+B62;procédure administrative;sang, système hématopoiétique et immunologique;;
+B63;rencontre de suivi non spécifiée;sang, système hématopoiétique et immunologique;;
+B64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;sang, système hématopoiétique et immunologique;;
+B65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;sang, système hématopoiétique et immunologique;;
+B66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;sang, système hématopoiétique et immunologique;;
+B67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;sang, système hématopoiétique et immunologique;;
+B68;autre référence non classée ailleurs;sang, système hématopoiétique et immunologique;;
+B69;autres motifs de rencontre non classés ailleurs;sang, système hématopoiétique et immunologique;;
+B70;adénite aiguë;sang, système hématopoiétique et immunologique;abcès d'un ganglion lymphatique adénite aiguë lymphadénite;
+B71;adénite chronique, adénite non-spécifique;sang, système hématopoiétique et immunologique;adénite chronique ou non spécifique adénite mésentérique lymphadénite chronique ou non spécifique;
+B72;maladie de hodgkin, lymphome;sang, système hématopoiétique et immunologique;Hodgkin (maladie de) lymphome;
+B73;leucémie;sang, système hématopoiétique et immunologique;leucémie;
+B74;autre cancer du sang;sang, système hématopoiétique et immunologique;cancer du sang NCA myélome multiple myéloprolifératif (syndrome);
+B75;tumeur de nature bénigne du sang, tumeur de nature indéterminée du sang, tumeur de nature bénigne du système lymphatique, tumeur de nature indéterminée du système lymphatique;sang, système hématopoiétique et immunologique;polycythemia rubra vera tumeur de nature bénigne ou indéterminée du sang ou du système lymphatique Vaquez (maladie de);
+B76;rupture traumatique de la rate;sang, système hématopoiétique et immunologique;rupture traumatique de la rate;S36.0
+B77;autre lésion traumatique du sang, autre lésion traumatique du système lymphatique, autre lésion traumatique de la rate;sang, système hématopoiétique et immunologique;lésion traumatique du sang ou du syst lymphatique ou de la rate NCA;
+B78;anémie hémolytique héréditaire;sang, système hématopoiétique et immunologique;anémie à caractère falciforme présent anémie à cellules falciformes anémie hémolytique héréditaire sphérocytose thalassémie;
+B79;autre anomalie congénitale du sang, autre anomalie congénitale du système lymphatique;sang, système hématopoiétique et immunologique;anémie congénitale anomalie congénitale du sang ou du système lymphatique;
+B80;anémie par déficience en fer;sang, système hématopoiétique et immunologique;anémie imputable à une perte de sang anémie par carence en fer;
+B81;anémie par carence en vit b12, anémie par carence en acide folique;sang, système hématopoiétique et immunologique;anémie macrocytaire anémie par carence en folate anémie par carence en vit B12 ou acide folique anémie pernicieuse;
+B82;autre anémie, anémie indéterminée;sang, système hématopoiétique et immunologique;anémie aplasique anémie autre ou indéterminée anémie hémolytique acquise anémie par carence en protéines anémie;
+B83;purpura, défaut de coagulation;sang, système hématopoiétique et immunologique;défaut de coagulation hémophilie plaquettes anormales purpura thrombocytopénie;
+B84;globules blancs anormaux;sang, système hématopoiétique et immunologique;agranulocytose inexpliquée éosinophilie inexpliquée globules blancs anormaux leucocytes anormaux inexpliqués leucocytose inexpliquée lymphocytose inexpliquée neutropénie inexpliquée;
+B87;splénomégalie;sang, système hématopoiétique et immunologique;splénomégalie;
+B90;infection par le virus HIV, SIDA;sang, système hématopoiétique et immunologique;infection par le virus HIV SIDA virus VIH (maladie par le);
+B99;autre maladie du sang. autre maladie du système lymphatique. autre maladie de la rate;sang, système hématopoiétique et immunologique;anomalie des globules rouges anomalie hématologique non précisée défaut du complément hypersplénisme immunodéficience maladie auto-immune du sang polyglobulie secondaire sang (maladie du) NCA sarcoïdose système lymphatique ou de la rate (maladie du) NCA vitesse de sédimentation élevée;
+B;sang, système hématopoiétique et immunologique;Chapitre;;
+CHA;Chapitre;Classification Internationale des Soins Primaires;;
+COM;Composant;Classification Internationale des Soins Primaires;;
+D01;douleur abdominale généralisée, crampes abdominales généralisées;Système digestif;colique abdominale colique du nourrisson crampes abdominales généralisées douleur abdominale généralisée douleur abdominale NCA inconfort abdominal;
+D02;douleur abdominale, douleur épigastrique;Système digestif;distension douleur abdominale ou épigastrique douleur d'estomac douleur épigastrique inconfort épigastrique sensation d'avoir trop mangé;R10.1
+D03;brûlure, brûlant, brûlement, estomac;Système digestif;acidité brûlant brûlement brûlure digestive brûlures d'estomac pyrosis régurgitation;R12
+D04;douleur rectale, douleur anale;Système digestif;douleur rectale ou anale proctalgie fugace spasme anal;
+D05;démangeaisons périanales;Système digestif;démangeaisons péri-anales prurit anogénital prurit périanal;
+D06;autre douleur abdominale localisée;Système digestif;crampes abdominales localisées douleur abdominale localisée NCA douleur colique;
+D07;dyspepsie, indigestion;Système digestif;dyspepsie ou indigestion dyspepsie indigestion NCA;K30
+D08;flatulence, gaz, renvoi;Système digestif;ballonnement abdominal ballonnement distension gazeuse douleur due aux gaz intestinaux éructation flatulence abdominale flatulence ou gaz ou renvoi flatulence gaz abdominaux renvois vents;R14
+D09;nausée;Système digestif;nausée;R11
+D10;vomissement;Système digestif;haut le coeur hyperémèse vomissement;
+D11;diarrhée;Système digestif;diarrhée selles aqueuses selles fréquentes ou molles;
+D12;constipation;Système digestif;constipation fécalome;
+D13;jaunisse;Système digestif;ictère jaunisse;R17
+D14;hématémèse, vomissement de sang;Système digestif;hématémèse;K92.0
+D15;méléna;Système digestif;méléna selles noires;K92.1
+D16;saignement rectal;Système digestif;saignement rectal sang frais dans les selles;K62.5
+D17;incontinence rectale;Système digestif;incontinence fécale incontinence rectale;R15
+D18;modification des selles, modification des mouvements intestinaux;Système digestif;modification des mouvements intestinaux modification des selles ou des mouvements intestinaux modifications des selles NCA prothèse dentaire;
+D19;symptômes et plaintes des dents, symptômes et plaintes des gencives;Système digestif;dent (problème de) dentition (problème de) dents (symptôme et plainte des) fausses dents gencive (symptôme et plainte de la) gencives (problème de) inflammation gingivale mal aux dents poussée dentaire rage de dent saignement gingival;
+D20;symptômes et plaintes de la bouche, symptômes et plaintes de la langue, symptômes et plaintes des lèvres;Système digestif;bave bouche (symptôme et plainte de la) bouche douloureuse bouche sèche halitose langue chargée langue ou des lèvres (symptôme et plainte de la) lèvres gercées lèvres gonflées mauvaise haleine plainte de la bouche;
+D21;problème de déglutition;Système digestif;déglutition (problème de) dysphagie sensation d'étranglement;R13
+D23;hépatomégalie;Système digestif;hépatomégalie;
+D24;masse abdominale non classée ailleurs;Système digestif;masse abdominale NCA protubérance abdominale;R19.0
+D25;distension abdominale;Système digestif;distension abdominale gonflement abdominal sans masse modification de volume abdominal;R19.0
+D26;peur du cancer du système digestif;Système digestif;peur du cancer du système digestif;Z71.1
+D27;peur d'avoir une autre maladie digestive;Système digestif;peur d'avoir une autre maladie digestive peur d'avoir une maladie digestive autre que le cancer;Z71.1
+D28;limitation de la fonction (D), incapacité (D);Système digestif;limitation de la fonction ou incapacité;Z73.6
+D29;autre symptômes et plaintes du système digestif;Système digestif;ascite grincement des dents système digestif (symptôme ou plainte du) NCA;
+D30;examen médical complet, bilan de santé détaillé;Système digestif;;
+D31;examen médical partiel, bilan de santé partiel;Système digestif;;
+D32;test de sensibilité;Système digestif;;
+D33;examen microbiologique, Examen immunologique;Système digestif;;
+D34;analyse de sang;Système digestif;;
+D35;analyse d'urine;Système digestif;;
+D36;analyse de selles;Système digestif;;
+D37;cytologie, histologie;Système digestif;;
+D38;autre analyse de laboratoire non classée ailleurs;Système digestif;;
+D39;epreuve fonctionnelle physique;Système digestif;;
+D40;endoscopie diagnostique;Système digestif;;
+D41;radiologie diagnostique, imagerie;Système digestif;;
+D42;tracé électrique;Système digestif;;
+D43;autre procédure diagnostique;Système digestif;;
+D44;vaccination, médication préventive;Système digestif;;
+D45;recommandation, éducation pour la santé, avis, régime;Système digestif;;
+D46;discussion avec un dispensateur de soins de santé primaire;Système digestif;;
+D47;discussion avec un spécialiste;Système digestif;;
+D48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;Système digestif;;
+D49;autre procédure préventive;Système digestif;;
+D50;médication, prescription, injection, renouvellement de prescription;Système digestif;;
+D51;incision, drainage, aspiration de liquide corporel;Système digestif;;
+D52;excision, biopsie, cautérisation, débridement;Système digestif;;
+D53;cathétérisme, intubation, dilatatation, appareillage;Système digestif;;
+D54;réparation, fixation, suture, plâtre, prothèse;Système digestif;;
+D55;traitement local, infiltration;Système digestif;;
+D56;traitement local, infiltration;Système digestif;;
+D57;thérapie manuelle, médecine physique;Système digestif;;
+D58;conseil thérapeutique, écoute thérapeutique, psychothérapie;Système digestif;;
+D59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;Système digestif;;
+D60;résultat d'analyses, Résultat d'examens;Système digestif;;
+D61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;Système digestif;;
+D62;procédure administrative;Système digestif;;
+D63;rencontre de suivi non spécifiée;Système digestif;;
+D64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;Système digestif;;
+D65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;Système digestif;;
+D66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;Système digestif;;
+D67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;Système digestif;;
+D68;autre référence non classée ailleurs;Système digestif;;
+D69;autres motifs de rencontre non classés ailleurs;Système digestif;;
+D70;infection gastro-intestinale;Système digestif;choléra entérite infectieuse gastro-entérite infectieuse prouvée infection gastro-intestinale ou dysenterie par organismes définis incluant giardia salmonelles shigelles typhoïde;
+D71;oreillons;Système digestif;méningite ourlienne orchite ourlienne oreillons pancréatite ourlienne;
+D72;hépatite virale;Système digestif;hépatite virale hépatites chroniques actives;
+D73;gastro-entérite présumée infectieuse;Système digestif;diarrhée ou vomissements présumés infectieux dysenterie NCA gastro-entérite présumée infectieuse grippe intestinale infection présumée digestive intoxication alimentaire;
+D74;cancer de l'estomac;Système digestif;cancer de l'estomac cancer du système digestif;
+D75;cancer du colon, cancer du rectum;Système digestif;cancer du côlon cancer du rectum;
+D76;cancer du pancréas;Système digestif;cancer du pancréas;
+D77;autre cancer digestif, cancer digestif non classé ailleurs;Système digestif;cancer de la vésicule biliaire cancer de l'oesophage cancer digestif NCA cancer du foie cancer primitif du système digestif, autre;
+D78;tumeur de nature bénigne du système digestif, tumeur de nature indéterminée du système digestif;Système digestif;polype de l'estomac polype du côlon polype du duodénum polype du rectum tumeur de nature bénigne ou indéterminée du système digestif;
+D79;corps étranger du système digestif;Système digestif;corps étranger dans le rectum corps étranger de l'oesophage corps étranger dégluti corps étranger du système digestif y compris de la bouche;
+D80;autre lésion traumatique du système digestif;Système digestif;langue (lésion traumatique de la) lésion traumatique des dents lésion traumatique des gencives lésion traumatique du système digestif NCA lésion traumatique d'un organe abdominal;
+D81;anomalie congénitale du système digestif;Système digestif;anomalie congénitale biliaire anomalie congénitale du système digestif atrésie oesophagienne congénitale bec de lièvre diverticule de Meckel fente labiale et fente palatine frein de la langue Hirschprung (maladie de) mégacôlon congénital sténose du pylore;
+D82;maladie des dents, maladie des gencives;Système digestif;abcès dentaire caries dents et des gencives (maladie des) gingivite malocclusion dentaire trouble de l'articulation temporo-maxillaire;
+D83;maladie de la bouche, maladie de la langue, maladie des lèvres;Système digestif;angine de Vincent bouche (maladie de la) calcul salivaire chéilite angulaire glossite langue et des lèvres (maladie de la) mucocèle muguet parotidite stomatite ulcération aphteuse;
+D84;maladie de l’oesophage;Système digestif;achalasie de l'oesophage diverticule de l'oesophage Mallory-Weiss (syndrome de) oesophage (maladie de l’) oesophagite reflux gastro-oesophagien ulcération de l’oesophage ulcère de l’oesophage;
+D85;ulcère duodénal;Système digestif;ulcère duodénal hémorragique ulcère duodénal perforé ulcère duodénal ulcère sténosant;
+D86;autre ulcère peptique;Système digestif;érosion gastrique aiguë ulcère gastrique marginal ulcère gastrique ulcère gastro-jéjunal ulcère peptique NCA;
+D87;trouble de la fonction gastrique;Système digestif;dilatation aiguë de l'estomac duodénite gastrite trouble de la fonction gastrique;
+D88;appendicite;Système digestif;abcès digestif appendicite perforation appendiculaire;
+D89;hernie inguinale;Système digestif;hernie inguinale;
+D90;hernie hiatale;Système digestif;hernie diaphragmatique hernie hiatale;
+D91;autre hernie abdominale;Système digestif;hernie abdominale NCA hernie abdominale hernie fémorale hernie ombilicale;
+D92;maladie diverticulaire;Système digestif;diverticulaire (maladie) diverticulite diverticulose intestinale;
+D93;syndrome du colon irritable;Système digestif;colite muqueuse côlon irritable (syndrome du) côlon spastique trouble digestif fonctionnel;
+D94;entérite chronique, colite ulcéreuse;Système digestif;colite ulcéreuse colite ulcérative Cröhn (maladie de) entérite chronique ou colite ulcéreuse entérite et gastro-entérite non infectieuse entérite régionale;
+D95;fissure anale, abcès périanal;Système digestif;abcès ischio-rectal abcès péri-anal fissure anale fistule anale;
+D96;vers, autres parasites;Système digestif;cestodes hydatidose larva migrans parasites intestinaux non précisés trichinose vers ou autre parasite;
+D97;maladie du foie non classé ailleurs;Système digestif;cirrhose foie NCA (maladie du) hépatite alcoolique hépatite NCA hypertension portale insuffisance hépatique stéatose hépatique;
+D98;cholécystite, cholélithiase;Système digestif;angiocholite cholécystite cholélithiase colique biliaire lithiase vésiculaire;
+D99;autre maladie du système digestif;Système digestif;adhérences abdominales artérite mésentérique dumping (syndrome de) gastro-entérite alimentaire gastro-entérite allergique gastro-entérite toxique gastro-entéropathie allergique gastro-entéropathie toxique hernie post-chirurgicale à long terme iléus insuffisance vasculaire intestinale intolérance alimentaire intolérance au lactose invagination intestinale malabsorption (syndrome de) maladie coeliaque mégacôlon secondaire obstruction intestinale pancréatique (maladie) NCA péritonite sprue système digestif (maladie du) NCA vasculaire mésentérique (maladie);
+D;Système digestif;Chapitre;;
+F01;oeil douloureux;Oeil;oeil douloureux;H57.1
+F02;oeil rouge;Oeil;oeil enflammé oeil injecté de sang oeil rouge;H57.8
+F03;écoulement de l’oeil;Oeil;écoulement de l’oeil écoulement purulent de l’oeil larmoiement oeil qui pleure;H04.2
+F04;taches visuelles, taches flottantes;Oeil;mouches volantes taches fixes ou flottantes dans le champ visuel taches visuelles ou flottantes;H53.1
+F05;autre perturbation de la vision;Oeil;cécité temporaire NCA difficulté à lire diplopie éblouissement faiblesse oculaire fatigue oculaire perturbation de la vision NCA photophobie scotome vision floue vision trouble;
+F13;sensation oculaire anormale;Oeil;démangeaison oculaire oeil brûlant oeil qui pique oeil sec sensation anormale dans l'oeil sensation oculaire anormale;H57.8
+F14;mouvements oculaires anormaux;Oeil;clignement anormal de la paupière mouvement anormal par fatigue oculaire mouvements oculaires anormaux nystagmus;H55
+F15;apparence anormale de l’oeil;Oeil;apparence anormale de l’oeil modification de la couleur des yeux yeux gonflés;H57.8
+F16;symptômes et plaintes de la paupière;Oeil;paupière (symptôme et plainte de la) ptosis palpébral;
+F17;symptômes et plaintes concernant les lunettes;Oeil;lunettes (symptôme et plainte concernant les);Z46.0
+F18;symptômes et plaintes concernant les lentilles de contact;Oeil;lentilles de contact (problème de) lentilles de contact (symptôme et plainte concernant les);Z46.0
+F27;peur d'avoir une maladie de l’oeil;Oeil;peur d'avoir une maladie de l’oeil peur de devenir aveugle;Z71.1
+F28;limitation de la fonction (F), incapacité (F);Oeil;cécité d'un oeil handicap suite à un problème de l'oeil ou de la vision limitation de la fonction ou incapacité oeil borgne;
+F29;autre symptômes et plaintes de l’oeil;Oeil;oeil (symptôme et plainte) NCA;
+F30;examen médical complet, bilan de santé détaillé;Oeil;;
+F31;examen médical partiel, bilan de santé partiel;Oeil;;
+F32;test de sensibilité;Oeil;;
+F33;examen microbiologique, Examen immunologique;Oeil;;
+F34;analyse de sang;Oeil;;
+F35;analyse d'urine;Oeil;;
+F36;analyse de selles;Oeil;;
+F37;cytologie, histologie;Oeil;;
+F38;autre analyse de laboratoire non classée ailleurs;Oeil;;
+F39;epreuve fonctionnelle physique;Oeil;;
+F40;endoscopie diagnostique;Oeil;;
+F41;radiologie diagnostique, imagerie;Oeil;;
+F42;tracé électrique;Oeil;;
+F43;autre procédure diagnostique;Oeil;;
+F44;vaccination, médication préventive;Oeil;;
+F45;recommandation, éducation pour la santé, avis, régime;Oeil;;
+F46;discussion avec un dispensateur de soins de santé primaire;Oeil;;
+F47;discussion avec un spécialiste;Oeil;;
+F48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;Oeil;;
+F49;autre procédure préventive;Oeil;;
+F50;médication, prescription, injection, renouvellement de prescription;Oeil;;
+F51;incision, drainage, aspiration de liquide corporel;Oeil;;
+F52;excision, biopsie, cautérisation, débridement;Oeil;;
+F53;cathétérisme, intubation, dilatatation, appareillage;Oeil;;
+F54;réparation, fixation, suture, plâtre, prothèse;Oeil;;
+F55;traitement local, infiltration;Oeil;;
+F56;traitement local, infiltration;Oeil;;
+F57;thérapie manuelle, médecine physique;Oeil;;
+F58;conseil thérapeutique, écoute thérapeutique, psychothérapie;Oeil;;
+F59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;Oeil;;
+F60;résultat d'analyses, Résultat d'examens;Oeil;;
+F61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;Oeil;;
+F62;procédure administrative;Oeil;;
+F63;rencontre de suivi non spécifiée;Oeil;;
+F64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;Oeil;;
+F65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;Oeil;;
+F66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;Oeil;;
+F67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;Oeil;;
+F68;autre référence non classée ailleurs;Oeil;;
+F69;autres motifs de rencontre non classés ailleurs;Oeil;;
+F70;conjonctivite infectieuse;Oeil;catarrhe occulo-nasal viral conjonctivite bactérienne conjonctivite infectieuse conjonctivite virale;
+F71;conjonctivite allergique;Oeil;conjonctivite allergique avec ou sans rhinorrhée conjonctivite allergique;H10.1
+F72;blépharite, orgelet, chalazion;Oeil;blépharite chalazion dermatite des paupières dermatose des paupières hordeolum infection de la paupière kyste des glandes de Meibomius kyste du tarse oculaire orgelet paupières enflammées;
+F73;autre infection de l'oeil, autre inflammation de l’oeil;Oeil;dacryocystite herpès de l'oeil sans ulcère cornéen herpès simplex de l’oeil sans ulcère cornéen infection ou inflammation de l’oeil NCA inflammation de l'orbite irido-cyclite iritis kératite;
+F74;tumeur de l’oeil et des annexes;Oeil;tumeur de l’oeil et des annexes;
+F75;contusion de l'oeil, hémorragie de l’oeil;Oeil;contusion de l'oeil contusion ou hémorragie de l’oeil hémorragie de l'oeil hémorragie sous conjonctivale hyphéma oeil au beurre noir;
+F76;corps étranger dans l’oeil;Oeil;corps étranger dans l’oeil corps étranger dans l'oeil;
+F79;autre lésion traumatique de l’oeil;Oeil;abrasion de la cornée cécité des neiges coup d'arc lésion traumatique de l’oeil NCA traumatisme de l'oeil NCA;
+F80;sténose du canal lacrymal de l'enfant;Oeil;sténose du canal lacrymal de l'enfant;Q10.5
+F81;autre anomalie congénitale de l’oeil;Oeil;anomalie congénitale de l’oeil cataracte congénitale glaucome congénital;
+F82;décollement de la rétine;Oeil;décollement de la rétine;
+F83;rétinopathie;Oeil;rétinopathie diabétique rétinopathie hypertensive rétinopathie;
+F84;dégénérescence maculaire;Oeil;dégénérescence maculaire;H35.3
+F85;ulcère de la cornée;Oeil;kératite virale ulcère de la cornée ulcère dendritique de la cornée ulcère herpétique de la cornée;
+F86;trachome;Oeil;trachome;
+F91;défaut de réfraction;Oeil;astigmatisme défaut de réfraction erreur de réfraction hypermétropie myopie presbytie vision de près ou de loin (problème de);
+F92;cataracte;Oeil;cataracte;
+F93;glaucome;Oeil;glaucome tension oculaire augmentée;
+F94;cécité;Oeil;cécité complète cécité partielle ou totale des deux yeux cécité partielle cécité permanente;
+F95;strabisme;Oeil;loucherie strabisme;
+F99;autre maladie de l’oeil et des annexes;Oeil;altération de la vision des couleurs amblyopie arc sénile artérite ophtalmique artérite rétinienne cécité nocturne cil incarné ectropion entropion épisclérite héméralopie obstruction du canal lacrymal chez la personne âgée oedème de la papille oeil et des annexes (maladie de) NCA opacité cornéenne orbite (maladie de l') perte de la vision des couleurs ptérygion sclérite vision des couleurs altérée;
+F;Oeil;Chapitre;;
+H01;douleur d'oreille, otalgie;Oreille;douleur d'oreille ou otalgie;H92.0
+H02;problème d'audition;Oreille;audition (problème d');H93.2
+H03;acouphène, bourdonnements d'oreille;Oreille;acouphène bourdonnement d'oreille écho dans l'oreille;H93.1
+H04;écoulement de l'oreille;Oreille;écoulement de l'oreille;H92.1
+H05;saignement de l'oreille;Oreille;écoulement de sang de l'oreille saignement de l'oreille sang dans l'oreille;H92.2
+H13;sensation d'oreille bouchée;Oreille;oreilles obstruées sensation d'oreille bouchée;H93.8
+H15;préoccupé par l'aspect des oreilles;Oreille;préoccupé par l'apparence des oreilles;R46.8
+H27;peur d'avoir une maladie de l'oreille;Oreille;peur d'avoir une maladie de l'oreille peur de la surdité;Z71.1
+H28;limitation de la fonction (H), incapacité (H);Oreille;limitation de la fonction ou incapacité surdité d'une oreille surdité temporaire;Z73.6
+H29;autre symptômes et plaintes de l'oreille;Oreille;crépitement d'oreille démangeaison de l'oreille détonation dans l'oreille oreille (symptôme et plainte de l') NCA tiraillement des oreilles;
+H30;examen médical complet, bilan de santé détaillé;Oreille;;
+H31;examen médical partiel, bilan de santé partiel;Oreille;;
+H32;test de sensibilité;Oreille;;
+H33;examen microbiologique, Examen immunologique;Oreille;;
+H34;analyse de sang;Oreille;;
+H35;analyse d'urine;Oreille;;
+H36;analyse de selles;Oreille;;
+H37;cytologie, histologie;Oreille;;
+H38;autre analyse de laboratoire non classée ailleurs;Oreille;;
+H39;epreuve fonctionnelle physique;Oreille;;
+H40;endoscopie diagnostique;Oreille;;
+H41;radiologie diagnostique, imagerie;Oreille;;
+H42;tracé électrique;Oreille;;
+H43;autre procédure diagnostique;Oreille;;
+H44;vaccination, médication préventive;Oreille;;
+H45;recommandation, éducation pour la santé, avis, régime;Oreille;;
+H46;discussion avec un dispensateur de soins de santé primaire;Oreille;;
+H47;discussion avec un spécialiste;Oreille;;
+H48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;Oreille;;
+H49;autre procédure préventive;Oreille;;
+H50;médication, prescription, injection, renouvellement de prescription;Oreille;;
+H51;incision, drainage, aspiration de liquide corporel;Oreille;;
+H52;excision, biopsie, cautérisation, débridement;Oreille;;
+H53;cathétérisme, intubation, dilatatation, appareillage;Oreille;;
+H54;réparation, fixation, suture, plâtre, prothèse;Oreille;;
+H55;traitement local, infiltration;Oreille;;
+H56;traitement local, infiltration;Oreille;;
+H57;thérapie manuelle, médecine physique;Oreille;;
+H58;conseil thérapeutique, écoute thérapeutique, psychothérapie;Oreille;;
+H59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;Oreille;;
+H60;résultat d'analyses, Résultat d'examens;Oreille;;
+H61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;Oreille;;
+H62;procédure administrative;Oreille;;
+H63;rencontre de suivi non spécifiée;Oreille;;
+H64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;Oreille;;
+H65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;Oreille;;
+H66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;Oreille;;
+H67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;Oreille;;
+H68;autre référence non classée ailleurs;Oreille;;
+H69;autres motifs de rencontre non classés ailleurs;Oreille;;
+H70;otite externe;Oreille;abcès du conduit auditif externe dermatite affectant le conduit auditif externe dermatite du conduit auditif externe eczéma du conduit auditif externe furoncle du conduit auditif externe oreille de nageur otite externe;
+H71;otite moyenne aiguë, myringite;Oreille;myringite otite moyenne aiguë suppurée otite moyenne aiguë(OMA) otite moyenne NCA perforation tympanique avec infection aiguë;
+H72;otite moyenne séreuse;Oreille;glue ear otite moyenne exsudative (OME) otite moyenne séreuse;
+H73;salpingite d'eustache;Oreille;catarrhe ou dysfonctionnement de la trompe d'Eustache dysfonctionnement de la trompe d'Eustache obstruction tubaire salpingite d'Eustache;
+H74;otite moyenne chronique;Oreille;cholestéatome mastoïdite otite moyenne chronique suppurée otite moyenne chronique perforation tympanique avec infection chronique;
+H75;tumeur de l'oreille;Oreille;polype de l’oreille tumeur de l'oreille;
+H76;corps étranger dans l'oreille;Oreille;corps étranger dans l'oreille;T16
+H77;perforation du tympan;Oreille;lésion traumatique du tympan perforation du tympan;
+H78;lésion traumatique superficielle de l'oreille;Oreille;lésion traumatique du conduit auditif externe ou du pavillon lésion traumatique superficielle de l'oreille;S00.4
+H79;autre lésion traumatique de l'oreille;Oreille;lésion traumatique de la membrane tympanique lésion traumatique de l'oreille NCA perforation du tympan par barotraumatisme perforation traumatique du tympan;
+H80;anomalie congénitale de l'oreille;Oreille;anomalie congénitale de l'oreille auricule accessoire oreilles décollées oreilles en chou-fleur;
+H81;excès de cérumen;Oreille;cérumen dans le canal de l'oreille (symptôme et plainte suite à la présence de) excès de cérumen;H61.2
+H82;syndrome vertigineux;Oreille;labyrinthite Ménière (maladie de) neuronite vestibulaire vertige bénin paroxystique ou positionnel vertigineux (syndrome) vertigineux spécifique (syndrome);
+H83;otosclérose;Oreille;otosclérose;
+H84;presbyacousie;Oreille;presbyacousie;H91.1
+H85;traumatisme sonore;Oreille;surdité due au bruit traumatisme acoustique traumatisme sonore;H83.3
+H86;surdité;Oreille;surdité congénitale partielle ou complète des deux oreilles surdité des deux oreilles surdité;
+H99;autre maladie de l'oreille, autre maladie de la mastoïde;Oreille;oreille ou de la mastoïde (maladie de l') NCA polype de l'oreille moyenne polype de l'oreille;
+H;Oreille;Chapitre;;
+INF;Infections;Composant;;
+K01;douleur cardiaque;cardio-vasculaire;douleur attribuée au coeur douleur cardiaque;R07.2
+K02;oppression, constriction cardiaque;cardio-vasculaire;constriction cardiaque oppression ou constriction cardiaque pesanteur cardiaque;R07.2
+K03;douleur cardiovasculaire non classée ailleurs;cardio-vasculaire;douleur cardiovasculaire NCA;R09.8
+K04;palpitations, perception des battements cardiaques;cardio-vasculaire;palpitations perception des battements cardiaques tachycardie NCA tachycardie;
+K05;autre battement cardiaque irrégulier;cardio-vasculaire;battements cardiaques irréguliers (autres);R00.8
+K06;veines proéminentes;cardio-vasculaire;naevus arachnéen naevus stellaire veines proéminentes;
+K07;oedème des chevilles, gonflement des chevilles;cardio-vasculaire;chevilles gonflées ou oedème gonflement des chevilles hydropisie jambes gonflées oedème des chevilles pieds gonflés rétention aqueuse;
+K22;facteur de risque de maladie cardio-vasculaire;cardio-vasculaire;épisode antérieur ou autre facteur de risque cardiovasculaire facteur de risque de maladie cardio-vasculaire;
+K24;peur d'avoir une maladie du coeur;cardio-vasculaire;peur d'avoir une crise cardiaque peur d'avoir une maladie cardio-vasculaire peur d'avoir une maladie de coeur;Z71.1
+K25;peur d'avoir de l'hypertension;cardio-vasculaire;peur d'avoir de l'hypertension;Z71.1
+K27;peur d'avoir une autre maladie cardio-vasculaire;cardio-vasculaire;peur d'avoir une autre maladie cardio-vasculaire;Z71.1
+K28;limitation de la fonction (K), incapacité (K);cardio-vasculaire;limitation de la fonction ou incapacité;
+K29;autre symptômes et plaintes cardiovasculaires;cardio-vasculaire;baisse de tension cardiovasculaire (symptôme et plainte) NCA coeur faible ennuis cardiaques;
+K30;examen médical complet, bilan de santé détaillé;cardio-vasculaire;;
+K31;examen médical partiel, bilan de santé partiel;cardio-vasculaire;;
+K32;test de sensibilité;cardio-vasculaire;;
+K33;examen microbiologique, Examen immunologique;cardio-vasculaire;;
+K34;analyse de sang;cardio-vasculaire;;
+K35;analyse d'urine;cardio-vasculaire;;
+K36;analyse de selles;cardio-vasculaire;;
+K37;cytologie, histologie;cardio-vasculaire;;
+K38;autre analyse de laboratoire non classée ailleurs;cardio-vasculaire;;
+K39;epreuve fonctionnelle physique;cardio-vasculaire;;
+K40;endoscopie diagnostique;cardio-vasculaire;;
+K41;radiologie diagnostique, imagerie;cardio-vasculaire;;
+K42;tracé électrique;cardio-vasculaire;;
+K43;autre procédure diagnostique;cardio-vasculaire;;
+K44;vaccination, médication préventive;cardio-vasculaire;;
+K45;recommandation, éducation pour la santé, avis, régime;cardio-vasculaire;;
+K46;discussion avec un dispensateur de soins de santé primaire;cardio-vasculaire;;
+K47;discussion avec un spécialiste;cardio-vasculaire;;
+K48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;cardio-vasculaire;;
+K49;autre procédure préventive;cardio-vasculaire;;
+K50;médication, prescription, injection, renouvellement de prescription;cardio-vasculaire;;
+K51;incision, drainage, aspiration de liquide corporel;cardio-vasculaire;;
+K52;excision, biopsie, cautérisation, débridement;cardio-vasculaire;;
+K53;cathétérisme, intubation, dilatatation, appareillage;cardio-vasculaire;;
+K54;réparation, fixation, suture, plâtre, prothèse;cardio-vasculaire;;
+K55;traitement local, infiltration;cardio-vasculaire;;
+K56;traitement local, infiltration;cardio-vasculaire;;
+K57;thérapie manuelle, médecine physique;cardio-vasculaire;;
+K58;conseil thérapeutique, écoute thérapeutique, psychothérapie;cardio-vasculaire;;
+K59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;cardio-vasculaire;;
+K60;résultat d'analyses, Résultat d'examens;cardio-vasculaire;;
+K61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;cardio-vasculaire;;
+K62;procédure administrative;cardio-vasculaire;;
+K63;rencontre de suivi non spécifiée;cardio-vasculaire;;
+K64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;cardio-vasculaire;;
+K65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;cardio-vasculaire;;
+K66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;cardio-vasculaire;;
+K67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;cardio-vasculaire;;
+K68;autre référence non classée ailleurs;cardio-vasculaire;;
+K69;autres motifs de rencontre non classés ailleurs;cardio-vasculaire;;
+K70;infection du système cardio-vasculaire;cardio-vasculaire;endocardite aiguë et subaiguë endocardite bactérienne infection du système cardiovasculaire myocardite péricardite (autre que rhumatismale);
+K71;rhumatisme articulaire aigu, maladie cardiaque rhumatismale;cardio-vasculaire;cardiopathie rhumatismale chorée maladie cardiaque rhumatismale rhumatisme articulaire aigu sténose mitrale valvulopathie rhumatismale;
+K72;tumeur cardio-vasculaire;cardio-vasculaire;tumeur cardio-vasculaire;
+K73;anomalie congénitale cardio-vasculaire;cardio-vasculaire;anomalie congénitale cardiovasculaire communication interauriculaire communication interventriculaire persistance du canal artériel tétralogie de Fallot;
+K74;cardiopathie ischémique avec angor;cardio-vasculaire;angine de poitrine angor d'effort angor instable angor spastique angor artérite coronaire douleur thoracique ischémique infarctus myocardique ancien ou cicatriciel;
+K75;infarctus myocardique aigu;cardio-vasculaire;artérite coronaire infarctus myocardique aigu (endéans les 28 jours);
+K76;cardiopathie ischémique sans angor;cardio-vasculaire;anévrisme cardiaque artérite coronaire cardiomyopathie ischémique cardiopathie athéroscléreuse ou athéromateuse coronaropathie ischémie myocardique silencieuse;
+K77;décompensation cardiaque;cardio-vasculaire;asthme cardiaque décompensation cardiaque NCA insuffisance cardiaque congestive insuffisance ventriculaire droite insuffisance ventriculaire gauche oedème pulmonaire;
+K78;fibrillation auriculaire, flutter;cardio-vasculaire;fibrillation auriculaire flutter auriculaire;
+K79;tachycardie paroxystique;cardio-vasculaire;tachycardie paroxystique tachycardie supra ventriculaire tachycardie ventriculaire;
+K80;arythmie cardiaque non classée ailleurs;cardio-vasculaire;arythmie cardiaque NCA arythmie jonctionnelle ou ventriculaire battements ectopiques battements prématurés auriculaires bigéminisme boutons de chaleur S92 bradycardie extrasystoles fibrillation ventriculaire flutter ventriculaire noeud sinusal (maladie du);
+K81;souffle cardiaque non classé ailleurs, souffle artériel artériel non classé ailleurs;cardio-vasculaire;souffle cardiaque ou artériel NCA souffle carotidien souffle de l'artère rénale souffle fonctionnel de l'enfant;
+K82;coeur pulmonaire;cardio-vasculaire;artérielle pulmonaire (maladie) coeur pulmonaire chronique coeur pulmonaire hypertension artérielle pulmonaire primitive vaisseaux pulmonaires (maladie des);
+K83;valvulopathie non classée ailleurs;cardio-vasculaire;endocardite chronique maladie valvulaire non rhumatismale aortique maladie valvulaire mitrale (maladie) prolapsus mitral valvulopathie NCA;
+K84;autre maladie cardiaque;cardio-vasculaire;arrêt cardiaque bloc complet bloc de branche gauche bloc de branche cardiaque (maladie) NCA cardiomégalie cardiomyopathie péricarde (maladie du) trouble de la conduction cardiaque NCA;
+K85;pression sanguine élevée;cardio-vasculaire;hypertension transitoire ou labile pression sanguine élevée;R03.0
+K86;hypertension non compliquée;cardio-vasculaire;hypertension essentielle hypertension idiopathique hypertension NCA hypertension non compliquée hypertension sans complication;I10
+K87;hypertension avec complication;cardio-vasculaire;hypertension avec complication hypertension maligne;
+K88;hypotension orthostatique;cardio-vasculaire;hypotension idiopathique hypotension orthostatique;
+K89;ischémie cérébrale transitoire;cardio-vasculaire;accident ischémique transitoire (AIT) amnésie transitoire globale par éclipse cérébrale artérielle cérébrale (maladie) drop attacks éclipse cérébrale insuffisance basilaire ischémie cérébrale transitoire;
+K90;accident vasculaire cérébral;cardio-vasculaire;accident vasculaire cérébral attaque d'apoplexie cérébro-vasculaire (maladie) embolie cérébrale hémorragie cérébrale hémorragie sousarachnoïdienne infarctus cérébral occlusion cérébrale sténose cérébrale thrombose cérébrale;
+K91;maladie cérébrovasculaire;cardio-vasculaire;anévrisme cérébral cérébro-vasculaire (maladie) séquelle d'accident vasculaire cérébral;
+K92;athérosclérose, maladie vasculaire périphérique;cardio-vasculaire;artériosclérose athérome athérosclérose vasculaire périphérique claudication intermittente embolie artérielle endartérite gangrène ischémie des membres inférieurs Raynaud (syndrome de) sténose artérielle thrombose artérielle vasculaire périphérique (maladie) vasospasme;
+K93;embolie pulmonaire;cardio-vasculaire;embolie pulmonaire infarctus pulmonaire thromboembolie pulmonaire thrombose pulmonaire (artère ou veine);
+K94;phlébite et thrombophlébite;cardio-vasculaire;phlébite phlébothrombose thrombophlébite thrombose portale thrombose veineuse superficielle ou profonde;
+K95;varices des jambes;cardio-vasculaire;eczéma variqueux insuffisance veineuse stase veineuse varices des jambes varices des membres inférieurs;
+K96;hémorroïdes;cardio-vasculaire;bourrelet hémorroïdaire hématome péri-anal hémorroïde externe thrombosée hémorroïde interne avec ou sans complications hémorroïdes marisques varices de l'anus ou du rectum;
+K99;autre maladie cardio-vasculaire;cardio-vasculaire;anévrisme aortique anévrisme artériel anévrisme autre artérite cardio-vasculaire (maladie) NCA fistule artérioveineuse lymphoedème périartérite noueuse varices localisées ailleurs qu'aux membres inférieurs varices oesophagiennes vasculite;
+K;cardio-vasculaire;Chapitre;;
+L01;symptômes et plaintes du cou;ostéo-articulaire;cou (symptôme et plainte du) douleur attribuée à la colonne cervicale douleur attribuée au système ostéo-articulaire cervical douleur de la colonne;
+L02;symptômes et plaintes du dos;ostéo-articulaire;dos (symptôme et plainte du) douleur thoracique postérieure mal au dos NCA;
+L03;symptômes et plaintes des lombes;ostéo-articulaire;coccygodynie douleur lombaire douleur sacro-iliaque lombalgie lombes (symptôme et plainte des) lumbago mal au bas du dos;
+L04;symptômes et plaintes du thorax;ostéo-articulaire;douleur attribuée à la paroi thoracique douleur thoracique attribuée au système ostéo-articulaire douleur thoracique ostéoarticulaire thorax (symptôme et plainte du);
+L05;symptômes et plaintes du flanc, symptômes et plaintes du creux axillaire;ostéo-articulaire;creux axillaire (symptôme et plainte du) douleur axillaire douleur des flancs douleur du flanc flanc (symptôme et plainte du);R29.8
+L07;symptômes et plaintes de la mâchoire;ostéo-articulaire;articulation temporomandibulaire (symptôme de l') articulations précisées (symptôme et plainte d') mâchoire (symptôme et plainte de la);
+L08;symptômes et plaintes de l'épaule;ostéo-articulaire;épaule (symptôme et plainte de l');
+L09;symptômes et plaintes du bras;ostéo-articulaire;bras (symptôme et plainte du);
+L10;symptômes et plaintes du coude;ostéo-articulaire;coude (symptôme et plainte du);
+L11;symptômes et plaintes du poignet;ostéo-articulaire;poignet (symptôme et plainte du);
+L12;symptômes et plaintes de la main, symptômes et plaintes du doigt;ostéo-articulaire;doigt (symptôme et plainte des) main (symptôme et plainte de la);
+L13;symptômes et plaintes de la hanche;ostéo-articulaire;hanche (symptôme et plainte de la);
+L14;symptômes et plaintes de la jambe, symptômes et plaintes de la cuisse;ostéo-articulaire;crampes dans les jambes cuisse (symptôme et plainte de la) jambe (symptôme et plainte de la);
+L15;symptômes et plaintes du genou;ostéo-articulaire;genou (symptôme et plainte du);
+L16;symptômes et plaintes de la cheville;ostéo-articulaire;ostéo-articulaire de la cheville (symptôme);
+L17;symptômes et plaintes du pied, symptômes et plaintes de l'orteil;ostéo-articulaire;métatarsalgie orteil (symptôme et plainte de l') pied (symptôme et plainte du);
+L18;douleur musculaire;ostéo-articulaire;douleur musculaire fibromyalgie fibrosite myalgie rhumatisme;
+L19;symptômes et plaintes musculaire non classé ailleurs;ostéo-articulaire;atrophie musculaire faiblesse musculaire froissement musculaire musculaire NCA (symptôme et plainte) raideur musculaire surmenage musculaire;
+L20;symptômes et plaintes d'une articulation non classé ailleurs;ostéo-articulaire;arthralgie articulation NCA (symptôme et plainte d'une) douleur articulaire épanchement articulaire faiblesse articulaire gonflement articulaire gonflement d'une articulation raideur articulaire;
+L26;peur d'avoir un cancer du système ostéo-articulaire;ostéo-articulaire;peur d'avoir un cancer du système ostéo-articulaire peur du cancer ostéo-articulaire;Z71.1
+L27;peur d'avoir une autre maladie du système ostéo-articulaire;ostéo-articulaire;peur d'avoir une autre maladie du système ostéo-articulaire;Z71.1
+L28;limitation de la fonction (I), incapacité (I);ostéo-articulaire;limitation de la fonction ou incapacité;
+L29;autre symptômes et plaintes ostéo-articulaires;ostéo-articulaire;douleur de croissance de l'enfant douleurs de croissance de l'enfant ostéo-articulaire (symptôme et plainte) NCA;
+L30;examen médical complet, bilan de santé détaillé;ostéo-articulaire;;
+L31;examen médical partiel, bilan de santé partiel;ostéo-articulaire;;
+L32;test de sensibilité;ostéo-articulaire;;
+L33;examen microbiologique, Examen immunologique;ostéo-articulaire;;
+L34;analyse de sang;ostéo-articulaire;;
+L35;analyse d'urine;ostéo-articulaire;;
+L36;analyse de selles;ostéo-articulaire;;
+L37;cytologie, histologie;ostéo-articulaire;;
+L38;autre analyse de laboratoire non classée ailleurs;ostéo-articulaire;;
+L39;epreuve fonctionnelle physique;ostéo-articulaire;;
+L40;endoscopie diagnostique;ostéo-articulaire;;
+L41;radiologie diagnostique, imagerie;ostéo-articulaire;;
+L42;tracé électrique;ostéo-articulaire;;
+L43;autre procédure diagnostique;ostéo-articulaire;;
+L44;vaccination, médication préventive;ostéo-articulaire;;
+L45;recommandation, éducation pour la santé, avis, régime;ostéo-articulaire;;
+L46;discussion avec un dispensateur de soins de santé primaire;ostéo-articulaire;;
+L47;discussion avec un spécialiste;ostéo-articulaire;;
+L48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;ostéo-articulaire;;
+L49;autre procédure préventive;ostéo-articulaire;;
+L50;médication, prescription, injection, renouvellement de prescription;ostéo-articulaire;;
+L51;incision, drainage, aspiration de liquide corporel;ostéo-articulaire;;
+L52;excision, biopsie, cautérisation, débridement;ostéo-articulaire;;
+L53;cathétérisme, intubation, dilatatation, appareillage;ostéo-articulaire;;
+L54;réparation, fixation, suture, plâtre, prothèse;ostéo-articulaire;;
+L55;traitement local, infiltration;ostéo-articulaire;;
+L56;traitement local, infiltration;ostéo-articulaire;;
+L57;thérapie manuelle, médecine physique;ostéo-articulaire;;
+L58;conseil thérapeutique, écoute thérapeutique, psychothérapie;ostéo-articulaire;;
+L59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;ostéo-articulaire;;
+L60;résultat d'analyses, Résultat d'examens;ostéo-articulaire;;
+L61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;ostéo-articulaire;;
+L62;procédure administrative;ostéo-articulaire;;
+L63;rencontre de suivi non spécifiée;ostéo-articulaire;;
+L64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;ostéo-articulaire;;
+L65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;ostéo-articulaire;;
+L66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;ostéo-articulaire;;
+L67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;ostéo-articulaire;;
+L68;autre référence non classée ailleurs;ostéo-articulaire;;
+L69;autres motifs de rencontre non classés ailleurs;ostéo-articulaire;;
+L70;infection du système ostéo-articulaire;ostéo-articulaire;arthrite infectieuse infection du système ostéoarticulaire ostéomyélite ténosynovite infectieuse;
+L71;cancer du système ostéo-articulaire;ostéo-articulaire;cancer du système ostéoarticulaire fibrosarcome ostéosarcome tumeur maligne ostéoarticulaire;
+L72;fracture du radius, fracture du cubitus;ostéo-articulaire;fracture de Pouteau-Colles fracture du cubitus fracture du radius ou du cubitus;
+L73;fracture du tibia, fracture du péroné;ostéo-articulaire;fracture de Dupuytren (péroné) fracture du péroné fracture du tibia ou du péroné;
+L74;fracture de la main, fracture du pied;ostéo-articulaire;fracture fracture d’os du carpe fracture d’os du tarse fracture de la main ou du pied fracture de métacarpien fracture de métatarsien fracture de phalange plantaire;
+L75;fracture du fémur;ostéo-articulaire;fracture du col du fémur fracture du fémur;
+L76;autre fracture;ostéo-articulaire;fracture de la rotule fracture du nez fracture NCA;
+L77;entorse de la cheville;ostéo-articulaire;entorse de la cheville;S93.4
+L78;entorse du genou;ostéo-articulaire;entorse du genou lésion aiguë des ligaments latéraux;
+L79;entorse articulaire non classée ailleurs;ostéo-articulaire;coup du lapin élongation d'un autre ligament entorse articulaire NCA entorse d’une autre articulation whiplash;
+L80;luxation, subluxation;ostéo-articulaire;luxation luxation de la rotule subluxations (tous types);
+L81;lésion traumatique non classée ailleurs du système ostéo-articulaire;ostéo-articulaire;amputation traumatique corps étranger profond hémarthrose lésion traumatique du système ostéo-articulaire NCA;
+L82;anomalie congénitale du système ostéo-articulaire;ostéo-articulaire;anomalie congénitale du système ostéo-articulaire déformation congénitale du pied NCA déformation et anomalie congénitale ostéo-articulaire déformations congénitales de la colonne genu recurvatum jambes arquées luxation congénitale de la hanche malformation de la face malformation du crâne pied bot;
+L83;syndrome cervical;ostéo-articulaire;arthrose cervicale céphalée d'origine cervicale cervical (syndrome) cervico-brachial (syndrome) lésion cervicale discale lésion discale cervicale radiculaire des membres supérieurs (syndrome) spondylolyse cervicale torticolis;
+L84;syndrome dorso-lombaire sans irradiation;ostéo-articulaire;arthrose apophysaire arthrose de la colonne (sauf cou) dorsolombaire sans irradiation (syndrome) entorse dorsolombaire spondylolisthésis dorsolombaire spondylolyse dorso-lombaire tassement vertébral NCA;
+L85;déformation acquise de la colonne;ostéo-articulaire;cyphoscoliose cyphose déformation acquise de la colonne lordose scoliose;
+L86;syndrome dorso-lombaire avec irradiation;ostéo-articulaire;dégénérescence discale avec irradiation dorsolombaire avec irradiation (syndrome) douleur dorsolombaire avec irradiation prolapsus discal avec irradiation sciatalgie sciatique (crise de);
+L87;bursite non classée ailleurs, tendinite non classée ailleurs, synovite non classée ailleurs;ostéo-articulaire;bursite doigt à ressort épine osseuse fasciite kyste synovial kyste tendineux rétraction de Dupuytren synovite NCA tendinite NCA tendinite tendon calcifié ténosynovite;
+L88;polyarthrite rhumatoïde séropositive;ostéo-articulaire;polyarthrite rhumatoïde juvénile polyarthrite rhumatoïde séropositive spondylarthrite ankylosante;
+L89;coxarthrose;ostéo-articulaire;coxarthrose secondaire à un traumatisme coxarthrose secondaire à une dysplasie coxarthrose;
+L90;gonarthrose;ostéo-articulaire;gonarthrose secondaire à un traumatisme gonarthrose secondaire à une dysplasie gonarthrose;
+L91;autre arthrose;ostéo-articulaire;arthropathie traumatique arthrose autre arthrose NCA ostéoarthrose NCA;
+L92;syndrome de l'épaule;ostéo-articulaire;arthrose de l'épaule bursite de l'épaule coiffe des rotateurs (syndrome de la) épaule (syndrome de l’) épaule gelée périarthrite scapulo-humérale synovite de l'épaule tendinite de l'épaule;
+L93;coude du joueur de tennis;ostéo-articulaire;coude du joueur de tennis épicondylite latérale;M77.1
+L94;ostéochondrose;ostéo-articulaire;épiphysiolyse fémorale Legg-Calve-Perthes (maladie de) Osgood-Schlatter (maladie de) ostéochondrite disséquante ostéochondrose Scheuermann (maladie de);
+L95;ostéoporose;ostéo-articulaire;fracture pathologique due à l'ostéoporose ostéoporose;
+L96;lésion aiguë interne du genou;ostéo-articulaire;lésion aiguë des ligaments croisés lésion aiguë du ligament interne du genou lésion aiguë du ménisque lésion aiguë interne du genou;
+L97;tumeur bénigne du système ostéo-articulaire, tumeur de nature indéterminée du système ostéo-articulaire;ostéo-articulaire;tumeur bénigne ostéoarticulaire tumeur de nature bénigne ou indéterminée du système ostéo-articulaire tumeur ostéo-articulaire NP;
+L98;déformation acquise des membres inférieurs;ostéo-articulaire;déformation acquise des membres inférieurs doigt en marteau genu valgum ou varum hallux valgus ou varus oignon plantaire pieds plats (acquis);
+L99;autre maladie ostéo-articulaire;ostéo-articulaire;altération chronique interne du genou arthrodèse arthropathie psoriasique cal vicieux contractures costochondrite dermatomyosite fracture pathologique NCA lésion chronique interne du genou lupus érythémateux disséminé myosite ostéo-articulaire (maladie) NCA Paget de l'os (maladie de) panniculite polymyalgie rhumatoïde pseudarthrose Reiter (maladie de) rotule (problèmes de la) rupture spontanée d'un tendon sclérodermie Sjögren (syndrome de);
+L;ostéo-articulaire;Chapitre;;
+N01;mal de tête;neurologique;céphalée post-traumatique mal de tête;
+N03;douleur de la face;neurologique;douleur de la face;
+N04;jambes sans repos;neurologique;jambes sans repos (syndrome des) jambes sans repos;G25.8
+N05;fourmillements des doigts, fourmillements des pieds, fourmillements des orteils;neurologique;fourmillements des doigts fourmillements des orteils fourmillements des pieds paresthésie picotement des doigts picotement des orteils picotement des pieds sensation de brûlure;R20.2
+N06;autre perturbation de la sensibilité;neurologique;anesthésie (sensation d’) perturbation de la sensibilité NCA perturbations des sensations cutanée NCA;
+N07;convulsion, crise comitiale;neurologique;convulsion fébrile convulsion ou crise comitiale convulsions crise convulsive;
+N08;mouvements involontaires anormaux;neurologique;dystonie mouvement convulsif oculaire mouvement convulsif mouvements involontaires anormaux myoclonie secousse soubresaut spasme tétanie tremblement;
+N16;perturbation du goût, perturbation de l'odorat;neurologique;agueusie anomalie du goût anosmie perturbation de l'odorat perturbation du goût ou de l'odorat;
+N17;vertige, étourdissement;neurologique;lipothymie perte d'équilibre sensation de flou tête qui tourne tête vide vertige ou étourdissement vertiges;R42
+N18;paralysie, faiblesse;neurologique;paralysie due à un accident vasculaire cérébral paralysie ou faiblesse d’origine neurologique parésie;
+N19;trouble de la parole;neurologique;aphasie dysarthrie dysphasie jargonaphasie parole pâteuse trouble de la parole trouble neurologique de la parole;
+N26;peur d'avoir un cancer du système neurologique;neurologique;peur d'avoir un cancer du système neurologique peur d'avoir un cancer neurologique;Z71.1
+N27;peur d'avoir une autre maladie neurologique;neurologique;peur d'avoir une autre maladie neurologique;Z71.1
+N28;limitation de la fonction (N), incapacité (N);neurologique;limitation de la fonction ou incapacité;Z73.6
+N29;autre symptômes et plaintes neurologiques;neurologique;ataxie boiterie démarche (problème de) démarche anormale difficultés à la marche méningisme neurologique (symptôme ou plainte) NCA;
+N30;examen médical complet, bilan de santé détaillé;neurologique;;
+N31;examen médical partiel, bilan de santé partiel;neurologique;;
+N32;test de sensibilité;neurologique;;
+N33;examen microbiologique, Examen immunologique;neurologique;;
+N34;analyse de sang;neurologique;;
+N35;analyse d'urine;neurologique;;
+N36;analyse de selles;neurologique;;
+N37;cytologie, histologie;neurologique;;
+N38;autre analyse de laboratoire non classée ailleurs;neurologique;;
+N39;epreuve fonctionnelle physique;neurologique;;
+N40;endoscopie diagnostique;neurologique;;
+N41;radiologie diagnostique, imagerie;neurologique;;
+N42;tracé électrique;neurologique;;
+N43;autre procédure diagnostique;neurologique;;
+N44;vaccination, médication préventive;neurologique;;
+N45;recommandation, éducation pour la santé, avis, régime;neurologique;;
+N46;discussion avec un dispensateur de soins de santé primaire;neurologique;;
+N47;discussion avec un spécialiste;neurologique;;
+N48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;neurologique;;
+N49;autre procédure préventive;neurologique;;
+N50;médication, prescription, injection, renouvellement de prescription;neurologique;;
+N51;incision, drainage, aspiration de liquide corporel;neurologique;;
+N52;excision, biopsie, cautérisation, débridement;neurologique;;
+N53;cathétérisme, intubation, dilatatation, appareillage;neurologique;;
+N54;réparation, fixation, suture, plâtre, prothèse;neurologique;;
+N55;traitement local, infiltration;neurologique;;
+N56;traitement local, infiltration;neurologique;;
+N57;thérapie manuelle, médecine physique;neurologique;;
+N58;conseil thérapeutique, écoute thérapeutique, psychothérapie;neurologique;;
+N59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;neurologique;;
+N60;résultat d'analyses, Résultat d'examens;neurologique;;
+N61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;neurologique;;
+N62;procédure administrative;neurologique;;
+N63;rencontre de suivi non spécifiée;neurologique;;
+N64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;neurologique;;
+N65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;neurologique;;
+N66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;neurologique;;
+N67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;neurologique;;
+N68;autre référence non classée ailleurs;neurologique;;
+N69;autres motifs de rencontre non classés ailleurs;neurologique;;
+N70;poliomyélite;neurologique;effets tardifs de la poliomyélite encéphalite à entérovirus infection à entérovirus du système neurologique NCA paralysie postpoliomyélite poliomyélite postpoliomyélite (syndrome) séquelles de poliomyélite;
+N71;méningite, encéphalite;neurologique;encéphalite NCA encéphalite méningite à méningocoque méningite encéphalite méningite NCA;
+N72;tétanos;neurologique;tétanos obstétrical tétanos;
+N73;autre infection neurologique;neurologique;abcès cérébral infection neurologique à virus lent infection neurologique NCA;
+N74;cancer du système neurologique;neurologique;cancer du système neurologique;
+N75;tumeur bénigne du système neurologique;neurologique;méningiome neurinome de l'acoustique tumeur bénigne du système neurologique;
+N76;tumeur de nature indéterminée du système neurologique;neurologique;tumeur de nature indéterminée du système neurologique;
+N79;commotion;neurologique;commotion cérébrale effet tardif de commotion;S06.0
+N80;autre lésion traumatique de la tête;neurologique;contusion cérébrale hématome extra-dural hématome sous-dural hémorragie intracrânienne traumatique hémorragie traumatique intracrânienne lésion traumatique de la tête NCA lésion traumatique intracrânienne traumatisme cérébral avec ou sans fracture du crâne;
+N81;autre lésion traumatique du système neurologique;neurologique;déchirure d'un nerf lésion traumatique du système neurologique NCA lésion traumatique d'un nerf NCA traumatisme de la moelle épinière;
+N85;anomalie congénitale neurologique;neurologique;anomalie congénitale neurologique hydrocéphalie spina bifida;
+N86;sclérose en plaque;neurologique;sclérose en plaque sclérose multiloculaire;G35
+N87;syndrome parkinsonien;neurologique;paralysie agitante Parkinson (maladie de) parkinsonien (syndrome) parkinsonien induit par des médicaments (syndrome) parkinsonisme;
+N88;epilepsie;neurologique;épilepsie généralisée épilepsie localisée épilepsie état de mal épileptique grand mal petit mal;
+N89;migraine;neurologique;céphalée vasculaire avec ou sans aura migraine;
+N90;algie vasculaire de la face;neurologique;algie vasculaire de la face céphalées en grappe cluster headache;G44.0
+N91;paralysie faciale, paralysie de bell;neurologique;paralysie de Bell paralysie faciale ou paralysie de Bell;
+N92;névralgie du trijumeau;neurologique;névralgie du trijumeau tic douloureux;
+N93;syndrome du canal carpien;neurologique;canal carpien (syndrome du);G56.0
+N94;névrite, neuropathie périphérique;neurologique;Guillain Barré (syndrome de) lésion nerveuse membre fantôme neuropathie diabétique (coder aussi T89 ou T90) neuropathie névrite ou neuropathie périphérique polyneuropathie aiguë infectieuse polynévrite aiguë;
+N95;céphalée de tension;neurologique;céphalée de tension céphalées de tension;G44.2
+N99;autre maladie neurologique;neurologique;myasthénie neurologique (maladie) NCA neurone moteur (maladie du) névralgie faciale atypique névralgie NCA paralysie cérébrale tic organique;
+N;neurologique;Chapitre;;
+NEO;Néoplasmes;Composant;;
+OTH;Autres diagnostics;Composant;;
+P01;sensation d'anxiété, sensation de de nervosité, sensation de tension;psychologique;anxiété nervosité ou tension (sensation de) sensation d'anxiété sensation de peur;R45.0
+P02;réaction de stress aiguë;psychologique;chagrin choc de culture choc psychologique effet psychologique d'une commotion mal du pays réaction de stress aiguë sensation de stress stress post-traumatique immédiat trouble de l'adaptation;
+P03;sensation de dépression;psychologique;sensation de dépression sensation d'inadéquation soucis tristesse;
+P04;sentiment irritable, comportement irritable, colère;psychologique;activité incessante agitation NCA colère comportement irritable enfant agité irritation sentiment ou comportement irritable ou en colère;
+P05;sénilité, sensation d'être vieux, comportement sénile;psychologique;comportement sénile préoccupation liée au vieillissement sénescence sénilité sensation d'être vieux ou sénile;R54
+P06;perturbation du sommeil;psychologique;apnées du sommeil cauchemar insomnie perturbation du sommeil somnambulisme somnolence;
+P07;diminution du désir sexuel;psychologique;diminution du désir sexuel diminution ou perte de la libido diminution ou perte psychogène de la libido dysfonctionnement sexuel psychogène frigidité perte de la libido problème sexuel psychogène problème sexuel relatif au désir problèmes sexuels relatifs au désir;F52.0
+P08;diminution de l'accomplissement sexuel;psychologique;diminution de l'accomplissement sexuel diminution psychogène de l'accomplissement sexuel dyspareunie non organique éjaculation précoce impuissance non organique impuissance sexuelle psychogène perte de l'accomplissement sexuel problèmes sexuels relatifs à l'accomplissement sexuel trouble psychogène de l'accomplissement sexuel vaginisme psychogène;
+P09;préoccupation a propos de l'identité sexuelle;psychologique;préférence sexuelle en question préoccupation a propos de l'identité sexuelle préoccupation à propos de préférence sexuelle;
+P10;bégaiement, bredouillement, tic;psychologique;bégaiement bredouillement tic oculaire tic psychogène tic;
+P11;trouble de l'alimentation de l'enfant;psychologique;comportement alimentaire de l'enfant (problème de) nutrition de l'enfant (problème de) trouble de l'alimentation de l'enfant trouble de l'alimentation d'origine psychologique;
+P12;enurésie;psychologique;énurésie psychogène énurésie;F98.0
+P13;encoprésie;psychologique;encoprésie;F98.1
+P15;alcoolisme chronique;psychologique;abus chronique d'alcool alcoolisme chronique cérébral alcoolique (syndrome) delirium tremens effet de l'alcool psychose alcoolique psychose d'origine alcoolique;
+P16;alcoolisation aiguë;psychologique;abus aigu d'alcool alcoolisation aiguë ivre saoul vomissement induit par l'alcool;F10.0
+P17;usage abusif du tabac;psychologique;abus de tabac effet du tabac tabagisme usage abusif du tabac;
+P18;usage abusif de médicament;psychologique;abus de médicament usage abusif de médicament;
+P19;usage abusif de drogue;psychologique;abus de drogues assuétude sevrage de drogue usage abusif de drogue;
+P20;perturbation de la mémoire;psychologique;amnésie désorientation perturbation de la concentration perturbation de la mémoire;
+P22;symptômes et plaintes concernant le comportement de l'enfant;psychologique;comportement (problème de) comportement de l'enfant (symptôme et plainte concernant le) comportement d'un enfant (problème de) enfant hyperactif jalousie maturation retardée retard de parole retard de stade d'évolution psychologique retard du développement du langage;
+P23;symptômes et plaintes concernant le comportement de l'adolescent;psychologique;comportement de l'adolescent (symptôme et plainte concernant le) comportement d'un adolescent (problème de) délinquance trouble du comportement de l'adolescent trouble hyperkinétique survenant à l'adolescence;
+P24;problème spécifique de l'apprentissage;psychologique;apprentissage (problème spécifique de l’) dyslexie trouble de l'apprentissage;
+P25;problèmes de phase de vie adulte;psychologique;crise de l'âge mur mise à la retraite (problème lié à la) nid vide (syndrome du) phase de vie adulte (problèmes de);Z60.0
+P27;peur d'avoir un trouble mental;psychologique;peur d'avoir un trouble mental peur de commettre un suicide préoccupation au sujet d'une maladie mentale;Z71.1
+P28;limitation de la fonction (P), incapacité (P);psychologique;faible estime de soi limitation de la fonction ou incapacité;Z73.6
+P29;autre symptômes et plaintes psychologiques;psychologique;comportement étrange hallucinations hygiène déficiente idées délirantes plaintes psychologiques multiples psychologique (symptôme et plainte) NCA refus de nourriture suspicion maladive tricotillomanie troubles alimentaires NCA;
+P30;examen médical complet, bilan de santé détaillé;psychologique;;
+P31;examen médical partiel, bilan de santé partiel;psychologique;;
+P32;test de sensibilité;psychologique;;
+P33;examen microbiologique, Examen immunologique;psychologique;;
+P34;analyse de sang;psychologique;;
+P35;analyse d'urine;psychologique;;
+P36;analyse de selles;psychologique;;
+P37;cytologie, histologie;psychologique;;
+P38;autre analyse de laboratoire non classée ailleurs;psychologique;;
+P39;epreuve fonctionnelle physique;psychologique;;
+P40;endoscopie diagnostique;psychologique;;
+P41;radiologie diagnostique, imagerie;psychologique;;
+P42;tracé électrique;psychologique;;
+P43;autre procédure diagnostique;psychologique;;
+P44;vaccination, médication préventive;psychologique;;
+P45;recommandation, éducation pour la santé, avis, régime;psychologique;;
+P46;discussion avec un dispensateur de soins de santé primaire;psychologique;;
+P47;discussion avec un spécialiste;psychologique;;
+P48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;psychologique;;
+P49;autre procédure préventive;psychologique;;
+P50;médication, prescription, injection, renouvellement de prescription;psychologique;;
+P51;incision, drainage, aspiration de liquide corporel;psychologique;;
+P52;excision, biopsie, cautérisation, débridement;psychologique;;
+P53;cathétérisme, intubation, dilatatation, appareillage;psychologique;;
+P54;réparation, fixation, suture, plâtre, prothèse;psychologique;;
+P55;traitement local, infiltration;psychologique;;
+P56;traitement local, infiltration;psychologique;;
+P57;thérapie manuelle, médecine physique;psychologique;;
+P58;conseil thérapeutique, écoute thérapeutique, psychothérapie;psychologique;;
+P59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;psychologique;;
+P60;résultat d'analyses, Résultat d'examens;psychologique;;
+P61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;psychologique;;
+P62;procédure administrative;psychologique;;
+P63;rencontre de suivi non spécifiée;psychologique;;
+P64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;psychologique;;
+P65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;psychologique;;
+P66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;psychologique;;
+P67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;psychologique;;
+P68;autre référence non classée ailleurs;psychologique;;
+P69;autres motifs de rencontre non classés ailleurs;psychologique;;
+P70;démence;psychologique;Alzheimer (maladie d') démence sénile démence;
+P71;autre psychose organique;psychologique;délire psychose organique NCA;
+P72;schizophrénie;psychologique;paranoïa schizophrénie;
+P73;psychose affective;psychologique;hypomanie maniaco-dépression manie psychose affective trouble bipolaire;
+P74;trouble anxieux, état anxieux;psychologique;état anxieux névrose d'angoisse trouble anxieux trouble panique;
+P75;trouble somatoforme;psychologique;diarrhée psychogène grossesse nerveuse hypochondrie hystérie mal de dos psychogène trouble de conversion trouble somatoforme;
+P76;dépression;psychologique;anxieux et dépressif (syndrome mixte) dépression anxieuse dépression du post-partum dépression postnatale dépression puerpérale dépression réactionnelle dépression névrose dépressive psychose dépressive trouble dépressif;
+P77;suicide, tentative de suicide;psychologique;geste suicidaire suicide réussi tentative de suicide;Z91.5
+P78;neurasthénie, surmenage;psychologique;neurasthénie surmenage;F48.0
+P79;phobie, trouble obsessionnel compulsif;psychologique;phobie trouble obsessionnel compulsif;
+P80;trouble de la personnalité;psychologique;Munchhaüsen (syndrome de) névrose de compensation psychopathe trouble comportemental de l'adulte trouble de la personnalité;
+P81;trouble hyperkinétique;psychologique;enfant hyperkinétique hyperactivité trouble déficitaire de l'attention trouble hyperkinétique;
+P82;syndrome de stress post-traumatique;psychologique;stress post-traumatique (syndrome de) trouble persistant de l'adaptation;F43.1
+P85;retard mental;psychologique;retard mental;
+P86;anorexie mentale, boulimie;psychologique;anorexie mentale boulimie;
+P98;autre psychose non classée ailleurs;psychologique;psychose aiguë psychose NCA psychose puerpérale psychose réactive psychose transitoire;
+P99;autre trouble psychologique;psychologique;autisme névrose NCA trouble psychologique NCA;
+P;psychologique;Chapitre;;
+PRO;Procédures;Composant;;
+R01;douleur du système respiratoire;respiratoire;douleur attribuée au système respiratoire douleur du système respiratoire douleur pleurale douleur respiratoire pleurodynie respiration douloureuse;R07.1
+R02;souffle court, dyspnée;respiratoire;dyspnée manque de souffle orteil ou doigt infectés S09 orthopnée souffle court;R06.0
+R03;sibilance;respiratoire;ronchis sibilance sifflement inspiratoire;R06.2
+R04;autre problème respiratoire;respiratoire;apnée pause respiratoire respiration anormale respiratoire (problème) NCA ronflement stridor tachypnée;
+R05;toux;respiratoire;toux avec expectoration toux grasse toux sèche toux;R05
+R06;saignement de nez, épistaxis;respiratoire;épistaxis saignement de nez;R04.0
+R07;congestion nasale, éternuement;respiratoire;congestion nasale éternuement nez bouché nez qui coule rhinorrhée;R06.7
+R08;autre symptômes et plaintes du nez;respiratoire;douleur dans le nez douleur nasale écoulement nasal postérieur nez (symptôme et plainte du) NCA nez proéminent nez rouge;J34.8
+R09;symptômes et plaintes des sinus;respiratoire;douleur sinusale plainte concernant les sinus sensation de pression dans les sinus sinus (symptôme et plainte des) sinus bouchés sinus congestionnés;J34.8
+R21;symptômes et plaintes de la gorge;respiratoire;amygdales gonflées douleur des amygdales gorge (symptôme et plainte de la) gorge enflammée gorge rouge gorge sèche mal de gorge tuméfaction dans la gorge;
+R23;symptômes et plaintes de la voix;respiratoire;aphonie extinction de voix raucité voix (symptôme et plainte de la);
+R24;hémoptysie;respiratoire;expectoration sanglante hémoptysie;R04.2
+R25;expectoration, glaire anormale;respiratoire;expectoration ou glaire anormale;R09.3
+R26;peur d'avoir un cancer du système respiratoire;respiratoire;peur d'avoir un cancer du système respiratoire;Z71.1
+R27;peur d'avoir une autre maladie respiratoire;respiratoire;peur d'avoir une autre maladie respiratoire;Z71.1
+R28;limitation de la fonction (R), incapacité (R);respiratoire;invalidité par hypercapnie invalidité par hypoxie invalidité par insuffisance respiratoire invalidité par une maladie respiratoire invalidité par une maladie de la gorge invalidité par une maladie du larynx invalidité par une maladie du nez limitation de la fonction ou incapacité;
+R29;autre symptômes et plaintes respiratoire;respiratoire;constriction thoracique hoquet liquide dans le poumon oppression thoracique poumon congestionné respiratoire (symptôme et plainte) NCA;
+R30;examen médical complet, bilan de santé détaillé;respiratoire;;
+R31;examen médical partiel, bilan de santé partiel;respiratoire;;
+R32;test de sensibilité;respiratoire;;
+R33;examen microbiologique, Examen immunologique;respiratoire;;
+R34;analyse de sang;respiratoire;;
+R35;analyse d'urine;respiratoire;;
+R36;analyse de selles;respiratoire;;
+R37;cytologie, histologie;respiratoire;;
+R38;autre analyse de laboratoire non classée ailleurs;respiratoire;;
+R39;epreuve fonctionnelle physique;respiratoire;;
+R40;endoscopie diagnostique;respiratoire;;
+R41;radiologie diagnostique, imagerie;respiratoire;;
+R42;tracé électrique;respiratoire;;
+R43;autre procédure diagnostique;respiratoire;;
+R44;vaccination, médication préventive;respiratoire;;
+R45;recommandation, éducation pour la santé, avis, régime;respiratoire;;
+R46;discussion avec un dispensateur de soins de santé primaire;respiratoire;;
+R47;discussion avec un spécialiste;respiratoire;;
+R48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;respiratoire;;
+R49;autre procédure préventive;respiratoire;;
+R50;médication, prescription, injection, renouvellement de prescription;respiratoire;;
+R51;incision, drainage, aspiration de liquide corporel;respiratoire;;
+R52;excision, biopsie, cautérisation, débridement;respiratoire;;
+R53;cathétérisme, intubation, dilatatation, appareillage;respiratoire;;
+R54;réparation, fixation, suture, plâtre, prothèse;respiratoire;;
+R55;traitement local, infiltration;respiratoire;;
+R56;traitement local, infiltration;respiratoire;;
+R57;thérapie manuelle, médecine physique;respiratoire;;
+R58;conseil thérapeutique, écoute thérapeutique, psychothérapie;respiratoire;;
+R59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;respiratoire;;
+R60;résultat d'analyses, Résultat d'examens;respiratoire;;
+R61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;respiratoire;;
+R62;procédure administrative;respiratoire;;
+R63;rencontre de suivi non spécifiée;respiratoire;;
+R64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;respiratoire;;
+R65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;respiratoire;;
+R66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;respiratoire;;
+R67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;respiratoire;;
+R68;autre référence non classée ailleurs;respiratoire;;
+R69;autres motifs de rencontre non classés ailleurs;respiratoire;;
+R71;coqueluche;respiratoire;coqueluche parapertussis pertussis;
+R72;streptococcie pharyngée;respiratoire;angine streptococcique prouvée gorge streptococcique pharyngite streptococcique prouvée streptococcie pharyngée;
+R73;furoncle du nez, abcès du nez;respiratoire;abcès du nez furoncle du nez furoncle nasal infection localisée du nez;J34.0
+R74;infection aiguë des voies respiratoires supérieures;respiratoire;coryza infection aiguë des voies respiratoires supérieures infection des voies respiratoires supérieures (IVRS) IVRS (infection des voies respiratoires supérieures) pharyngite aiguë rhinite aiguë rhino-pharyngite aigüe rhume;
+R75;sinusite aiguë, sinusite chronique;respiratoire;sinusite aiguë ou chronique sinusite aiguë sinusite des sinus de la face sinusite;
+R76;angine aiguë;respiratoire;abcès péri-amygdalien amygdalite aiguë amygdalite purulente angine aiguë angine;
+R77;laryngite aiguë, trachéite aiguë;respiratoire;faux croup laryngite striduleuse laryngite trachéite aiguë;
+R78;bronchite aiguë, bronchiolite;respiratoire;bronchiolite bronchite aiguë bronchite NCA infection des voies respiratoires inférieures NCA infection pulmonaire NCA laryngo-trachéo-bronchite trachéo-bronchite;
+R79;bronchite chronique;respiratoire;bronchite chronique;
+R80;grippe;respiratoire;état grippal grippe parainfluenza;
+R81;pneumonie;respiratoire;broncho-pneumonie Légionnaire (maladie du) pneumonie à influenza pneumonie bactérienne ou virale pneumonie grippale pneumonie;
+R82;pleurésie, épanchement pleural;respiratoire;épanchement pleural exsudat pleural inflammatoire liquide dans le thorax pleurésie pleurite;
+R83;autre infection respiratoire;respiratoire;abcès du poumon croup diphtérie empyème épiglottite infection respiratoire à protozoaire sans pneumonie infection respiratoire mycotique infection respiratoire NCA laryngite diphtérique pharyngite chronique rhinite chronique NCA rhino-pharyngite chronique;
+R84;cancer des bronches, cancer du poumon;respiratoire;cancer de la trachée cancer des bronches cancer du poumon cancer du système respiratoire;
+R85;autre cancer respiratoire;respiratoire;cancer de la plèvre cancer des sinus cancer du larynx cancer du médiastin cancer du nez cancer du pharynx cancer respiratoire NCA mésothéliome;
+R86;tumeur respiratoire bénigne;respiratoire;tumeur bénigne du système respiratoire tumeur respiratoire bénigne;
+R87;corps étranger du nez, corps étranger du larynx, corps étranger des bronches;respiratoire;corps étranger de la gorge corps étranger des bronches corps étranger du larynx corps étranger du nez corps étranger du système respiratoire corps étranger inhalé;
+R88;autre lésion traumatique du système respiratoire;respiratoire;lésion traumatique du système respiratoire NCA lésions traumatiques du nez et du système respiratoire;
+R89;anomalie congénitale du système respiratoire;respiratoire;anomalie congénitale de la trachée anomalie congénitale des bronches anomalie congénitale des poumons ou de la plèvre anomalie congénitale du larynx anomalie congénitale du nez anomalie congénitale du pharynx anomalie congénitale du système respiratoire;
+R90;hypertrophie des amygdales, hypertrophie des végétations adénoïdes;respiratoire;amygdalite chronique hypertrophie amygdalienne hypertrophie des amygdales ou des végétations adénoïdes hypertrophie des amygdales infection chronique des amygdales;
+R92;tumeur de nature indéterminée du système respiratoire;respiratoire;tumeur de nature indéterminée du système respiratoire tumeur respiratoire de nature incertaine;
+R95;maladie pulmonaire chronique obstructive;respiratoire;bronchopathie chronique obstructive (BPCO) emphysème maladie pulmonaire chronique obstructive (MPCO) obstruction chronique des voies respiratoires;
+R96;asthme;respiratoire;asthme bronchite allergique bronchite avec sibilances maladie spastique des voies respiratoires;
+R97;rhinite allergique;respiratoire;allergie nasale rhinite allergique rhinite vasomotrice rhume des foins;
+R98;syndrome d'hyperventilation;respiratoire;hyperventilation (syndrome d');R06.4
+R99;autre maladie respiratoire;respiratoire;allergie à la fumée allergie à la poussière allergie respiratoire aux moisissures allergie respiratoire aux produits chimiques bronchiectasies collapsus pulmonaire complication pulmonaire d'autres maladies détresse respiratoire déviation septale du nez effet toxique respiratoire larynx (maladie du) NCA médiastin (maladie du) pneumoconiose pneumonie de déglutition pneumonie imputable à l'allergie pneumonie par fausse déglutition pneumothorax polype nasal respiratoire (maladie) NCA;
+R;respiratoire;Chapitre;;
+S01;douleur de la peau, hypersensibilité de la peau;peau;douleur cutanée douleur ou hypersensibilité de la peau endolorissement cutané éruption cutanée douloureuse lésion cutanée douloureuse sensation de brûlure cutanée;R20.8
+S02;prurit;peau;démangeaison prurit;
+S03;verrue;peau;verrucosités verrue;B07
+S04;tuméfaction localisée de la peau, gonflement localisé de la peau;peau;boursouflure cutanée localisée enflure cutanée localisée gonflement cutané localisé papule cutanée localisée tuméfaction localisée de la peau;
+S05;tuméfactions généralisées de la peau, gonflements généralisés de la peau;peau;boursouflures cutanées généralisées enflures cutanées généralisées gonflement généralisé de la peau papules cutanées généralisées tuméfactions généralisées de la peau;
+S06;éruption localisée;peau;éruption localisée érythème cutané localisé plaque rouge cutanée localisée rougeur cutanée localisée;
+S07;éruption généralisée;peau;éruption généralisée érythème cutané généralisé plaque rouge cutanée généralisée rougeur cutanée généralisée;
+S08;modification de la couleur de la peau;peau;cernes sous les yeux cyanose modification de la couleur de la peau pâleur cutanée pâleur pigmentation cutanée rougeur fugace tache de rousseur;
+S09;doigt infecté, orteil infecté;peau;doigt ou orteil infecté panaris paronychie;L03.0
+S10;furoncle, anthrax;peau;abcès cutané anthrax clou (peau) folliculite furoncle;
+S11;infection post-traumatique de la peau;peau;infection cutanée posttraumatique infection localisée de la peau NCA infection post-traumatique de la peau piqûre d'insecte infectée plaie infectée plaie ou morsure infectée;T79.3
+S12;piqûre d'insecte;peau;morsure d'insecte piqûre d'insecte;
+S13;morsure animale, morsure humaine;peau;morsure animale ou humaine;T14.1
+S14;brûlure cutanée;peau;brûlure chimique externe brûlure cutanée brûlure par irradiation brûlures chimiques externes brûlures de tous degrés;
+S15;corps étranger dans la peau;peau;corps étranger dans la peau corps étranger sous l'ongle;
+S16;ecchymose, contusion;peau;ecchymose ou contusion (peau intacte) hématome cutané;
+S17;eraflure, égratignure, ampoule;peau;ampoule cutanée contusion avec peau lésée ecchymose avec peau lésée écorchure égratignure éraflure;
+S18;coupure, lacération;peau;coupure ou lacération de la peau et des tissus souscutanés lacération cutanée plaie ouverte;
+S19;autre lésion traumatique de la peau;peau;avulsion de l'ongle lésion traumatique de la peau NCA perforation cutanée piqûre d'aiguille;
+S20;cor, callosité;peau;cor ou callosité;L84
+S21;symptômes et plaintes au sujet de la texture de la peau;peau;desquamation douleur de la peau peau sèche rides sensibilité de la peau texture de la peau (symptôme et plainte au sujet de la);R23.4
+S22;symptômes et plaintes de l'ongle;peau;hippocratisme digital ongle (symptôme et plainte de l');
+S23;calvitie, perte de cheveux;peau;alopécie calvitie ou perte de cheveux calvitie pelade perte des cheveux;
+S24;autre symptômes et plaintes des cheveux, autre symptômes et plaintes des poils, autre symptômes et plaintes du cuir chevelu;peau;cheveux (symptôme et plainte des) NCA cheveux secs cuir chevelu (autre symptôme et plainte du) cuir chevelu (symptôme et plainte à propos du) hirsutisme poils ou cuir chevelu (autre symptôme et plainte des);
+S26;peur du cancer de la peau;peau;peur du cancer de la peau;Z71.1
+S27;peur d'avoir une autre maladie de la peau;peau;peur d'avoir une autre maladie de la peau;Z71.1
+S28;limitation de la fonction (S), incapacité (S);peau;limitation de la fonction ou incapacité;Z73.6
+S29;autre symptômes et plaintes de la peau;peau;nombril (problème cutané au niveau du) peau (symptôme et plainte de la) NCA peau d'orange pétéchies;
+S30;examen médical complet, bilan de santé détaillé;peau;;
+S31;examen médical partiel, bilan de santé partiel;peau;;
+S32;test de sensibilité;peau;;
+S33;examen microbiologique, Examen immunologique;peau;;
+S34;analyse de sang;peau;;
+S35;analyse d'urine;peau;;
+S36;analyse de selles;peau;;
+S37;cytologie, histologie;peau;;
+S38;autre analyse de laboratoire non classée ailleurs;peau;;
+S39;epreuve fonctionnelle physique;peau;;
+S40;endoscopie diagnostique;peau;;
+S41;radiologie diagnostique, imagerie;peau;;
+S42;tracé électrique;peau;;
+S43;autre procédure diagnostique;peau;;
+S44;vaccination, médication préventive;peau;;
+S45;recommandation, éducation pour la santé, avis, régime;peau;;
+S46;discussion avec un dispensateur de soins de santé primaire;peau;;
+S47;discussion avec un spécialiste;peau;;
+S48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;peau;;
+S49;autre procédure préventive;peau;;
+S50;médication, prescription, injection, renouvellement de prescription;peau;;
+S51;incision, drainage, aspiration de liquide corporel;peau;;
+S52;excision, biopsie, cautérisation, débridement;peau;;
+S53;cathétérisme, intubation, dilatatation, appareillage;peau;;
+S54;réparation, fixation, suture, plâtre, prothèse;peau;;
+S55;traitement local, infiltration;peau;;
+S56;traitement local, infiltration;peau;;
+S57;thérapie manuelle, médecine physique;peau;;
+S58;conseil thérapeutique, écoute thérapeutique, psychothérapie;peau;;
+S59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;peau;;
+S60;résultat d'analyses, Résultat d'examens;peau;;
+S61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;peau;;
+S62;procédure administrative;peau;;
+S63;rencontre de suivi non spécifiée;peau;;
+S64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;peau;;
+S65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;peau;;
+S66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;peau;;
+S67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;peau;;
+S68;autre référence non classée ailleurs;peau;;
+S69;autres motifs de rencontre non classés ailleurs;peau;;
+S70;zona;peau;douleur post-herpétique neuropathie postherpétique névralgie post-herpétique névralgies post-zostériennes zona ophtalmique zona;
+S71;herpes simplex;peau;bouton de fièvre herpes simplex;
+S72;gale, autre acariose;peau;acariose, autre gale ou autre acariose;
+S73;pédiculose, autre infestation de la peau;peau;aoûtat (piqûre de) infestation de la peau, autre pédiculose pou puce tique;
+S74;dermatophytose;peau;dermatophytose herpès circiné mycose de la peau onychomycose pityriasis versicolor teigne;
+S75;moniliase, candidose de la peau;peau;candidose cutanée intertrigo moniliasique moniliase cutanée moniliase entreprenant les ongles moniliase ou candidose de la peau moniliase périanale moniliase;B37.2
+S76;autre maladie infectieuse de la peau;peau;cellulite érysipèle infectieuse de la peau (maladie) NCA infection cutanée streptococcique infection streptococcique de la peau lymphangite aiguë pyodermite;
+S77;cancer de la peau;peau;cancer basocellulaire cancer de la peau cancer spinocellulaire mélanome malin ulcus rodens;
+S78;lipome;peau;lipome;
+S79;tumeur bénigne de la peau, tumeur de nature indéterminée de la peau;peau;kyste dermoïde lésion cutanée précancéreuse lésion précancéreuse de la peau tumeur de nature bénigne ou indéterminée de la peau;
+S80;kératose actinique, coup de soleil;peau;éruption polymorphe due à une photosensibilité kératose actinique ou coup de soleil kératose sénile kératose solaire lésion cutanée dues aux radiations solaires photosensibilité;
+S81;hémangiome, lymphangiome;peau;hémangiome ou lymphangiome tache de naissance angiomateuse tache de vin tache porto;
+S82;naevus, naevus pigmentaire;peau;grain de beauté naevus ou naevus pigmentaire;
+S83;autre anomalie congénitale de la peau;peau;anomalie congénitale de la peau ichtyose tache de naissance;
+S84;impétigo;peau;impétigo secondaire à une autre dermatose impétigo;
+S85;kyste, fistule pilonidal;peau;abcès pilonidal fistule pilonidale kyste pilonidal;
+S86;dermatite séborrhéique;peau;croûtes de lait dermatite séborrhéïque pellicules;
+S87;dermatite atopique, eczéma;peau;dermatite atopique ou eczéma dermatite des plis de flexion eczéma atopique eczéma infantile;
+S88;dermatite, allergie de contact;peau;allergie de la peau dermatite allergique dermatite chimique dermatite de contact dermatite et allergie de contact dermatite NCA eczéma NCA intertrigo piqûre de plantes;
+S89;erythème fessier;peau;érythème fessier;L22
+S90;pytiriasis rosé;peau;pityriasis rosé;L42
+S91;psoriasis;peau;psoriasis;
+S92;maladie des glandes sudoripares;peau;dyshidrose glandes sudoripares (maladie des) glandes sudoripares (problème de) hydrosadénite miliaire cutanée pompholyx;
+S93;kyste sébacé;peau;kyste sébacé loupe;L72.1
+S94;ongle incarné;peau;ongle incarné;L60.0
+S95;molluscum contagiosum;peau;molluscum contagiosum;B08.1
+S96;acné;peau;acné boutons d'acné comédons points noirs;
+S97;ulcère chronique de la peau;peau;escarre plaie de pression ulcère chronique de la peau ulcère de décubitus ulcère variqueux;
+S98;urticaire;peau;gourmes urticaire;
+S99;autre maladie de la peau;peau;chéloïde cicatrice cutanée cicatrice dermatite factice dermite factice érythème noueux érythème polymorphe granulome annulaire granulome hyperkératose NCA kératoacanthome lichen plan lupus érythémateux discoïde névrodermite onychogryphose peau (maladie de la) NCA rhinophyma rosacée vergetures verrue séborrhéïque verrue sénile vitiligo;
+S;peau;Chapitre;;
+SYM;Symptômes et plaintes;Composant;;
+T01;soif excessive;métabolique, nutritionnel, endocrinien;polydipsie soif excessive;R63.1
+T02;appétit excessif;métabolique, nutritionnel, endocrinien;appétit excessif polyphagie suralimentation;R63.2
+T03;perte d'appétit;métabolique, nutritionnel, endocrinien;anorexie inappétence perte d'appétit;R63.0
+T04;problème d'alimentation du nourrisson et du petit enfant;métabolique, nutritionnel, endocrinien;alimentation du nourrisson et du petit enfant (problème d');R63.3
+T05;problème d'alimentation de l'adulte;métabolique, nutritionnel, endocrinien;alimentation de l'adulte (problème d') problème alimentaire de l'adulte;R63.3
+T07;gain de poids;métabolique, nutritionnel, endocrinien;gain de poids;R63.5
+T08;perte de poids;métabolique, nutritionnel, endocrinien;cachexie perte de poids;
+T10;retard de croissance;métabolique, nutritionnel, endocrinien;défaut de croissance défaut de développement physique préoccupation au sujet du développement physique retard de croissance retard physiologique;
+T11;déshydratation;métabolique, nutritionnel, endocrinien;déshydratation perte d'eau;E86
+T26;peur d'avoir un cancer du système endocrinien;métabolique, nutritionnel, endocrinien;peur d'avoir un cancer du système endocrinien;Z71.1
+T27;peur d'avoir une autre maladie du système endocrinien, peur d'avoir une autre maladie du système métabolique, peur d'avoir une autre maladie du système nutritionnel;métabolique, nutritionnel, endocrinien;métabolique ou nutritionnel (peur d'avoir une autre maladie métabolique ou nutritionnel) NCA peur d'avoir une autre maladie du système endocrinien peur du diabète;Z71.1
+T28;limitation de la fonction (T), incapacité (T);métabolique, nutritionnel, endocrinien;limitation de la fonction ou incapacité;Z73.6
+T29;autre symptômes et plaintes du système endocrinien, autre symptômes et plaintes du système métabolique, autre symptômes et plaintes du système nutritionnel;métabolique, nutritionnel, endocrinien;métabolique ou nutritionnel (autre symptôme et plainte) plainte d'être trop maigre pulsion pour un aliment spécifique système endocrinien NCA (symptôme et plainte du )système endocrinien;R63.8
+T30;examen médical complet, bilan de santé détaillé;métabolique, nutritionnel, endocrinien;;
+T31;examen médical partiel, bilan de santé partiel;métabolique, nutritionnel, endocrinien;;
+T32;test de sensibilité;métabolique, nutritionnel, endocrinien;;
+T33;examen microbiologique, Examen immunologique;métabolique, nutritionnel, endocrinien;;
+T34;analyse de sang;métabolique, nutritionnel, endocrinien;;
+T35;analyse d'urine;métabolique, nutritionnel, endocrinien;;
+T36;analyse de selles;métabolique, nutritionnel, endocrinien;;
+T37;cytologie, histologie;métabolique, nutritionnel, endocrinien;;
+T38;autre analyse de laboratoire non classée ailleurs;métabolique, nutritionnel, endocrinien;;
+T39;epreuve fonctionnelle physique;métabolique, nutritionnel, endocrinien;;
+T40;endoscopie diagnostique;métabolique, nutritionnel, endocrinien;;
+T41;radiologie diagnostique, imagerie;métabolique, nutritionnel, endocrinien;;
+T42;tracé électrique;métabolique, nutritionnel, endocrinien;;
+T43;autre procédure diagnostique;métabolique, nutritionnel, endocrinien;;
+T44;vaccination, médication préventive;métabolique, nutritionnel, endocrinien;;
+T45;recommandation, éducation pour la santé, avis, régime;métabolique, nutritionnel, endocrinien;;
+T46;discussion avec un dispensateur de soins de santé primaire;métabolique, nutritionnel, endocrinien;;
+T47;discussion avec un spécialiste;métabolique, nutritionnel, endocrinien;;
+T48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;métabolique, nutritionnel, endocrinien;;
+T49;autre procédure préventive;métabolique, nutritionnel, endocrinien;;
+T50;médication, prescription, injection, renouvellement de prescription;métabolique, nutritionnel, endocrinien;;
+T51;incision, drainage, aspiration de liquide corporel;métabolique, nutritionnel, endocrinien;;
+T52;excision, biopsie, cautérisation, débridement;métabolique, nutritionnel, endocrinien;;
+T53;cathétérisme, intubation, dilatatation, appareillage;métabolique, nutritionnel, endocrinien;;
+T54;réparation, fixation, suture, plâtre, prothèse;métabolique, nutritionnel, endocrinien;;
+T55;traitement local, infiltration;métabolique, nutritionnel, endocrinien;;
+T56;traitement local, infiltration;métabolique, nutritionnel, endocrinien;;
+T57;thérapie manuelle, médecine physique;métabolique, nutritionnel, endocrinien;;
+T58;conseil thérapeutique, écoute thérapeutique, psychothérapie;métabolique, nutritionnel, endocrinien;;
+T59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;métabolique, nutritionnel, endocrinien;;
+T60;résultat d'analyses, Résultat d'examens;métabolique, nutritionnel, endocrinien;;
+T61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;métabolique, nutritionnel, endocrinien;;
+T62;procédure administrative;métabolique, nutritionnel, endocrinien;;
+T63;rencontre de suivi non spécifiée;métabolique, nutritionnel, endocrinien;;
+T64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;métabolique, nutritionnel, endocrinien;;
+T65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;métabolique, nutritionnel, endocrinien;;
+T66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;métabolique, nutritionnel, endocrinien;;
+T67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;métabolique, nutritionnel, endocrinien;;
+T68;autre référence non classée ailleurs;métabolique, nutritionnel, endocrinien;;
+T69;autres motifs de rencontre non classés ailleurs;métabolique, nutritionnel, endocrinien;;
+T70;infection du système endocrinien;métabolique, nutritionnel, endocrinien;infection du système endocrinien;E06.0
+T71;cancer de la thyroïde;métabolique, nutritionnel, endocrinien;cancer de la thyroïde tumeur de la thyroïde;C73
+T72;tumeur bénigne de la thyroïde;métabolique, nutritionnel, endocrinien;tumeur bénigne de la thyroïde;D34
+T73;autre tumeur du système endocrine, tumeur de nature indéterminée du système endocrine;métabolique, nutritionnel, endocrinien;tumeur de nature autre ou indéterminée du système endocrine tumeur endocrine autre ou non précisée;
+T78;canal thyréoglosse, kyste thyréoglosse;métabolique, nutritionnel, endocrinien;canal ou kyste thyréoglosse canal thyréoglosse;Q89.2
+T80;anomalie congénitale du système endocrinien, anomalie congénitale du système métabolique;métabolique, nutritionnel, endocrinien;anomalie congénitale du système endocrinien ou métabolique crétinisme nanisme trouble métabolique congénital;
+T81;goitre;métabolique, nutritionnel, endocrinien;goitre non toxique goitre nodule thyroïdien;
+T82;obésité;métabolique, nutritionnel, endocrinien;obésité;
+T83;excès pondéral;métabolique, nutritionnel, endocrinien;excès pondéral;
+T85;hyperthyroïdie, thyréotoxicose;métabolique, nutritionnel, endocrinien;goitre toxique Graves (maladie de) hyperthyroïdie thyréotoxicose;
+T86;hypothyroïdie, myxoedème;métabolique, nutritionnel, endocrinien;hypothyroïdie ou myxoedème hypothyroïdie;
+T87;hypoglycémie;métabolique, nutritionnel, endocrinien;coma insulinique hyperinsulinisme hypoglycémie;
+T89;diabète insulino-dépendant;métabolique, nutritionnel, endocrinien;diabète de type 1 diabète insulino-dépendant diabète juvénile pré-diabète;
+T90;diabète non insulino-dépendant;métabolique, nutritionnel, endocrinien;diabète de l'âge mur diabète de type 2 diabète NCA diabète non insulino-dépendant pré-diabète;
+T91;carence vitaminique, carence nutritionnelle;métabolique, nutritionnel, endocrinien;béribéri carence en fer sans anémie carence nutritionnelle en vitamine déficience en fer sans anémie déficience en vitamine B12 sans anémie déficience nutritionnelle déficience vitaminique malnutrition marasme minéraux scorbut;
+T92;goutte;métabolique, nutritionnel, endocrinien;goutte;
+T93;trouble du métabolisme des lipides;métabolique, nutritionnel, endocrinien;hyperlipémie lipoprotéines anormales taux élevé de cholestérol ou triglycérides trouble du métabolisme des lipides xanthome;
+T99;autre maladie endocrine, autre maladie métabolique, autre maladie nutritionnelle;métabolique, nutritionnel, endocrinien;acromégalie amyloïdose arthropathie cristalline Cushing (syndrome de) diabète insipide endocrine (maladie) NCA endocrine de l'hypophyse (maladie) endocrine des ovaires (maladie) endocrine des parathyroïdes (maladie) endocrine des surrénales (maladie) endocrine des testicules (maladie) fibrose kystique Gilbert (syndrome de) glycosurie rénale hyperaldostéronisme intolérance au lactose métabolique ou nutritionnelle (autre maladie) ostéomalacie perte de sels porphyrie pseudogoutte puberté précoce puberté retardée thyroïdite trouble électrolytique;
+T;métabolique, nutritionnel, endocrinien;Chapitre;;
+TRA;Traumatismes;Composant;;
+U01;dysurie, miction douloureuse;système urinaire;dysurie ou miction douloureuse sensation de brûlure à la miction;
+U02;miction fréquente, miction impérieuse;système urinaire;miction fréquente miction impérieuse nycturie polyurie;R35
+U04;incontinence urinaire;système urinaire;énurésie d'origine organique incontinence à l'effort incontinence urinaire miction involontaire;
+U05;autre problème de miction;système urinaire;anurie miction gouttes à gouttes miction NCA (problème de) oligurie;
+U06;hématurie;système urinaire;hématurie;
+U07;autre symptômes et plaintes au sujet de l'urine;système urinaire;urine (symptôme et plainte) NCA urine foncée urine malodorante;R39.8
+U08;rétention d'urine;système urinaire;rétention urinaire;R33
+U13;autre symptômes et plaintes de la vessie;système urinaire;douleur vésicale vessie (symptôme et plainte de la) NCA vessie irritable;R39.8
+U14;symptômes et plaintes du rein;système urinaire;colique néphrétique douleur rénale masse rénale rein (symptôme et plainte du) rénal (symptôme);N23
+U26;peur d'avoir un cancer du système urinaire;système urinaire;peur d'avoir un cancer du système urinaire;Z71.1
+U27;peur d'avoir une autre maladie du système urinaire;système urinaire;peur d'avoir une autre maladie du système urinaire;Z71.1
+U28;limitation de la fonction (U), incapacité (U);système urinaire;diminution de la force du jet urinaire limitation de la fonction ou incapacité transplantation rénale;
+U29;autre symptômes et plaintes urinaires;système urinaire;urinaire (symptôme et plainte) NCA;R39.8
+U30;examen médical complet, bilan de santé détaillé;système urinaire;;
+U31;examen médical partiel, bilan de santé partiel;système urinaire;;
+U32;test de sensibilité;système urinaire;;
+U33;examen microbiologique, Examen immunologique;système urinaire;;
+U34;analyse de sang;système urinaire;;
+U35;analyse d'urine;système urinaire;;
+U36;analyse de selles;système urinaire;;
+U37;cytologie, histologie;système urinaire;;
+U38;autre analyse de laboratoire non classée ailleurs;système urinaire;;
+U39;epreuve fonctionnelle physique;système urinaire;;
+U40;endoscopie diagnostique;système urinaire;;
+U41;radiologie diagnostique, imagerie;système urinaire;;
+U42;tracé électrique;système urinaire;;
+U43;autre procédure diagnostique;système urinaire;;
+U44;vaccination, médication préventive;système urinaire;;
+U45;recommandation, éducation pour la santé, avis, régime;système urinaire;;
+U46;discussion avec un dispensateur de soins de santé primaire;système urinaire;;
+U47;discussion avec un spécialiste;système urinaire;;
+U48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;système urinaire;;
+U49;autre procédure préventive;système urinaire;;
+U50;médication, prescription, injection, renouvellement de prescription;système urinaire;;
+U51;incision, drainage, aspiration de liquide corporel;système urinaire;;
+U52;excision, biopsie, cautérisation, débridement;système urinaire;;
+U53;cathétérisme, intubation, dilatatation, appareillage;système urinaire;;
+U54;réparation, fixation, suture, plâtre, prothèse;système urinaire;;
+U55;traitement local, infiltration;système urinaire;;
+U56;traitement local, infiltration;système urinaire;;
+U57;thérapie manuelle, médecine physique;système urinaire;;
+U58;conseil thérapeutique, écoute thérapeutique, psychothérapie;système urinaire;;
+U59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;système urinaire;;
+U60;résultat d'analyses, Résultat d'examens;système urinaire;;
+U61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;système urinaire;;
+U62;procédure administrative;système urinaire;;
+U63;rencontre de suivi non spécifiée;système urinaire;;
+U64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;système urinaire;;
+U65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;système urinaire;;
+U66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;système urinaire;;
+U67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;système urinaire;;
+U68;autre référence non classée ailleurs;système urinaire;;
+U69;autres motifs de rencontre non classés ailleurs;système urinaire;;
+U70;pyélonéphrite, pyélite;système urinaire;abcès rénal et péri-rénal infection du rein pyélonéphrite ou pyélite;
+U71;cystite, autre infection urinaire;système urinaire;bactériurie asymptomatique cystite aiguë ou chronique (non vénérienne) infection du tractus urinaire inférieur infection du tractus urinaire NCA infection urinaire, autre;
+U72;urétrite;système urinaire;méatite urétral (syndrome) urétrite à chlamydia urétrite non spécifique urétrite;
+U75;cancer du rein;système urinaire;cancer du rein;
+U76;cancer de la vessie;système urinaire;cancer de la vessie;
+U77;autre cancer urinaire;système urinaire;cancer de l'uretère cancer de l'urètre cancer du tractus urinaire NCA cancer urinaire NCA;
+U78;tumeur bénigne du tractus urinaire;système urinaire;papillome de la vessie polype du tractus urinaire tumeur bénigne du tractus urinaire;
+U79;tumeur de nature indéterminée du tractus urinaire;système urinaire;tumeur de nature indéterminée du tractus urinaire tumeur NCA de la vessie tumeur NCA du rein urètre (tumeur de l') NCA;
+U80;lésion traumatique du tractus urinaire;système urinaire;contusion du rein corps étranger du tractus urinaire lésion traumatique du tractus urinaire;
+U85;anomalie congénitale du tractus urinaire;système urinaire;anomalie congénitale du tractus urinaire duplication rénale ou urétérale rein polykystique congénital;
+U88;glomérulonéphrite, syndrome néphrotique;système urinaire;glomérulonéphrite aiguë glomérulonéphrite chronique glomérulonéphrite néphrite néphropathie aux analgésiques néphropathie néphrosclérose néphrotique (syndrome);
+U90;protéinurie orthostatique;système urinaire;albuminurie orthostatique protéinurie orthostatique protéinurie posturale;N39.2
+U95;lithiase urinaire;système urinaire;calcul rénal calcul urétéral calcul vésical lithiase urinaire pierre dans la vessie urolithiase;
+U98;analyse urinaire anormale non classée ailleurs;système urinaire;analyse urinaire anormale glycosurie leucocyturie protéinurie pyurie test urinaire anormal;
+U99;autre maladie urinaire;système urinaire;artérite rénale caroncule urétrale col vésical (maladie du) diverticule vésical hydronéphrose insuffisance rénale reflux urétéral rein hypertrophique sténose urétrale urémie urinaire (maladie) NCA;
+U;système urinaire;Chapitre;;
+W01;question de grossesse;grossesse, accouchement, planification familiale;grossesse (symptômes évocateurs de) question de grossesse (question de) retard de règles;Z32.0
+W02;peur d'être enceinte;grossesse, accouchement, planification familiale;peur d'être enceinte préoccupée par la possibilité d'une grossesse non désirée;Z71.1
+W03;saignement pendant la grossesse;grossesse, accouchement, planification familiale;hémorragie vaginale pendant la grossesse saignement de grossesse saignement du pré-partum saignement pendant la grossesse;
+W05;nausées de grossesse, vomissements de grossesse;grossesse, accouchement, planification familiale;hyperémèse de la grossesse nausée matinale avec grossesse confirmée nausée ou vomissement de grossesse;
+W10;contraception post-coïtale;grossesse, accouchement, planification familiale;contraception d'urgence contraception postcoïtale pilule du lendemain;Z30.3
+W11;contraception orale;grossesse, accouchement, planification familiale;contraception orale planification familiale par thérapie hormonale orale;Z30.4
+W12;contraception intra-utérine;grossesse, accouchement, planification familiale;contraception intra-utérine planification familiale par dispositif intra-utérin stérilet;
+W13;stérilisation chez la femme;grossesse, accouchement, planification familiale;planification familiale par stérilisation chez la femme stérilisation chez la femme;Z30.2
+W14;autre contraception chez la femme;grossesse, accouchement, planification familiale;contraception chez la femme, autre contraception NCA chez la femme planification familiale chez la femme NCA;
+W15;stérilité - hypofertilité chez la femme;grossesse, accouchement, planification familiale;hypofertilité chez la femme stérilité chez la femme stérilité secondaire chez la femme;
+W17;saignement du post-partum;grossesse, accouchement, planification familiale;hémorragie du post-partum saignement du post-partum;
+W18;autre symptômes et plaintes du post-partum;grossesse, accouchement, planification familiale;post-partum (symptôme et plainte du) NCA;O90.9
+W19;symptômes et plaintes du sein et de la lactation pendant le post-partum;grossesse, accouchement, planification familiale;allaitement (problème d') douleur du sein pendant la grossesse ou la lactation galactorrhée du post-partum lactation pendant le postpartum (symptôme et plainte concernant la) mamelon pendant la grossesse ou la lactation (symptôme et plainte du) plainte liée à la lactation sein pendant le post-partum (symptôme et plainte du) sevrage du sein suppression de la lactation;
+W21;préoccupée par la modification de l'image corporelle pendant la grossesse;grossesse, accouchement, planification familiale;préoccupée par la modification de l'image corporelle pendant la grossesse préoccupée par l'apparence lors de la grossesse;R46.8
+W27;peur des complications de la grossesse;grossesse, accouchement, planification familiale;peur d'anomalie congénitale chez le bébé peur des complications de la grossesse;Z71.1
+W28;limitation de la fonction (W), incapacité (W);grossesse, accouchement, planification familiale;instabilité pelvienne pendant la grossesse limitation de la fonction ou incapacité;Z73.6
+W29;autre symptômes et plaintes de la grossesse;grossesse, accouchement, planification familiale;grossesse (symptôme et plainte de la) NCA planification familiale (symptôme et plainte) NCA;
+W30;examen médical complet, bilan de santé détaillé;grossesse, accouchement, planification familiale;;
+W31;examen médical partiel, bilan de santé partiel;grossesse, accouchement, planification familiale;;
+W32;test de sensibilité;grossesse, accouchement, planification familiale;;
+W33;examen microbiologique, Examen immunologique;grossesse, accouchement, planification familiale;;
+W34;analyse de sang;grossesse, accouchement, planification familiale;;
+W35;analyse d'urine;grossesse, accouchement, planification familiale;;
+W36;analyse de selles;grossesse, accouchement, planification familiale;;
+W37;cytologie, histologie;grossesse, accouchement, planification familiale;;
+W38;autre analyse de laboratoire non classée ailleurs;grossesse, accouchement, planification familiale;;
+W39;epreuve fonctionnelle physique;grossesse, accouchement, planification familiale;;
+W40;endoscopie diagnostique;grossesse, accouchement, planification familiale;;
+W41;radiologie diagnostique, imagerie;grossesse, accouchement, planification familiale;;
+W42;tracé électrique;grossesse, accouchement, planification familiale;;
+W43;autre procédure diagnostique;grossesse, accouchement, planification familiale;;
+W44;vaccination, médication préventive;grossesse, accouchement, planification familiale;;
+W45;recommandation, éducation pour la santé, avis, régime;grossesse, accouchement, planification familiale;;
+W46;discussion avec un dispensateur de soins de santé primaire;grossesse, accouchement, planification familiale;;
+W47;discussion avec un spécialiste;grossesse, accouchement, planification familiale;;
+W48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;grossesse, accouchement, planification familiale;;
+W49;autre procédure préventive;grossesse, accouchement, planification familiale;;
+W50;médication, prescription, injection, renouvellement de prescription;grossesse, accouchement, planification familiale;;
+W51;incision, drainage, aspiration de liquide corporel;grossesse, accouchement, planification familiale;;
+W52;excision, biopsie, cautérisation, débridement;grossesse, accouchement, planification familiale;;
+W53;cathétérisme, intubation, dilatatation, appareillage;grossesse, accouchement, planification familiale;;
+W54;réparation, fixation, suture, plâtre, prothèse;grossesse, accouchement, planification familiale;;
+W55;traitement local, infiltration;grossesse, accouchement, planification familiale;;
+W56;traitement local, infiltration;grossesse, accouchement, planification familiale;;
+W57;thérapie manuelle, médecine physique;grossesse, accouchement, planification familiale;;
+W58;conseil thérapeutique, écoute thérapeutique, psychothérapie;grossesse, accouchement, planification familiale;;
+W59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;grossesse, accouchement, planification familiale;;
+W60;résultat d'analyses, Résultat d'examens;grossesse, accouchement, planification familiale;;
+W61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;grossesse, accouchement, planification familiale;;
+W62;procédure administrative;grossesse, accouchement, planification familiale;;
+W63;rencontre de suivi non spécifiée;grossesse, accouchement, planification familiale;;
+W64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;grossesse, accouchement, planification familiale;;
+W65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;grossesse, accouchement, planification familiale;;
+W66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;grossesse, accouchement, planification familiale;;
+W67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;grossesse, accouchement, planification familiale;;
+W68;autre référence non classée ailleurs;grossesse, accouchement, planification familiale;;
+W69;autres motifs de rencontre non classés ailleurs;grossesse, accouchement, planification familiale;;
+W70;infection puerpérale, sepsis puerpéral;grossesse, accouchement, planification familiale;infection puerpérale sepsis;
+W71;infection compliquant la grossesse;grossesse, accouchement, planification familiale;infection compliquant la grossesse infections maternelles compliquant la grossesse et la période périnatale;
+W72;tumeur maligne en relation avec la grossesse;grossesse, accouchement, planification familiale;choriocarcinome chorio-épithéliome tumeur maligne en relation avec la grossesse;C58
+W73;tumeur bénigne en relation avec la grossesse, tumeur de nature indéterminée en relation avec la grossesse;grossesse, accouchement, planification familiale;mole hydatiforme tumeur de nature bénigne ou indéterminée en relation avec la grossesse;
+W75;lésion traumatique compliquant la grossesse;grossesse, accouchement, planification familiale;conséquences d'un traumatisme interférant avec la grossesse lésion traumatique compliquant la grossesse;T14.9
+W76;anomalie congénitale compliquant la grossesse;grossesse, accouchement, planification familiale;anomalie congénitale compliquant la grossesse anomalie de la mère pouvant affecter la grossesse;O99.8
+W78;grossesse;grossesse, accouchement, planification familiale;grossesse confirmée désirée grossesse confirmée grossesse;
+W79;grossesse non désirée;grossesse, accouchement, planification familiale;grossesse confirmée non désirée grossesse non désirée préoccupée par ou peur d'une grossesse non désirée confirmée;
+W80;grossesse ectopique;grossesse, accouchement, planification familiale;grossesse ectopique;
+W81;toxémie gravidique;grossesse, accouchement, planification familiale;éclampsie hypertension pendant la grossesse oedème de grossesse pré-éclampsie protéinurie de grossesse toxémie gravidique;
+W82;avortement spontané;grossesse, accouchement, planification familiale;avortement complet avortement avortement incomplet avortement spontané fausse couche menace d'avortement;
+W83;avortement provoqué;grossesse, accouchement, planification familiale;avortement provoque interruption volontaire de la grossesse;
+W84;grossesse a haut risque;grossesse, accouchement, planification familiale;anémie de la grossesse antécédent de césarienne diabète préexistant à la grossesse disproportion foeto-maternelle NCA foetus de petit poids pour l'âge grossesse à haut risque grossesse multiple hydramnios mauvaise présentation de l'enfant placenta praevia primipare âgée travail prématuré;
+W85;diabète gravidique;grossesse, accouchement, planification familiale;diabète de grossesse diabète gravidique diabète se manifestant pendant la grossesse;O24.4
+W90;accouchement non compliqué avec enfant vivant;grossesse, accouchement, planification familiale;accouchement non compliqué enfant vivant;
+W91;accouchement non compliqué avec enfant mort;grossesse, accouchement, planification familiale;accouchement non compliqué enfant mort;
+W92;accouchement compliqué avec enfant vivant;grossesse, accouchement, planification familiale;accouchement compliqué accouchement par césarienne accouchement par siège accouchement sur placenta praevia contractions prématurées après la 28ème semaine de grossesse dystocie enfant vivant extraction assistée enfant vivant induction du travail lésion traumatique génitale imputable à l'accouchement lésions causées par l'accouchement nouvelle lésion traumatique provoquée par l'accouchement;
+W93;accouchement compliqué avec enfant mort;grossesse, accouchement, planification familiale;accouchement compliqué accouchement par césarienne accouchement par siège dystocie enfant mort extraction assistée enfant mort induction du travail lésions causées par l'accouchement mort foetale après la 28ème semaine de la grossesse mort-né après la 28ème semaine de la grossesse placenta praevia;
+W94;mastite puerpérale;grossesse, accouchement, planification familiale;abcès du sein pendant le postpartum mastite chez la femme lactante mastite du post-partum mastite puerpérale;
+W95;autre maladie du sein pendant la grossesse et l'allaitement;grossesse, accouchement, planification familiale;crevasses du mamelon sein pendant la grossesse (maladie du) sein pendant la grossesse et l'allaitement (maladie du) NCA;
+W96;autre complication puerpérale;grossesse, accouchement, planification familiale;complication puerpérale NCA complications du post-partum;
+W99;autre maladie de la grossesse, autre maladie de l'accouchement;grossesse, accouchement, planification familiale;;
+W;grossesse, accouchement, planification familiale;Chapitre;;
+X01;douleur génitale chez la femme;système génital féminin et sein;douleur génitale chez la femme douleur pelvienne chez la femme douleur vulvaire;
+X02;douleur menstruelle;système génital féminin et sein;douleur menstruelle dysménorrhée;
+X03;douleur intermenstruelle;système génital féminin et sein;douleur d'ovulation douleur intermenstruelle mittelschmerz;N94.0
+X04;rapport sexuel douloureux chez la femme;système génital féminin et sein;dyspareunie organique (femme) rapport sexuel douloureux chez la femme vaginisme NCA vaginisme organique;
+X05;menstruations absentes, menstruations rares;système génital féminin et sein;aménorrhée menstruation absente ou rare menstruation retardée oligoménorrhée spanioménorrhée;
+X06;menstruations excessives;système génital féminin et sein;ménorragie menstruation excessive saignement génital chez la femme saignement pubertaire;
+X07;menstruations irrégulières, menstruations fréquentes;système génital féminin et sein;menstruation irrégulière ou fréquente polyménorrhée;
+X08;saignement intermenstruel;système génital féminin et sein;métrorragie saignement intermenstruel saignement intermittent saignement ovulatoire saignement par dysfonctionnement utérin saignement pubertaire spotting;
+X09;symptômes et plaintes prémenstruel;système génital féminin et sein;prémenstruel (symptôme et plainte);N94.9
+X10;ajournement des menstruations;système génital féminin et sein;ajournement des menstruations;Z30.9
+X11;symptômes et plaintes liés a la ménopause;système génital féminin et sein;ménopause (symptôme et plainte liés à la) ménopause (symptôme mis en relation avec la) ménopausique (syndrome) vaginite atrophique vaginite sénile;
+X12;saignement de la post-ménopause;système génital féminin et sein;saignement de la postménopause;N95.0
+X13;saignement post-coïtal chez la femme;système génital féminin et sein;saignement de contact après les rapports sexuels chez la femme saignement post-coïtal chez la femme;N93.0
+X14;écoulement vaginal;système génital féminin et sein;écoulement vaginal fluor vaginalis leucorrhée pertes blanches;N89.8
+X15;symptômes et plaintes du vagin;système génital féminin et sein;sécheresse vaginale vagin (symptôme et plainte du);N89.9
+X16;symptômes et plaintes de la vulve;système génital féminin et sein;prurit vulvaire sécheresse de la vulve vulve (symptôme et plainte de la);
+X17;symptômes et plaintes du petit bassin chez la femme;système génital féminin et sein;petit bassin chez la femme (symptôme et plainte du);N94.9
+X18;douleur du sein chez la femme;système génital féminin et sein;douleur du sein chez la femme douleur mammaire chez la femme mastodynie chez la femme;N64.4
+X19;tuméfaction du sein chez la femme, masse du sein chez la femme;système génital féminin et sein;boule dans le sein chez la femme gonflement du sein femme gonflement localisé du sein chez la femme tuméfaction du sein chez la femme;N63
+X20;symptômes et plaintes du mamelon chez la femme;système génital féminin et sein;douleur du mamelon écoulement du mamelon fissure du mamelon mamelon chez la femme (symptôme et plainte du) prurit du mamelon rétraction du mamelon;
+X21;autre symptômes et plaintes du sein chez la femme;système génital féminin et sein;galactorrhée chez la femme mastite en dehors de la lactation mastopathie chez la femme sein chez la femme (symptôme et plainte du) NCA;
+X22;préoccupée par l'apparence des seins;système génital féminin et sein;préoccupée par l'apparence des seins;R46.8
+X23;peur d'une maladie sexuellement transmise chez la femme;système génital féminin et sein;peur d'une maladie sexuellement transmise chez la femme;Z71.1
+X24;peur d'un dysfonctionnement sexuel chez la femme;système génital féminin et sein;peur d'un dysfonctionnement sexuel chez la femme;Z71.1
+X25;peur d'un cancer génital chez la femme;système génital féminin et sein;peur d'un cancer génital chez la femme;Z71.1
+X26;peur d'avoir un cancer du sein chez la femme;système génital féminin et sein;peur d'avoir un cancer du sein chez la femme;Z71.1
+X27;peur d'avoir une autre maladie génitale chez la femme, peur d'avoir une autre maladie du sein chez la femme;système génital féminin et sein;peur d'avoir une autre maladie génitale ou du sein chez la femme;Z71.1
+X28;limitation de la fonction (X), incapacité (X);système génital féminin et sein;limitation de la fonction ou incapacité;
+X29;autre symptômes et plaintes génitaux chez la femme;système génital féminin et sein;écoulement urétral chez la femme génitaux chez la femme (symptôme et plainte) NCA;
+X30;examen médical complet, bilan de santé détaillé;système génital féminin et sein;;
+X31;examen médical partiel, bilan de santé partiel;système génital féminin et sein;;
+X32;test de sensibilité;système génital féminin et sein;;
+X33;examen microbiologique, Examen immunologique;système génital féminin et sein;;
+X34;analyse de sang;système génital féminin et sein;;
+X35;analyse d'urine;système génital féminin et sein;;
+X36;analyse de selles;système génital féminin et sein;;
+X37;cytologie, histologie;système génital féminin et sein;;
+X38;autre analyse de laboratoire non classée ailleurs;système génital féminin et sein;;
+X39;epreuve fonctionnelle physique;système génital féminin et sein;;
+X40;endoscopie diagnostique;système génital féminin et sein;;
+X41;radiologie diagnostique, imagerie;système génital féminin et sein;;
+X42;tracé électrique;système génital féminin et sein;;
+X43;autre procédure diagnostique;système génital féminin et sein;;
+X44;vaccination, médication préventive;système génital féminin et sein;;
+X45;recommandation, éducation pour la santé, avis, régime;système génital féminin et sein;;
+X46;discussion avec un dispensateur de soins de santé primaire;système génital féminin et sein;;
+X47;discussion avec un spécialiste;système génital féminin et sein;;
+X48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;système génital féminin et sein;;
+X49;autre procédure préventive;système génital féminin et sein;;
+X50;médication, prescription, injection, renouvellement de prescription;système génital féminin et sein;;
+X51;incision, drainage, aspiration de liquide corporel;système génital féminin et sein;;
+X52;excision, biopsie, cautérisation, débridement;système génital féminin et sein;;
+X53;cathétérisme, intubation, dilatatation, appareillage;système génital féminin et sein;;
+X54;réparation, fixation, suture, plâtre, prothèse;système génital féminin et sein;;
+X55;traitement local, infiltration;système génital féminin et sein;;
+X56;traitement local, infiltration;système génital féminin et sein;;
+X57;thérapie manuelle, médecine physique;système génital féminin et sein;;
+X58;conseil thérapeutique, écoute thérapeutique, psychothérapie;système génital féminin et sein;;
+X59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;système génital féminin et sein;;
+X60;résultat d'analyses, Résultat d'examens;système génital féminin et sein;;
+X61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;système génital féminin et sein;;
+X62;procédure administrative;système génital féminin et sein;;
+X63;rencontre de suivi non spécifiée;système génital féminin et sein;;
+X64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;système génital féminin et sein;;
+X65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;système génital féminin et sein;;
+X66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;système génital féminin et sein;;
+X67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;système génital féminin et sein;;
+X68;autre référence non classée ailleurs;système génital féminin et sein;;
+X69;autres motifs de rencontre non classés ailleurs;système génital féminin et sein;;
+X70;syphilis chez la femme;système génital féminin et sein;syphilis chez la femme;
+X71;gonococcie chez la femme;système génital féminin et sein;gonococcie chez la femme urétrite gonococcique de la femme;
+X72;candidose génitale chez la femme;système génital féminin et sein;candidose génitale chez la femme candidose uro-génitale chez la femme infection vaginale ou cervicale à candida;
+X73;trichomonase génitale chez la femme;système génital féminin et sein;trichomoniase uro-génitale chez la femme urétrite à trichomonas chez la femme;A59.0
+X74;maladie inflammatoire pelvienne chez la femme;système génital féminin et sein;annexite endométrite inflammatoire pelvienne chez la femme (maladie) salpingite;
+X75;cancer du col de l'utérus;système génital féminin et sein;cancer du col de l'utérus cancer du col in situ cancer in situ génital chez la femme;
+X76;cancer du sein chez la femme;système génital féminin et sein;cancer du sein chez la femme cancer du sein in situ chez la femme;
+X77;autre cancer génital chez la femme;système génital féminin et sein;cancer de la vulve cancer de l'utérus cancer des annexes cancer des ovaires cancer du vagin cancer génital chez la femme NCA;
+X78;fibrome utérin;système génital féminin et sein;fibrome utérin fibromyose du col de l'utérus myome utérin utérus fibromateux;
+X79;tumeur bénigne du sein chez la femme;système génital féminin et sein;fibroadénome du sein tumeur bénigne du sein chez la femme;D24
+X80;tumeur bénigne génitale chez la femme;système génital féminin et sein;polype adénomateux du col de l'utérus tumeur bénigne génitale chez la femme;
+X81;autre tumeur génitale chez la femme, tumeur génitale de nature indéterminée chez la femme;système génital féminin et sein;cancer in situ génital chez la femme NCA néoplasie intraépithéliale cervicale de grade 3 tumeur génitale de nature bénigne ou indéterminée chez la femme;
+X82;lésion traumatique génitale chez la femme;système génital féminin et sein;corps étranger du vagin excision rituelle lésion traumatique génitale chez la femme lésion traumatique pelvienne chez la femme;
+X83;anomalie génitale congénitale chez la femme;système génital féminin et sein;anomalie congénitale génitale congénitale chez la femme hermaphrodisme hymen non perforé;
+X84;vaginite non classée ailleurs, vulvite non classée ailleurs;système génital féminin et sein;vaginite à gardnerella vaginite vulvite NCA;
+X85;maladie du col de l'utérus non classée ailleurs;système génital féminin et sein;cervicite col de l'utérus (maladie du) NCA déchirure ancienne du col de l'utérus érosion du col de l'utérus leucoplasie du col de l'utérus polype muqueux du col de l'utérus;
+X86;frottis de col anormal;système génital féminin et sein;dysplasie cervicale frottis de col anormal NCA néoplasie intraépithéliale cervicale de grade 1 et 2;
+X87;prolapsus utero-vaginal;système génital féminin et sein;cystocèle procidence de l'utérus prolapsus utéro-vaginal rectocèle;
+X88;maladie fibrokystique du sein;système génital féminin et sein;dysplasie mammaire fibroadénose kystique fibrokystique du sein (maladie) kyste isolé du sein chez la femme kystique chronique du sein (maladie) kystique du sein (maladie);
+X89;syndrome de tension prémenstruelle;système génital féminin et sein;tension prémenstruelle (syndrome de);N94.3
+X90;herpes génital chez la femme;système génital féminin et sein;herpès génital chez la femme;
+X91;condylome acuminé chez la femme;système génital féminin et sein;condylome acuminé chez la femme infection par virus Papilloma humain chez la femme verrues vénériennes chez la femme;A63.0
+X92;infection génitale a chlamydia chez la femme;système génital féminin et sein;chlamydiase génitale chez la chez la femme infection à chlamydia chez la femme infection génitale à chlamydia chez la femme;
+X99;autre maladie génitale chez la femme;système génital féminin et sein;abcès de la glande de Bartholin abcès de la vulve abcès des voies génitales féminines congestion pelvienne chez la femme (syndrome de) endométriose fistule du tractus génital chez la femme furoncle des voies génitales féminines génitale chez la femme (maladie) NCA kyste de la glande de Bartholin kyste fonctionnel de l'ovaire kyste ovarien fonctionnel polype endométrial;
+X;système génital féminin et sein;Chapitre;;
+Y01;douleur du pénis;système génital masculin y compris le sein;douleur du pénis;N48.8
+Y02;douleur des testicules, douleur du scrotum;système génital masculin y compris le sein;douleur des testicules douleur du périnée douleur du scrotum douleur pelvienne chez l’homme douleur scrotale;
+Y03;ecoulement urétral;système génital masculin y compris le sein;écoulement urétral chez l’homme;R36
+Y04;autre symptômes et plaintes du pénis;système génital masculin y compris le sein;pénis (symptôme et plainte du) NCA prépuce (symptôme et plainte du);N48.9
+Y05;autre symptômes et plaintes des testicules, autre symptômes et plaintes du scrotum;système génital masculin y compris le sein;boule dans les testicules scrotum (symptôme et plainte du) NCA testicules ou du scrotum (symptôme et plainte des) NCA;
+Y06;symptômes et plaintes de la prostate;système génital masculin y compris le sein;prostate (symptôme et plainte de la) prostatisme;N42.9
+Y07;impuissance sexuelle non classée ailleurs;système génital masculin y compris le sein;impuissance sexuelle d'origine organique impuissance sexuelle NCA problèmes sexuels liés à une impuissance organique;N48.4
+Y08;autre symptômes et plaintes de la fonction sexuelle chez l'homme;système génital masculin y compris le sein;érection douloureuse fonction sexuelle chez l'homme (symptôme et plainte de la) NCA priapisme;
+Y10;stérilité chez l'homme, hypofertilité chez l'homme;système génital masculin y compris le sein;hypofertilité chez l'homme stérilité chez l’homme;
+Y13;stérilisation chez l'homme;système génital masculin y compris le sein;stérilisation chez l'homme;Z30.2
+Y14;autre planification familiale chez l'homme;système génital masculin y compris le sein;contraception chez l'homme NCA planification familiale chez l'homme NCA;
+Y16;symptômes et plaintes du sein chez l'homme;système génital masculin y compris le sein;boule dans le sein chez l'homme gonflement du sein homme gonflement localisé du sein chez l'homme gynécomastie sein chez l'homme (symptôme et plainte du);
+Y24;peur d'avoir un dysfonctionnement sexuel chez l'homme;système génital masculin y compris le sein;peur d'avoir un dysfonctionnement sexuel chez l'homme;Z71.1
+Y25;peur d'avoir une maladie sexuellement transmise chez l'homme;système génital masculin y compris le sein;peur d'avoir une maladie sexuellement transmise chez l'homme;Z71.1
+Y26;peur d'avoir un cancer génital chez l'homme;système génital masculin y compris le sein;peur d'avoir un cancer génital chez l'homme;Z71.1
+Y27;peur d'avoir une autre maladie du système génital chez l'homme;système génital masculin y compris le sein;peur d'avoir une autre maladie du système génital chez l'homme;Z71.1
+Y28;limitation de la fonction (Y), incapacité (Y);système génital masculin y compris le sein;limitation de la fonction ou incapacité;
+Y29;autre symptômes et plaintes génitaux chez l'homme;système génital masculin y compris le sein;génitaux chez l'homme (symptôme et plainte) NCA;N50.9
+Y30;examen médical complet, bilan de santé détaillé;système génital masculin y compris le sein;;
+Y31;examen médical partiel, bilan de santé partiel;système génital masculin y compris le sein;;
+Y32;test de sensibilité;système génital masculin y compris le sein;;
+Y33;examen microbiologique, Examen immunologique;système génital masculin y compris le sein;;
+Y34;analyse de sang;système génital masculin y compris le sein;;
+Y35;analyse d'urine;système génital masculin y compris le sein;;
+Y36;analyse de selles;système génital masculin y compris le sein;;
+Y37;cytologie, histologie;système génital masculin y compris le sein;;
+Y38;autre analyse de laboratoire non classée ailleurs;système génital masculin y compris le sein;;
+Y39;epreuve fonctionnelle physique;système génital masculin y compris le sein;;
+Y40;endoscopie diagnostique;système génital masculin y compris le sein;;
+Y41;radiologie diagnostique, imagerie;système génital masculin y compris le sein;;
+Y42;tracé électrique;système génital masculin y compris le sein;;
+Y43;autre procédure diagnostique;système génital masculin y compris le sein;;
+Y44;vaccination, médication préventive;système génital masculin y compris le sein;;
+Y45;recommandation, éducation pour la santé, avis, régime;système génital masculin y compris le sein;;
+Y46;discussion avec un dispensateur de soins de santé primaire;système génital masculin y compris le sein;;
+Y47;discussion avec un spécialiste;système génital masculin y compris le sein;;
+Y48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;système génital masculin y compris le sein;;
+Y49;autre procédure préventive;système génital masculin y compris le sein;;
+Y50;médication, prescription, injection, renouvellement de prescription;système génital masculin y compris le sein;;
+Y51;incision, drainage, aspiration de liquide corporel;système génital masculin y compris le sein;;
+Y52;excision, biopsie, cautérisation, débridement;système génital masculin y compris le sein;;
+Y53;cathétérisme, intubation, dilatatation, appareillage;système génital masculin y compris le sein;;
+Y54;réparation, fixation, suture, plâtre, prothèse;système génital masculin y compris le sein;;
+Y55;traitement local, infiltration;système génital masculin y compris le sein;;
+Y56;traitement local, infiltration;système génital masculin y compris le sein;;
+Y57;thérapie manuelle, médecine physique;système génital masculin y compris le sein;;
+Y58;conseil thérapeutique, écoute thérapeutique, psychothérapie;système génital masculin y compris le sein;;
+Y59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;système génital masculin y compris le sein;;
+Y60;résultat d'analyses, Résultat d'examens;système génital masculin y compris le sein;;
+Y61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;système génital masculin y compris le sein;;
+Y62;procédure administrative;système génital masculin y compris le sein;;
+Y63;rencontre de suivi non spécifiée;système génital masculin y compris le sein;;
+Y64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;système génital masculin y compris le sein;;
+Y65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;système génital masculin y compris le sein;;
+Y66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;système génital masculin y compris le sein;;
+Y67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;système génital masculin y compris le sein;;
+Y68;autre référence non classée ailleurs;système génital masculin y compris le sein;;
+Y69;autres motifs de rencontre non classés ailleurs;système génital masculin y compris le sein;;
+Y70;syphilis chez l'homme;système génital masculin y compris le sein;syphilis chez l'homme;
+Y71;gonococcie chez l'homme;système génital masculin y compris le sein;gonococcie chez l'homme orchite gonococcique urétrite gonococcique chez l'homme;
+Y72;herpès génital chez l'homme;système génital masculin y compris le sein;herpès anogénital chez l'homme herpès chez l'homme herpès génital chez l'homme;
+Y73;prostatite, vésiculite séminale;système génital masculin y compris le sein;prostatite vésiculite séminale;
+Y74;orchite, épididymite;système génital masculin y compris le sein;épididymite orchite ou épididymite;
+Y75;balanite;système génital masculin y compris le sein;balanite candidose du gland du pénis candidose génitale chez l'homme;
+Y76;condylome acuminé chez l'homme;système génital masculin y compris le sein;condylome acuminé chez l'homme infection par virus Papilloma humain chez l'homme verrues vénériennes chez l'homme;A63.0
+Y77;cancer de la prostate;système génital masculin y compris le sein;cancer de la prostate;C61
+Y78;autre cancer génital chez l'homme;système génital masculin y compris le sein;cancer du sein chez l'homme cancer du testicule cancer génital chez l'homme NCA séminome;
+Y79;tumeur génitale bénigne chez l'homme, tumeur génitale de nature indéterminée chez l'homme;système génital masculin y compris le sein;tumeur bénigne du sein chez l'homme tumeur génitale de nature bénigne ou indéterminée chez l'homme;
+Y80;lésion traumatique génitale chez l'homme;système génital masculin y compris le sein;circoncision lésion traumatique génitale chez l'homme;
+Y81;phimosis, hypertrophie du prépuce;système génital masculin y compris le sein;hypertrophie du prépuce paraphimosis phimosis;N47
+Y82;hypospadias;système génital masculin y compris le sein;hypospadias lésion traumatique pelvienne chez l'homme;
+Y83;ectopie testiculaire;système génital masculin y compris le sein;cryptorchidie ectopie testiculaire;
+Y84;autre anomalie congénitale chez l'homme;système génital masculin y compris le sein;anomalie congénitale chez l'homme, autre hermaphrodisme testicule rétractile;
+Y85;hypertrophie bénigne de la prostate;système génital masculin y compris le sein;fibrome prostatique hyperplasie hypertrophie bénigne de la prostate hypertrophie du lobe médian de la prostate hypertrophie prostatique obstruction prostatique;N40
+Y86;hydrocèle;système génital masculin y compris le sein;hydrocèle;
+Y99;autre maladie génitale chez l'homme;système génital masculin y compris le sein;abcès des voies génitales masculines furoncle des voies génitales masculines génitale chez l'homme (maladie) NCA kyste de l'épididyme sein chez l'homme (maladie du) NCA spermatocèle torsion testiculaire;
+Y;système génital masculin y compris le sein;Chapitre;;
+Z01;pauvreté, problème économique;social;pauvreté problème économique;
+Z02;problème d'eau, problème de nourriture;social;eau (problème de) nourriture (problème de);
+Z03;problème d'habitat, problème de voisinage;social;habitat (problème de) voisinage (problème de);
+Z04;problème socioculturel;social;grossesse illégitime problème socioculturel;
+Z05;problème de travail;social;travail (problème de);
+Z06;problème de non emploi;social;non emploi (problème de);Z56.0
+Z07;problème d'éducation;social;analphabétisme éducation (problème de);
+Z08;problème de protection sociale;social;protection sociale (problème de);Z59.7
+Z09;problème légal;social;problème légal;
+Z10;problème relatif au système de soins de santé;social;système de soins de santé (problème relatif aux);
+Z11;problème du fait d'être malade, problème de compliance thérapeutique;social;compliance faible compliance thérapeutique (problème dû à la) être malade (problème du fait d’);
+Z12;problème de relation entre partenaires;social;maltraitance émotionnelle par le partenaire maltraitance émotionnelle relation avec le partenaire (problème de) relation entre partenaires (problème de);
+Z13;problème de comportement du partenaire;social;abus physique par le partenaire comportement du partenaire (problème de) infidélité du partenaire irritabilité du partenaire maltraitance physique par le partenaire;Z63.0
+Z14;problème du à la maladie du partenaire;social;maladie du partenaire (problème dû à);Z63.6
+Z15;perte du partenaire, décès du partenaire;social;deuil divorce perte du partenaire perte ou décès du partenaire séparation (problème lié à);
+Z16;problème de relation avec un enfant;social;abus émotionnel d'un enfant maltraitance émotionnelle d'un enfant relation avec un enfant (problème de);
+Z18;problème du à la maladie d'un enfant;social;maladie d'un enfant (problème dû à);Z63.6
+Z19;perte d'un enfant, décès d'un enfant;social;perte d'un enfant perte ou décès d'un enfant;Z63.4
+Z20;problème de relation avec un autre parent, problème de relation avec un autre membre de la famille;social;relation avec un autre parent ou membre de la famille (problème de) relation avec un membre de la famille (problème de);
+Z21;problème de comportement d'un autre parent, problème de comportement d'un autre membre de la famille;social;comportement d'un autre parent ou membre de la famille (problème de);
+Z22;problème du à la maladie d'un autre parent, problème du à la maladie d'un autre membre de la famille;social;maladie d'un autre parent ou membre de la famille (problème dû à);
+Z23;perte d'un autre parent, perte d'un autre membre de la famille, décès d'un autre parent, décès d'un autre membre de la famille;social;perte ou décès d'un autre parent ou membre de la famille;Z63.4
+Z24;problème de relation avec un ami;social;relation avec un ami (problème de);Z63.9
+Z25;agression, évènement nocif;social;agression ou événement nocif agression sexuelle victime de maltraitance physique viol (victime de);
+Z27;peur d'avoir un problème social;social;peur d'avoir un problème social;Z71.1
+Z28;limitation de la fonction (Z), incapacité (Z);social;limitation de la fonction ou incapacité;
+Z29;problème social non classée ailleurs;social;environnement (problème de) pollution problème social NCA simulation de maladie;
+Z30;examen médical complet, bilan de santé détaillé;social;;
+Z31;examen médical partiel, bilan de santé partiel;social;;
+Z32;test de sensibilité;social;;
+Z33;examen microbiologique, Examen immunologique;social;;
+Z34;analyse de sang;social;;
+Z35;analyse d'urine;social;;
+Z36;analyse de selles;social;;
+Z37;cytologie, histologie;social;;
+Z38;autre analyse de laboratoire non classée ailleurs;social;;
+Z39;epreuve fonctionnelle physique;social;;
+Z40;endoscopie diagnostique;social;;
+Z41;radiologie diagnostique, imagerie;social;;
+Z42;tracé électrique;social;;
+Z43;autre procédure diagnostique;social;;
+Z44;vaccination, médication préventive;social;;
+Z45;recommandation, éducation pour la santé, avis, régime;social;;
+Z46;discussion avec un dispensateur de soins de santé primaire;social;;
+Z47;discussion avec un spécialiste;social;;
+Z48;discussion du motif de rencontre, clarification du motif de rencontre, discussion sur la demande du patient, clarification de la demande du patient;social;;
+Z49;autre procédure préventive;social;;
+Z50;médication, prescription, injection, renouvellement de prescription;social;;
+Z51;incision, drainage, aspiration de liquide corporel;social;;
+Z52;excision, biopsie, cautérisation, débridement;social;;
+Z53;cathétérisme, intubation, dilatatation, appareillage;social;;
+Z54;réparation, fixation, suture, plâtre, prothèse;social;;
+Z55;traitement local, infiltration;social;;
+Z56;traitement local, infiltration;social;;
+Z57;thérapie manuelle, médecine physique;social;;
+Z58;conseil thérapeutique, écoute thérapeutique, psychothérapie;social;;
+Z59;autres procédures thérapeutiques, petite chirurgie non classées ailleurs;social;;
+Z60;résultat d'analyses, Résultat d'examens;social;;
+Z61;résultat d'examens, résultat de tests, résultat enregistrements, lettres provenant d'un autre dispensateur;social;;
+Z62;procédure administrative;social;;
+Z63;rencontre de suivi non spécifiée;social;;
+Z64;épisode nouveau initié par le dispensateur, épisode en cours initié par le dispensateur;social;;
+Z65;épisode nouveau initié par un tiers, Episode en cours initié par un tiers;social;;
+Z66;référence à une infirmière, référence à un thérapeute, référence à un travailleur social;social;;
+Z67;référence à un médecin, référence à un spécialiste, référence à une clinique, référence à un hôpital;social;;
+Z68;autre référence non classée ailleurs;social;;
+Z69;autres motifs de rencontre non classés ailleurs;social;;
+Z;social;Chapitre;;
