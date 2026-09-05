@@ -350,9 +350,26 @@ pub fn import_nomenclature(
     nomenclature: String,
 ) -> Result<NomenclatureStatus, String> {
     crate::commands::auth::validate_session_token(&session_store, &token)?;
+    {
+        let mut db = state.db.lock().map_err(|e| e.to_string())?;
+        charger_fichier(&mut db, std::path::Path::new(&path), &source, &nomenclature)?;
+    }
+    get_nomenclature_status(state)
+}
 
-    let contenu = std::fs::read_to_string(&path)
-        .map_err(|e| format!("lecture de « {path} » : {e}"))?;
+/// Charge une nomenclature depuis un fichier délimité.
+///
+/// Séparée de la commande Tauri pour être appelable **au démarrage**, sans
+/// session : c'est ce qui permet de livrer la CISP-2 déjà chargée, sans aucun
+/// geste du cabinet. La commande n'ajoute que la validation de session.
+pub fn charger_fichier(
+    db: &mut rusqlite::Connection,
+    chemin: &std::path::Path,
+    source: &str,
+    nomenclature: &str,
+) -> Result<usize, String> {
+    let contenu = std::fs::read_to_string(chemin)
+        .map_err(|e| format!("lecture de « {} » : {e}", chemin.display()))?;
 
     let separateur = if contenu.lines().next().is_some_and(|l| l.contains('\t')) {
         '\t'
@@ -360,12 +377,12 @@ pub fn import_nomenclature(
         ';'
     };
 
-    let mut db = state.db.lock().map_err(|e| e.to_string())?;
     let tx = db.transaction().map_err(|e| e.to_string())?;
 
-    // Remplacement complet : deux classifications mélangées produiraient des
+    // Remplacement complet : deux nomenclatures mélangées produiraient des
     // propositions incohérentes, sans que rien ne le signale.
-    tx.execute("DELETE FROM diagnostic_code", []).map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM diagnostic_code", [])
+        .map_err(|e| e.to_string())?;
 
     let mut importes = 0usize;
     let mut ignorees = 0usize;
@@ -377,11 +394,16 @@ pub fn import_nomenclature(
         let champs: Vec<&str> = ligne.split(separateur).map(|c| c.trim()).collect();
         match (champs.first(), champs.get(1)) {
             (Some(code), Some(libelle)) if !code.is_empty() && !libelle.is_empty() => {
-                let chapitre = champs.get(2).filter(|c| !c.is_empty()).copied();
-                let termes = champs.get(3).filter(|c| !c.is_empty()).copied();
-                let cim10 = champs.get(4).filter(|c| !c.is_empty()).copied();
-                inserer(&tx, code, libelle, chapitre, termes, &nomenclature, cim10)
-                    .map_err(|e| format!("ligne {} : {e}", n + 1))?;
+                inserer(
+                    &tx,
+                    code,
+                    libelle,
+                    champs.get(2).filter(|c| !c.is_empty()).copied(),
+                    champs.get(3).filter(|c| !c.is_empty()).copied(),
+                    nomenclature,
+                    champs.get(4).filter(|c| !c.is_empty()).copied(),
+                )
+                .map_err(|e| format!("ligne {} : {e}", n + 1))?;
                 importes += 1;
             }
             // Une ligne malformée est ignorée, pas fatale : un fichier officiel
@@ -392,14 +414,16 @@ pub fn import_nomenclature(
 
     if importes == 0 {
         return Err(format!(
-            "aucune entrée exploitable dans « {path} » ({ignorees} lignes ignorées) — \
-             format attendu : code{separateur}libellé{separateur}chapitre{separateur}termes"
+            "aucune entrée exploitable dans « {} » ({ignorees} lignes ignorées) — \
+             format attendu : code{separateur}libellé{separateur}chapitre{separateur}termes{separateur}CIM-10",
+            chemin.display()
         ));
     }
 
     let horodatage = chrono::Utc::now().to_rfc3339();
     for (cle, valeur) in [
-        ("source", source.as_str()),
+        ("source", source),
+        ("nomenclature", nomenclature),
         ("imported_at", horodatage.as_str()),
         ("count", &importes.to_string()),
     ] {
@@ -411,9 +435,7 @@ pub fn import_nomenclature(
     }
 
     tx.commit().map_err(|e| e.to_string())?;
-    drop(db);
-
-    get_nomenclature_status(state)
+    Ok(importes)
 }
 
 /// État de la classification chargée, affiché dans les paramètres à côté de
@@ -794,9 +816,7 @@ mod tests {
     #[test]
     fn la_cisp2_livree_repond_au_vocabulaire_du_medecin() {
         let csv = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .join("data")
+            .join("assets")
             .join("cisp2-2019-05.csv");
         let Ok(contenu) = std::fs::read_to_string(&csv) else {
             eprintln!("nomenclature livrée absente — test ignoré");
@@ -859,6 +879,46 @@ mod tests {
             "R76 « angine aiguë » recouvre une quinzaine de codes CIM-10 : \
              en afficher un seul lui donnerait une autorité qu'il n'a pas"
         );
+    }
+
+    /// Le chemin que le démarrage emprunte réellement : `charger_fichier` sur la
+    /// ressource livrée. Les autres tests passent par des insertions directes et
+    /// ne l'auraient pas couvert.
+    #[test]
+    fn le_chargement_au_demarrage_installe_la_nomenclature() {
+        let csv = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join("cisp2-2019-05.csv");
+        if !csv.exists() {
+            eprintln!("ressource absente — test ignoré");
+            return;
+        }
+        let mut conn = make_test_db();
+
+        let n = charger_fichier(&mut conn, &csv, "ANS, LOv2", "CISP-2").expect("chargement");
+        assert!(n > 1_000, "{n} rubriques seulement");
+
+        // La provenance doit être tracée : sans elle, personne ne peut dire
+        // quelle version d'une nomenclature a produit un codage archivé.
+        let nom: String = conn
+            .query_row(
+                "SELECT value FROM nomenclature_meta WHERE key = 'nomenclature'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(nom, "CISP-2");
+
+        // Rejouer le chargement remplace au lieu d'accumuler : deux
+        // nomenclatures mélangées produiraient des propositions incohérentes.
+        let n2 = charger_fichier(&mut conn, &csv, "ANS, LOv2", "CISP-2").expect("rechargement");
+        let total: i64 = conn
+            .query_row("SELECT COUNT(*) FROM diagnostic_code", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(total as usize, n2, "le rechargement a accumulé au lieu de remplacer");
+
+        // Et la recherche fonctionne immédiatement après.
+        assert!(chercher(&conn, "angine").contains(&"R76".to_string()));
     }
 
     #[test]

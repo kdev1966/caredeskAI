@@ -35,7 +35,7 @@ Et sa taille est celle d'une pratique généraliste : 1 433 rubriques, contre
 
 ## Régénérer ce fichier
 
-    scripts/cisp2-vers-csv.py <dossier terminologie-cisp-…> data/cisp2-2019-05.csv
+    scripts/cisp2-vers-csv.py <dossier terminologie-cisp-…> src-tauri/assets/cisp2-2019-05.csv
 
 Le dossier source se télécharge sur le Serveur Multi-Terminologies après
 inscription gratuite.

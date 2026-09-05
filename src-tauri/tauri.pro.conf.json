@@ -25,7 +25,8 @@
       "icons/pro/icon.ico"
     ],
     "resources": {
-      "assets/medications.db": "medications.db"
+      "assets/medications.db": "medications.db",
+      "assets/cisp2-2019-05.csv": "cisp2-2019-05.csv"
     }
   }
 }

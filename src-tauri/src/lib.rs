@@ -47,6 +47,53 @@ pub fn run() {
                     }
                 }
             }
+            // Nomenclature de diagnostic : chargee au premier demarrage depuis la
+            // ressource livree avec l'application.
+            //
+            // La CISP-2 est sous Licence Ouverte v2, qui autorise la
+            // redistribution avec attribution — c'est ce qui permet de la livrer
+            // deja prete. La CIM-10 FR (CC BY-NC-ND) et la CIM-11 (CC BY-ND) ne
+            // l'auraient pas permis, et le cabinet aurait du la telecharger
+            // lui-meme.
+            #[cfg(feature = "pro")]
+            {
+                let etat = app.state::<DbState>();
+                let vide = etat
+                    .db
+                    .lock()
+                    .ok()
+                    .and_then(|db| {
+                        db.query_row("SELECT COUNT(*) FROM diagnostic_code", [], |r| {
+                            r.get::<_, i64>(0)
+                        })
+                        .ok()
+                    })
+                    .map(|n| n == 0)
+                    .unwrap_or(false);
+
+                // Uniquement si la table est vide : un cabinet qui a charge sa
+                // propre nomenclature ne doit pas la voir remplacee a chaque
+                // demarrage.
+                if vide {
+                    if let Ok(res_dir) = app.path().resource_dir() {
+                        let source = res_dir.join("cisp2-2019-05.csv");
+                        if source.exists() {
+                            if let Ok(mut db) = etat.db.lock() {
+                                match commands::nomenclature::charger_fichier(
+                                    &mut db,
+                                    &source,
+                                    "ANS — Serveur Multi-Terminologies, Licence Ouverte v2",
+                                    "CISP-2",
+                                ) {
+                                    Ok(n) => log::info!("nomenclature CISP-2 chargée : {n} rubriques"),
+                                    Err(e) => log::warn!("chargement de la nomenclature : {e}"),
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Le superviseur du moteur d'inference. Il n'engendre rien au
             // demarrage : le processus n'existe qu'a la premiere demande, et
             // s'eteint apres inactivite. Au repos, le cout est nul.

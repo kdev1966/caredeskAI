@@ -167,7 +167,11 @@ Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
       « amygdalite ». **Aucun index plein texte ne franchit un synonyme.** Il faudra une table de
       synonymes curée ou les embeddings de l'étape E. Le test échouera le jour où l'une des deux
       arrivera — c'est le signal, pas un accident.
-- [ ] **C.1** Importer la table CIM-10 (schéma d'import calqué sur celui des médicaments)
+- [x] **C.1** Nomenclature livrée et chargée automatiquement
+      La CISP-2 est **empaquetée avec l'application** (`src-tauri/assets/`, ressource Pro) et
+      chargée au premier démarrage si la table est vide. **Le cabinet n'a aucun geste à faire.**
+      La Licence Ouverte v2 l'autorise ; la CIM-10 FR et la CIM-11 ne l'auraient pas permis.
+      L'import manuel reste disponible pour charger une autre nomenclature.
 - [x] **C.2** Requête de codage : invite + énumération construites depuis la table filtrée
       `build_coding_request` — l'invite porte les libellés, l'énumération porte exactement les mêmes
       codes. Un test verrouille l'invariant : les deux doivent décrire le même ensemble.
