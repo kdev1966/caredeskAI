@@ -134,7 +134,18 @@ Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
   - [x] **B.2.4** Extinction sur inactivité, avec fenêtre configurable
   - [ ] **B.2.5** Plafond mémoire OS (objet de travail Windows)
   - [ ] **B.2.6** Priorité d'ordonnancement basse
-- [ ] **B.3** Empaquetage : `externalBin`, nommage par triplet cible, script de compilation croisée
+- [~] **B.3** Empaquetage — **compilation croisée validée**, empaquetage restant
+      `cargo build --release -p caredesk-infer --target x86_64-pc-windows-gnu` produit
+      `caredesk-infer.exe` (38,8 Mo) depuis macOS en 3 min 50, avec mingw-w64.
+      **Toute la pile traverse** — candle, llguidance, tokenizers — ce qui valide concrètement la
+      règle « pas de dépendance C++ » posée dans la révision d'architecture.
+      *Éprouvé dans une VM Windows 11 :* lecture d'en-tête correcte, chargement des poids réussi
+      **malgré 1,7 Go de mémoire libre seulement** — Windows pagine et s'en sort.
+      *Chiffres non comparables :* 35 s de chargement contre 5,2 s en natif, mais la VM cumule trois
+      pénalités — virtualisation, pagination, et lecture des 1,75 Go à travers un dossier partagé
+      (50 Mo/s contre 411). Ce test prouve que **ça marche**, pas ce que ça vaut.
+      *Reste :* `externalBin`, nommage par triplet cible, et les drapeaux `+avx2,+fma,+f16c`
+      confinés au sidecar.
 - [ ] **B.4** État du moteur visible dans les paramètres, à côté de celui de la base médicamenteuse
 - [ ] **B.5** Installation du modèle hors ligne — reprendre le geste de l'import XLS médicaments
 - [ ] **B.6** Mettre à jour `CLAUDE.md` : `cargo test --features "pro ia"`, workspace, MSRV
