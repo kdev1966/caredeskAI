@@ -32,11 +32,19 @@ pub fn inserer(
     code: &str,
     libelle: &str,
     chapitre: Option<&str>,
+    termes: Option<&str>,
 ) -> rusqlite::Result<()> {
+    // Le libellé affiché reste l'officiel ; l'index porte en plus les termes
+    // alternatifs. Le médecin voit la dénomination officielle de ce qu'il
+    // valide, mais il peut la trouver avec ses propres mots.
+    let indexe = match termes {
+        Some(t) if !t.trim().is_empty() => format!("{libelle} {t}"),
+        _ => libelle.to_string(),
+    };
     conn.execute(
         "INSERT OR REPLACE INTO icd10 (code, libelle, libelle_norm, chapitre)
          VALUES (?1, ?2, ?3, ?4)",
-        rusqlite::params![code, libelle, normaliser(libelle), chapitre],
+        rusqlite::params![code, libelle, normaliser(&indexe), chapitre],
     )?;
     Ok(())
 }
@@ -294,7 +302,13 @@ pub fn composer(candidates: Vec<Icd10Entry>, diagnostic: &str) -> CodingRequest 
 
 /// Importe une classification depuis un fichier texte délimité.
 ///
-/// Format attendu, une entrée par ligne : `code<SEP>libellé<SEP>chapitre`.
+/// Format attendu, une entrée par ligne :
+/// `code<SEP>libellé<SEP>chapitre<SEP>termes de recherche`.
+///
+/// La quatrième colonne est facultative et porte les **termes alternatifs
+/// officiels** — les rubriques d'inclusion de la classification. Sans elles, un
+/// médecin qui tape « angine strepto » se voit proposer de l'angine de poitrine :
+/// mesuré sur la CIM-10 FR 2025, avant et après.
 /// Le séparateur est déduit de la première ligne — point-virgule ou tabulation,
 /// les deux formes qu'exportent les sources officielles.
 ///
@@ -340,7 +354,8 @@ pub fn import_icd10(
         match (champs.first(), champs.get(1)) {
             (Some(code), Some(libelle)) if !code.is_empty() && !libelle.is_empty() => {
                 let chapitre = champs.get(2).filter(|c| !c.is_empty()).copied();
-                inserer(&tx, code, libelle, chapitre)
+                let termes = champs.get(3).filter(|c| !c.is_empty()).copied();
+                inserer(&tx, code, libelle, chapitre, termes)
                     .map_err(|e| format!("ligne {} : {e}", n + 1))?;
                 importes += 1;
             }
@@ -353,7 +368,7 @@ pub fn import_icd10(
     if importes == 0 {
         return Err(format!(
             "aucune entrée exploitable dans « {path} » ({ignorees} lignes ignorées) — \
-             format attendu : code{separateur}libellé{separateur}chapitre"
+             format attendu : code{separateur}libellé{separateur}chapitre{separateur}termes"
         ));
     }
 
@@ -426,7 +441,7 @@ mod tests {
             ("R50.9", "Fièvre, sans précision"),
         ];
         for (code, libelle) in echantillon {
-            inserer(conn, code, libelle, None).unwrap();
+            inserer(conn, code, libelle, None, None).unwrap();
         }
     }
 
@@ -545,7 +560,7 @@ mod tests {
             let champs: Vec<&str> = ligne.split(';').map(|c| c.trim()).collect();
             if let (Some(code), Some(lib)) = (champs.first(), champs.get(1)) {
                 if !code.is_empty() && !lib.is_empty() {
-                    inserer(&conn, code, lib, champs.get(2).copied()).unwrap();
+                    inserer(&conn, code, lib, champs.get(2).copied(), None).unwrap();
                     importes += 1;
                 }
             }
@@ -688,6 +703,45 @@ mod tests {
                 .unwrap();
             assert_eq!(existe, 1, "code {code} proposé mais absent de la table");
         }
+    }
+
+    /// **Le trait qui répare le pré-filtrage à l'échelle réelle.**
+    ///
+    /// Mesuré sur la CIM-10 FR 2025 : sans les termes alternatifs, « angine
+    /// strepto » ramenait de l'angine de poitrine — de la cardiologie. Avec, il
+    /// ramène la pharyngite à streptocoques. Le libellé affiché ne change pas.
+    #[test]
+    fn les_termes_alternatifs_sont_cherchables_sans_changer_l_affichage() {
+        let conn = make_test_db();
+        // Cas reel : le libelle officiel ne contient pas le mot « angine ».
+        inserer(
+            &conn,
+            "J02.0",
+            "Pharyngite à streptocoques",
+            Some("Appareil respiratoire"),
+            Some("Angine à streptocoques"),
+        )
+        .unwrap();
+
+        // Le mot du medecin trouve le code...
+        assert_eq!(chercher(&conn, "angine"), vec!["J02.0"]);
+        // ...et le mot officiel aussi.
+        assert_eq!(chercher(&conn, "pharyngite"), vec!["J02.0"]);
+
+        // Mais l'affichage reste la denomination officielle : le medecin doit
+        // voir ce qu'il valide, pas le terme par lequel il l'a trouve.
+        let affiche: String = conn
+            .query_row("SELECT libelle FROM icd10 WHERE code = 'J02.0'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(affiche, "Pharyngite à streptocoques");
+    }
+
+    #[test]
+    fn sans_termes_alternatifs_le_comportement_est_inchange() {
+        let conn = make_test_db();
+        inserer(&conn, "I10", "Hypertension essentielle", None, None).unwrap();
+        assert_eq!(chercher(&conn, "hypertension"), vec!["I10"]);
+        assert!(chercher(&conn, "angine").is_empty());
     }
 
     #[test]

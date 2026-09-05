@@ -10,6 +10,13 @@
 #
 #  Ils donnent un signal, pas un verdict : du vrai français de médecin tunisien
 #  sera plus désordonné que ce que je sais inventer.
+#
+#  ⚠ CORRECTION DU 2026-09-05 — une attente de ce fichier est FAUSSE.
+#  J'y avais codé « angine à streptocoque » en J03.0. La CIM-10 FR 2025 le code
+#  en J02.0 (Pharyngite à streptocoques) : l'exclusion sous J03 le dit
+#  explicitement. C'est exactement le genre d'erreur qu'un jeu inventé contient
+#  et qu'un jeu réel, relu par un médecin, ne contiendrait pas — une raison de
+#  plus de ne pas trancher le choix du modèle sur ces cas-là.
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ── abréviations et style télégraphique ──────────────────────────────────────
