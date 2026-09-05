@@ -494,6 +494,40 @@ Le jeu fictif reste un **signal, pas un verdict** : du vrai français de médeci
 
 ---
 
+## ⚠ Licence de la CIM-10 FR — constat du 2026-09-05
+
+La CIM-10 FR à usage PMSI est publiée par l'ANS sur son Serveur Multi-Terminologies sous
+**CC BY-NC-ND 3.0 IGO**. Deux clauses gênent directement le produit :
+
+- **NC — non commercial.** CareDesk est vendu à des cabinets. La livrer avec le produit sortirait
+  du cadre.
+- **ND — pas de dérivés.** Le convertisseur ClaML → CSV et la forme normalisée construite à
+  l'import sont très probablement des œuvres dérivées.
+
+**Ce qui atténue le problème :** la table est livrée **vide** et l'import est séparé. Cette
+décision, prise par prudence avant de connaître la licence, s'avère être la bonne — nous ne
+redistribuons rien. Elle ne règle pas tout : le « ND » gêne même une conversion faite par le cabinet
+pour son propre usage. **Une lecture juridique est nécessaire, ce n'est pas la mienne.**
+
+**La question de fond, avant même la licence :** la CIM-10 FR *à usage PMSI* est l'adaptation
+française pour la **facturation hospitalière**, et CareDesk s'adresse à des **cabinets de ville
+tunisiens**. Ses 11 672 codes ont une finesse qu'un généraliste n'emploiera jamais, et elle porte des
+règles de codage propres au financement des hôpitaux français.
+
+**Trois voies, au choix du produit :**
+1. Demander une licence commerciale à l'ATIH ou à l'ANS.
+2. Vérifier ce que la Tunisie impose — si le ministère ou la CNAM prescrit une nomenclature, la
+   question française devient sans objet.
+3. **Une liste courte de motifs de consultation**, construite par le cabinet : deux à trois cents
+   entrées couvrant l'essentiel d'une pratique généraliste. Aucune licence, aucun dérivé, et un
+   pré-filtrage *plus* précis parce que le vocabulaire est celui du cabinet.
+
+Tout ce qui est construit — import, index, synonymes, contrainte, classement — fonctionne à
+l'identique avec trois cents codes qu'avec douze mille. **Le choix de la nomenclature ne remet aucun
+développement en cause.**
+
+---
+
 ## Décisions arrêtées
 
 - **2026-09-04 — Nommage.** Les éditions restent **Lite** et **Pro**. La capacité IA se nomme
