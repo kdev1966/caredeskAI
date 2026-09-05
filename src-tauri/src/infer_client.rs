@@ -75,6 +75,46 @@ struct Interne {
     derniere_erreur: String,
 }
 
+/// Localise le binaire du moteur.
+///
+/// `bundle.externalBin` place le sidecar **à côté de l'exécutable principal**,
+/// pas dans le répertoire de ressources — c'est une erreur que j'ai faite en
+/// écrivant le superviseur, et elle est silencieuse : le processus ne démarre
+/// simplement jamais, et le disjoncteur finit par s'ouvrir sans dire pourquoi.
+///
+/// En développement, le binaire n'est pas empaqueté : on retombe sur la sortie
+/// de `cargo build --release`, pour que la fonction soit utilisable sans avoir
+/// à empaqueter à chaque essai.
+pub fn chemin_du_moteur() -> std::path::PathBuf {
+    let nom = if cfg!(windows) {
+        "caredesk-infer.exe"
+    } else {
+        "caredesk-infer"
+    };
+
+    if let Ok(exe) = std::env::current_exe() {
+        let mut dossier = exe.parent();
+        // On remonte quelques niveaux : l'exécutable empaqueté a le sidecar pour
+        // voisin, mais en développement il vit dans target/debug — et un binaire
+        // de test dans target/debug/deps, un niveau plus bas encore. Chercher à
+        // profondeur fixe échouait précisément là.
+        for _ in 0..3 {
+            let Some(d) = dossier else { break };
+            if d.join(nom).exists() {
+                return d.join(nom);
+            }
+            let dev = d.join("release").join(nom);
+            if dev.exists() {
+                return dev;
+            }
+            dossier = d.parent();
+        }
+    }
+    // Dernier recours : on laisse le système chercher dans le PATH. L'échec
+    // sera explicite dans l'état du superviseur.
+    std::path::PathBuf::from(nom)
+}
+
 impl Superviseur {
     pub fn new(binaire: std::path::PathBuf) -> Self {
         Self {
@@ -257,6 +297,24 @@ mod tests {
             .parent()?
             .join("target/release/caredesk-infer");
         p.exists().then_some(p)
+    }
+
+    /// La résolution doit rendre un chemin **exploitable**, pas un nom nu.
+    ///
+    /// Ce test attrape la classe d'erreur que je viens de corriger : chercher le
+    /// sidecar au mauvais endroit ne lève rien, le processus ne démarre jamais,
+    /// et le disjoncteur s'ouvre sans expliquer pourquoi.
+    #[test]
+    fn le_chemin_du_moteur_est_resolu() {
+        let p = chemin_du_moteur();
+        let nom = p.file_name().unwrap().to_string_lossy();
+        assert!(nom.starts_with("caredesk-infer"), "nom inattendu : {nom}");
+        if binaire_moteur().is_some() {
+            // Le moteur est compilé : la résolution doit le trouver, pas
+            // retomber sur le nom nu.
+            assert!(p.is_absolute(), "chemin non résolu alors que le binaire existe : {p:?}");
+            assert!(p.exists(), "chemin résolu vers un fichier inexistant : {p:?}");
+        }
     }
 
     #[test]

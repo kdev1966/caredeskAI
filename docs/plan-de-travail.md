@@ -134,7 +134,7 @@ Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
   - [x] **B.2.4** Extinction sur inactivité, avec fenêtre configurable
   - [ ] **B.2.5** Plafond mémoire OS (objet de travail Windows)
   - [ ] **B.2.6** Priorité d'ordonnancement basse
-- [~] **B.3** Empaquetage — **compilation croisée validée**, empaquetage restant
+- [x] **B.3** Empaquetage — `scripts/build-sidecar.sh`, `externalBin` déclaré
       `cargo build --release -p caredesk-infer --target x86_64-pc-windows-gnu` produit
       `caredesk-infer.exe` (38,8 Mo) depuis macOS en 3 min 50, avec mingw-w64.
       **Toute la pile traverse** — candle, llguidance, tokenizers — ce qui valide concrètement la
@@ -144,8 +144,15 @@ Indépendante de l'étape 0 : peut avancer même si le sondage est en cours.
       *Chiffres non comparables :* 35 s de chargement contre 5,2 s en natif, mais la VM cumule trois
       pénalités — virtualisation, pagination, et lecture des 1,75 Go à travers un dossier partagé
       (50 Mo/s contre 411). Ce test prouve que **ça marche**, pas ce que ça vaut.
-      *Reste :* `externalBin`, nommage par triplet cible, et les drapeaux `+avx2,+fma,+f16c`
-      confinés au sidecar.
+      *Fait :* `scripts/build-sidecar.sh` compile avec `+avx2,+fma,+f16c` — le drapeau qui vaut
+      un facteur 4 — et dépose le binaire sous le nom attendu par `externalBin`, suffixé du
+      triplet cible. Les drapeaux restent **dans le script** et non dans `.cargo/config.toml` :
+      une entrée `[target.*]` s'appliquerait aussi à l'application, et CareDesk Lite exigerait
+      un processeur Haswell sans aucune raison.
+      *Erreur corrigée au passage :* le superviseur cherchait le sidecar dans le répertoire de
+      **ressources**, alors qu'`externalBin` le place **à côté de l'exécutable**. Échec
+      silencieux — le processus n'aurait jamais démarré et le disjoncteur se serait ouvert sans
+      dire pourquoi. Un test verrouille la résolution.
 - [ ] **B.4** État du moteur visible dans les paramètres, à côté de celui de la base médicamenteuse
 - [ ] **B.5** Installation du modèle hors ligne — reprendre le geste de l'import XLS médicaments
 - [ ] **B.6** Mettre à jour `CLAUDE.md` : `cargo test --features "pro ia"`, workspace, MSRV

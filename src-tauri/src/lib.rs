@@ -99,11 +99,8 @@ pub fn run() {
             // s'eteint apres inactivite. Au repos, le cout est nul.
             #[cfg(feature = "pro")]
             {
-                let binaire = app
-                    .path()
-                    .resource_dir()
-                    .map(|d| d.join("caredesk-infer"))
-                    .unwrap_or_else(|_| std::path::PathBuf::from("caredesk-infer"));
+                let binaire = infer_client::chemin_du_moteur();
+                log::info!("moteur d'inférence attendu en {}", binaire.display());
                 app.manage(infer_client::Superviseur::new(binaire));
 
                 // Faucheur d'inactivite. Sans lui, un moteur charge pour une
